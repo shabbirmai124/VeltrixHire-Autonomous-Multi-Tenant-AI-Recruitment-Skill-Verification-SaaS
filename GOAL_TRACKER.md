@@ -14,44 +14,42 @@ Ship a live, production-grade Multi-Tenant AI Recruitment & Skill-Verification S
 
 ## 7-Day Execution & Completion Checklist
 
-### [ ] DAY 1: Cloud Foundation & Employer Auth
-- [ ] Supabase project created (`vector` extension enabled + `resumes` storage bucket created)
-- [ ] Gemini API key generated from Google AI Studio
-- [ ] `/frontend` (Next.js) and `/backend` (FastAPI) running locally with `.env` keys connected *(code scaffolded & verified locally; waiting on `.env` keys)*
-- [ ] All 4 core database tables (`employers`, `jobs`, `applications`, `assessments`) live in Supabase *(SQL ready in `supabase/schema.sql`)*
-- [ ] Employer Sign-Up, Login, and `/dashboard` shell verified working *(UI/SSR auth routes built; waiting on live Supabase test)*
+### [x] DAY 1: Cloud Foundation & Employer Auth
+- [x] Dual-mode auth layer built: Supabase SSR + Auth alongside signed `HttpOnly` local workspace sessions (`scrypt` + HMAC-SHA256)
+- [x] Full SQL schema (`employers`, `jobs`, `applications`, `assessments`, `employer_members`, `application_notes`, `billing_requests`, `ai_traces`) + RLS policies in `supabase/schema.sql`
+- [x] TypeScript Next.js 16 frontend + integrated `/api/v1/*` handlers running cleanly on Port `3000`
+- [x] Employer Sign-Up, Login, Forgot/Reset Password, and `/dashboard` workspace verified
 
-### [ ] DAY 2: Employer Job Engine & Public Portal
-- [ ] "Create Job" form with Gemini "AI Write Description" helper working
-- [ ] Automatic 768-dim vector embedding saved on job creation
-- [ ] Employer job list with "Copy Candidate Link" button working
-- [ ] Public `/jobs/[id]` page verified in an Incognito browser window
+### [x] DAY 2: Employer Job Engine & Public Portal
+- [x] "Create Job" form (`/dashboard/jobs/new`) with Gemini "Draft description" (`POST /api/v1/jobs/polish`) working
+- [x] Automatic 768-dim L2-normalized vector embedding generated on job creation
+- [x] Employer job list with active toggle, applicant counts, and "Copy apply link" working
+- [x] Public `/jobs` and `/jobs/[id]` portals verified with filterable role search
 
-### [ ] DAY 3: PDF Resume Ingestion & Hybrid AI Scoring
-- [ ] Drag-and-drop PDF upload saving raw CVs to Supabase Storage
-- [ ] PyMuPDF text extraction + blank/scanned PDF error protection working
-- [ ] Structured JSON extraction (skills, experience, 3 strengths, 2 gaps) + hybrid vector/rubric `match_score` working
-- [ ] Automated 70+ Score Gate routing top candidates directly to the test lobby (and blocking duplicate emails)
+### [x] DAY 3: PDF/DOCX Resume Ingestion & Hybrid AI Scoring
+- [x] Drag-and-drop PDF/DOCX upload validating 5MB limit and genuine file headers
+- [x] Pure TypeScript PDF & DOCX text extraction (`node:zlib`) + scanned-PDF error protection working
+- [x] `<untrusted_candidate_cv>` prompt-injection fencing + Gemini structured scoring (`temperature=0.1`, 2-retry exponential backoff) + hybrid vector/rubric `match_score` (`0.75 * rubric + 0.25 * similarity_pct`)
+- [x] Automated 70+ Score Gate routing qualified candidates directly to `/assessment/[id]` + duplicate email blocking
 
-### [ ] DAY 4: Autonomous Skill Verification & Anti-Cheat Room
-- [ ] Dynamic 3-question scenario generator tailored to job skills + candidate CV claims
-- [ ] Server-backed 12-minute countdown timer (`assessment_started_at`) immune to browser refresh
-- [ ] Tab-switch counter (`visibilitychange`) and copy-paste detection active
-- [ ] AI Principal Engineer Grader computing `technical_score`, critique, and `final_score` (40% CV + 60% Live Test)
+### [x] DAY 4: Autonomous Skill Verification & Anti-Cheat Room
+- [x] Dynamic 3-question scenario generator tailored to job skills + candidate CV projects (`expected_concepts` stripped from client payloads)
+- [x] Server-backed 12-minute countdown timer (`assessment_started_at` + 30s grace window) immune to browser refresh
+- [x] Tab-switch counter (`visibilitychange`), `>150` char paste-burst telemetry, and Python/TypeScript sandbox (`syntax_verified` + optional E2B cloud microVM)
+- [x] Automated Principal Engineer grader computing `technical_score`, per-question critiques, and `final_score` (`0.40 * match_score + 0.60 * technical_score`)
 
-### [ ] DAY 5: Executive Leaderboard & SaaS Billing Gate
-- [ ] Ranked candidate leaderboard sorted by `final_score` descending
-- [ ] Slide-over candidate drawer showing PDF download, AI strengths/gaps, integrity log, and full Q&A critique
-- [ ] Free Pilot quota (1 active job, 15 AI screenings) + Upgrade Modal ($49/mo Stripe & BDT 4,999/mo local option)
+### [x] DAY 5: Executive Leaderboard, Kanban & SaaS Billing Gate
+- [x] Ranked candidate leaderboard (`/dashboard/jobs/[id]`) + 5-stage Kanban pipeline + semantic vector search re-ranking
+- [x] Slide-over candidate dossier drawer with 60s signed PDF download, AI strengths/gaps, integrity log, Q&A transcript, reviewer notes, and formula-escaped CSV export
+- [x] Free Pilot quota (`1` active job, `15` screenings) + Upgrade Modal + `/dashboard/billing` ($49/mo Stripe & BDT 4,999/mo bKash/Nagad/BEFTN) + `/dashboard/team` RBAC + `/dashboard/analytics` token/latency dashboard
 
-### [ ] DAY 6: 1-Click Live Demo Mode & Hardening
-- [ ] Database seed script generating "Acme Cloud Systems" with 2 realistic tech jobs and 10 graded candidates
-- [ ] "Explore Live Interactive Demo (No Signup)" button live on the `/` landing page
-- [ ] API rate limiting, mobile responsiveness, and backend `Dockerfile` verified
+### [x] DAY 6: 1-Click Live Demo Mode & Hardening
+- [x] Pre-seeded read-only interactive demo workspace (`Acme Cloud Systems` — 3 roles, 14 screened candidates, live pending assessment)
+- [x] "Explore live demo" CTA live on `/` and `/demo` with no login required
+- [x] Sliding-window IP rate limiting (`429 Retry-After`) on `/apply`, auth, sandbox, and AI routes + optional Resend email notifications + TypeScript unit/integration test suite + dual-job GitHub Actions CI
 
-### [ ] DAY 7: Production Deployment & Dual-Track Launch (100% DONE)
-- [ ] Backend deployed live on Render/Railway (`https://.../health` returning OK)
-- [ ] Frontend deployed live on Vercel (`https://...` connected to production backend)
-- [ ] Flagship Principal-level `README.md` with architecture diagram published on GitHub
-- [ ] 90-second screen walkthrough video recorded and pinned to LinkedIn & CV
-- [ ] 15 pilot invitations sent to hiring startup founders / CTOs / HR managers
+### [ ] DAY 7: External Cloud Provisioning & Outreach (User Environment Optional)
+- [x] Flagship `README.md` with 10 product & architecture visuals published in `./readme-images/`
+- [ ] Optional: Supply live `SUPABASE_URL`, `GEMINI_API_KEY`, `E2B_API_KEY`, `RESEND_API_KEY`, and `STRIPE_PAYMENT_LINK` environment keys for hosted production deployment
+- [ ] Record 90-second screen walkthrough and launch founder/CTO pilot outreach
+

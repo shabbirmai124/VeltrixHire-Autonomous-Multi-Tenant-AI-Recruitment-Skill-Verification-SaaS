@@ -56,6 +56,8 @@ create table if not exists public.jobs (
     calendly_url text,
     description text not null,
     required_skills text[] not null default '{}',
+    pass_threshold integer not null default 70,
+    assessment_minutes integer not null default 12,
     job_embedding vector(768),
     is_active boolean not null default true,
     created_at timestamptz not null default now(),
@@ -182,6 +184,21 @@ create table if not exists public.billing_requests (
 
 create index if not exists idx_billing_requests_employer_id on public.billing_requests (employer_id);
 
+-- 9b. Enterprise Workspace Audit Logs
+create table if not exists public.audit_logs (
+    id uuid primary key default gen_random_uuid(),
+    employer_id uuid not null references public.employers(id) on delete cascade,
+    actor_email text not null,
+    actor_role text not null,
+    action text not null,
+    entity_type text not null,
+    entity_id text,
+    summary text not null,
+    created_at timestamptz not null default now()
+);
+
+create index if not exists idx_audit_logs_employer_created on public.audit_logs (employer_id, created_at desc);
+
 -- 10. Updated-at Trigger
 create or replace function public.set_updated_at()
 returns trigger
@@ -307,6 +324,7 @@ alter table public.assessments enable row level security;
 alter table public.application_notes enable row level security;
 alter table public.ai_traces enable row level security;
 alter table public.billing_requests enable row level security;
+alter table public.audit_logs enable row level security;
 
 drop policy if exists "Employers can view own profile" on public.employers;
 create policy "Employers can view own profile"
@@ -410,6 +428,11 @@ drop policy if exists "Employers can create own billing requests" on public.bill
 create policy "Employers can create own billing requests"
     on public.billing_requests for insert
     with check (auth.uid() = employer_id);
+
+drop policy if exists "Workspace members view audit logs" on public.audit_logs;
+create policy "Workspace members view audit logs"
+    on public.audit_logs for select
+    using (public.is_workspace_member(employer_id));
 
 -- 15. Private Storage Bucket for Candidate PDF Resumes
 insert into storage.buckets (id, name, public)

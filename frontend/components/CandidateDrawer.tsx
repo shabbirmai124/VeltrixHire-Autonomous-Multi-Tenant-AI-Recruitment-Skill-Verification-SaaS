@@ -23,11 +23,13 @@ import type {
   ApplicationStage,
   LeaderboardCandidate,
 } from "@/lib/types";
+import { sanitizeExternalUrl } from "@/lib/url";
 
 interface CandidateDrawerProps {
   candidate: LeaderboardCandidate | null;
   jobTitle: string;
   readOnly?: boolean;
+  initialNotes?: ApplicationNote[];
   onClose: () => void;
   onDownloadResume?: (candidateId: string) => Promise<void>;
   onStageChange?: (candidateId: string, stage: ApplicationStage) => Promise<void>;
@@ -37,23 +39,56 @@ export function CandidateDrawer({
   candidate,
   jobTitle,
   readOnly = false,
+  initialNotes,
   onClose,
   onDownloadResume,
   onStageChange,
 }: CandidateDrawerProps) {
+  if (!candidate) {
+    return null;
+  }
+
+  return (
+    <CandidateDrawerBody
+      key={candidate.id}
+      candidate={candidate}
+      jobTitle={jobTitle}
+      readOnly={readOnly}
+      initialNotes={initialNotes}
+      onClose={onClose}
+      onDownloadResume={onDownloadResume}
+      onStageChange={onStageChange}
+    />
+  );
+}
+
+interface CandidateDrawerBodyProps extends Omit<CandidateDrawerProps, "candidate"> {
+  candidate: LeaderboardCandidate;
+}
+
+function CandidateDrawerBody({
+  candidate,
+  jobTitle,
+  readOnly = false,
+  initialNotes,
+  onClose,
+  onDownloadResume,
+  onStageChange,
+}: CandidateDrawerBodyProps) {
   const { pushToast } = useToast();
   const [downloading, setDownloading] = useState(false);
   const [updatingStage, setUpdatingStage] = useState<ApplicationStage | null>(
     null
   );
-  const [notes, setNotes] = useState<ApplicationNote[]>([]);
+  const [fetchedNotes, setFetchedNotes] = useState<ApplicationNote[]>([]);
   const [noteInput, setNoteInput] = useState("");
   const [savingNote, setSavingNote] = useState(false);
 
-  const candidateId = candidate?.id ?? null;
+  const notes = readOnly ? initialNotes ?? [] : fetchedNotes;
+  const candidateId = candidate.id;
 
   useEffect(() => {
-    if (!candidateId || readOnly) {
+    if (readOnly) {
       return;
     }
     let active = true;
@@ -61,7 +96,7 @@ export function CandidateDrawer({
       auth: true,
     })
       .then((rows) => {
-        if (active) setNotes(rows);
+        if (active) setFetchedNotes(rows);
       })
       .catch(() => undefined);
 
@@ -70,12 +105,10 @@ export function CandidateDrawer({
     };
   }, [candidateId, readOnly]);
 
-  if (!candidate) {
-    return null;
-  }
+  const safeProfileUrl = sanitizeExternalUrl(candidate.linkedin_github_url);
 
   async function handleDownload() {
-    if (!onDownloadResume || !candidate) return;
+    if (!onDownloadResume) return;
     setDownloading(true);
     try {
       await onDownloadResume(candidate.id);
@@ -107,7 +140,7 @@ export function CandidateDrawer({
           body: JSON.stringify({ note: noteInput.trim() }),
         }
       );
-      setNotes((prev) => [created, ...prev]);
+      setFetchedNotes((prev) => [created, ...prev]);
       setNoteInput("");
       pushToast("Team review note saved.", "success");
     } catch (err) {
@@ -191,11 +224,11 @@ export function CandidateDrawer({
               </button>
             )}
 
-            {candidate.linkedin_github_url && (
+            {safeProfileUrl && (
               <a
-                href={candidate.linkedin_github_url}
+                href={safeProfileUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
               >
                 Profile
@@ -342,29 +375,31 @@ export function CandidateDrawer({
         </section>
 
         {/* Hiring Team Audit Notes */}
-        {!readOnly && (
+        {(!readOnly || notes.length > 0) && (
           <section className="space-y-3 pt-6">
             <h3 className="font-display text-sm font-semibold text-ink">
               Hiring team notes
             </h3>
-            <form
-              onSubmit={(e) => void handleAddNote(e)}
-              className="flex gap-2"
-            >
-              <input
-                value={noteInput}
-                onChange={(e) => setNoteInput(e.target.value)}
-                placeholder="Add reviewer note for your hiring team..."
-                className="flex-1 rounded-md border border-hairline-strong bg-surface px-3 py-2 text-xs text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={savingNote || noteInput.trim().length < 2}
-                className="rounded-md bg-brand px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+            {!readOnly && (
+              <form
+                onSubmit={(e) => void handleAddNote(e)}
+                className="flex gap-2"
               >
-                {savingNote ? "Saving..." : "Post"}
-              </button>
-            </form>
+                <input
+                  value={noteInput}
+                  onChange={(e) => setNoteInput(e.target.value)}
+                  placeholder="Add reviewer note for your hiring team..."
+                  className="flex-1 rounded-md border border-hairline-strong bg-surface px-3 py-2 text-xs text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={savingNote || noteInput.trim().length < 2}
+                  className="rounded-md bg-brand px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+                >
+                  {savingNote ? "Saving..." : "Post"}
+                </button>
+              </form>
+            )}
 
             {notes.length > 0 && (
               <div className="divide-y divide-hairline border-t border-hairline pt-2">

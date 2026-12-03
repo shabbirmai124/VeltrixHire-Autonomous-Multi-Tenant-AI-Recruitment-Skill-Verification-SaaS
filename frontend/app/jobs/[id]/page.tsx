@@ -251,11 +251,17 @@ function PublicJobApplyContent() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-ink-muted">
-                Match score:
-              </span>
-              <ScoreBadge score={result.match_score} />
+            <div className="flex flex-col items-end gap-1">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-ink-muted">
+                  Match score:
+                </span>
+                <ScoreBadge score={result.match_score} />
+              </div>
+              <p className="font-mono tabular-nums text-[11px] text-ink-muted">
+                Semantic {result.semantic_similarity.toFixed(1)}% · Rubric{" "}
+                {result.rubric_score.toFixed(1)}
+              </p>
             </div>
           </div>
 

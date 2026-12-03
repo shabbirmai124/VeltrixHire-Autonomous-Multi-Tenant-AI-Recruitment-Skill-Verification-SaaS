@@ -8,18 +8,73 @@ import {
   verifyLocalPassword,
   verifyLocalSessionToken,
 } from "@/lib/server/local-auth";
+import {
+  checkSlidingWindowRateLimit,
+  extractClientIp,
+} from "@/lib/server/rate-limit";
 import { DEMO_ACCOUNT_EMAIL, getMemoryStore } from "@/lib/server/store";
 import { getSupabaseAdminClient } from "@/lib/server/supabase-backend";
 
 const COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
-function attachSessionCookie(res: NextResponse, token: string) {
+function isHttpsRequest(req: NextRequest): boolean {
+  const protoHeader = (req.headers.get("x-forwarded-proto") ?? "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  return req.nextUrl.protocol === "https:" || protoHeader === "https";
+}
+
+function attachSessionCookie(req: NextRequest, res: NextResponse, token: string) {
+  const secure = isHttpsRequest(req);
   res.cookies.set(LOCAL_SESSION_COOKIE, token, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: secure ? "none" : "lax",
+    secure,
+    partitioned: secure ? true : undefined,
     path: "/",
     maxAge: COOKIE_MAX_AGE_SECONDS,
   });
+}
+
+function assertLocalAuthCsrf(req: NextRequest): NextResponse | null {
+  const xRequestedWith = (req.headers.get("x-requested-with") ?? "").toLowerCase();
+  const origin = req.headers.get("origin");
+  const expectedHost = (
+    req.headers.get("x-forwarded-host") ??
+    req.headers.get("host") ??
+    ""
+  )
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+
+  let originMatches = false;
+  if (origin) {
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      if (expectedHost && originHost !== expectedHost) {
+        return NextResponse.json(
+          { detail: "Cross-origin authentication request rejected." },
+          { status: 403 }
+        );
+      }
+      originMatches = Boolean(expectedHost && originHost === expectedHost);
+    } catch {
+      return NextResponse.json(
+        { detail: "Invalid Origin header." },
+        { status: 403 }
+      );
+    }
+  }
+
+  if (xRequestedWith !== "xmlhttprequest" && !originMatches) {
+    return NextResponse.json(
+      { detail: "Missing CSRF header or matching Origin." },
+      { status: 403 }
+    );
+  }
+  return null;
 }
 
 export async function GET(req: NextRequest) {
@@ -54,6 +109,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const csrfFailure = assertLocalAuthCsrf(req);
+  if (csrfFailure) return csrfFailure;
+
   const body = (await req.json().catch(() => ({}))) as {
     action?: string;
     email?: string;
@@ -62,11 +120,30 @@ export async function POST(req: NextRequest) {
   };
   const action = (body.action ?? "").trim();
 
+  if (action === "login" || action === "signup") {
+    const ip = extractClientIp(req.headers);
+    const limit = checkSlidingWindowRateLimit(`auth:${ip}`, 20, 60_000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        {
+          detail: `Too many authentication attempts. Try again in ${limit.retryAfterSeconds}s.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        }
+      );
+    }
+  }
+
   if (action === "logout") {
     const res = NextResponse.json({ ok: true });
+    const secure = isHttpsRequest(req);
     res.cookies.set(LOCAL_SESSION_COOKIE, "", {
       httpOnly: true,
-      sameSite: "lax",
+      sameSite: secure ? "none" : "lax",
+      secure,
+      partitioned: secure ? true : undefined,
       path: "/",
       maxAge: 0,
     });
@@ -99,7 +176,7 @@ export async function POST(req: NextRequest) {
         role: demoAccount.role,
       },
     });
-    attachSessionCookie(res, token);
+    attachSessionCookie(req, res, token);
     return res;
   }
 
@@ -171,7 +248,7 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
-    attachSessionCookie(res, token);
+    attachSessionCookie(req, res, token);
     return res;
   }
 
@@ -204,7 +281,7 @@ export async function POST(req: NextRequest) {
         role: account.role,
       },
     });
-    attachSessionCookie(res, token);
+    attachSessionCookie(req, res, token);
     return res;
   }
 

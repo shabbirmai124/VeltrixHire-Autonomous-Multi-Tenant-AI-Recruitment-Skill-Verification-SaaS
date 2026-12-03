@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
-import { ArrowLeft, Check, ExternalLink, Loader2 } from "lucide-react";
+import { Check, ExternalLink, Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
+import { WorkspaceAuthNotice } from "@/components/ui/WorkspaceAuthNotice";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { BillingStatus, UpgradeRequestResult } from "@/lib/types";
 
@@ -71,14 +71,6 @@ export default function BillingPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <Link
-        href="/dashboard"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to workspace
-      </Link>
-
       <div className="border-b border-hairline pb-5">
         <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           Plans &amp; billing
@@ -121,7 +113,9 @@ export default function BillingPage() {
             </div>
           </dl>
         </div>
-      ) : null}
+      ) : (
+        <WorkspaceAuthNotice message="Sign in to view your workspace quota or submit an upgrade request." />
+      )}
 
       <div className="grid divide-y divide-hairline rounded-lg border border-hairline bg-surface md:grid-cols-2 md:divide-x md:divide-y-0">
         {/* Global Stripe */}

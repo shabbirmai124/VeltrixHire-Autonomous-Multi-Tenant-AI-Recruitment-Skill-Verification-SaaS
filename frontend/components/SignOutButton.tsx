@@ -19,7 +19,10 @@ export function SignOutButton() {
       } else {
         await fetch("/api/auth/local", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "XMLHttpRequest",
+          },
           credentials: "same-origin",
           body: JSON.stringify({ action: "logout" }),
         });

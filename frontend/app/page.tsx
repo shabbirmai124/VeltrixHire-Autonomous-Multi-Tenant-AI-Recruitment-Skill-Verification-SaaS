@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, Lock, ShieldCheck } from "lucide-react";
+import {
+  HeroDossierPreview,
+  ScoringSimulator,
+} from "@/components/LandingInteractive";
 import { APP_NAME } from "@/lib/config";
 
 const workflowSteps = [
@@ -17,41 +21,68 @@ const workflowSteps = [
   },
   {
     number: "03",
-    title: "Tailored 12-Minute Verification",
+    title: "Tailored Timed Verification",
     description:
-      "Candidates scoring 70 or higher advance directly into a timed assessment featuring three debugging and architecture scenarios built from their own resume claims.",
+      "Candidates clearing your configurable pass gate advance directly into a timed room featuring debugging and architecture scenarios grounded in their own resume claims.",
   },
   {
     number: "04",
     title: "Weighted Hiring Leaderboard",
     description:
-      "Recruiters review a composite ranking weighted 40% on resume alignment and 60% on verified technical answers, with full transcripts and integrity logs.",
+      "Review a composite ranking weighted 40% on resume alignment and 60% on verified technical answers, complete with transcripts, bulk triage, and audit logs.",
   },
 ];
 
-const sampleCandidateMetrics = [
-  { label: "Composite Score", value: "88.4 / 100" },
-  { label: "Resume Alignment (40%)", value: "84.0" },
-  { label: "Technical Check (60%)", value: "91.3" },
-  { label: "Session Integrity", value: "0 tab switches" },
+const securityControls = [
+  {
+    title: "Row-Level Tenant Isolation",
+    detail:
+      "Every workspace, job pipeline, and candidate record is scoped strictly to employer ownership with server-enforced access checks.",
+  },
+  {
+    title: "Role-Based Access Control",
+    detail:
+      "Distinct Owner, Recruiter, and Reviewer permissions govern pipeline creation, stage transitions, and billing settings.",
+  },
+  {
+    title: "Immutable Audit Ledger",
+    detail:
+      "Stage changes, bulk actions, reviewer notes, role edits, and team updates emit searchable, CSV-exportable audit records.",
+  },
+  {
+    title: "Server-Synced Proctoring",
+    detail:
+      "Server-enforced countdown windows, focus-loss telemetry, and paste-burst tracking protect assessment integrity across refreshes.",
+  },
+  {
+    title: "Formula-Safe Reporting",
+    detail:
+      "Candidate and audit CSV exports sanitize leading spreadsheet characters and validate external booking and portfolio URLs.",
+  },
+  {
+    title: "Partitioned Session Security",
+    detail:
+      "Signed HttpOnly cookies, same-origin checks, and sliding-window rate limiting protect employer workflows in embedded environments.",
+  },
 ];
 
 export default function HomePage() {
   return (
     <div className="space-y-20 py-4">
       {/* Hero */}
-      <section className="grid items-stretch gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+      <section className="grid items-stretch gap-10 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="flex flex-col justify-center">
           <p className="text-sm font-medium text-brand">
-            Technical Hiring &amp; Skill Verification
+            Enterprise Technical Screening &amp; Skill Verification
           </p>
           <h1 className="mt-3 font-display text-[clamp(2.25rem,4vw,3.35rem)] font-bold leading-[1.08] tracking-tight text-ink text-balance">
             Verify engineering skill before the first interview.
           </h1>
           <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-secondary">
-            {APP_NAME} parses PDF and DOCX resumes into structured profiles, ranks
-            candidates by semantic alignment, and administers a 12-minute technical
-            assessment tailored to each applicant&apos;s production work.
+            {APP_NAME} parses PDF and DOCX resumes into structured dossiers,
+            ranks applicants by 768-dimension semantic alignment, and administers
+            a proctored technical check tailored to each engineer&apos;s
+            production work.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -77,73 +108,18 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Grounded Evaluation Preview Panel */}
-        <aside className="flex flex-col justify-between overflow-hidden rounded-lg border border-hairline bg-surface shadow-[0_2px_10px_rgba(10,37,64,0.06)]">
-          <div>
-            <div className="flex items-baseline justify-between gap-4 bg-navy px-6 py-4 text-ink-inverse">
-              <div>
-                <p className="text-xs font-medium text-ink-inverse-muted">
-                  Sample Candidate Dossier
-                </p>
-                <p className="mt-1 font-display text-base font-semibold text-ink-inverse">
-                  Senior Backend &amp; AI Engineer
-                </p>
-              </div>
-              <span className="text-xs font-medium text-emerald-300 whitespace-nowrap">
-                Shortlisted
-              </span>
-            </div>
-
-            <div className="px-6 py-5">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="font-medium text-ink">Nadia Rahman</p>
-                <p className="font-mono tabular-nums text-xs text-ink-muted">
-                  6 yrs · Python, PostgreSQL, Redis
-                </p>
-              </div>
-              <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary">
-                Built idempotent Stripe webhook workers processing 18k events/min
-                with PostgreSQL row locks and exponential backoff retries.
-              </p>
-            </div>
-
-            <dl className="divide-y divide-hairline border-t border-hairline px-6">
-              {sampleCandidateMetrics.map((item) => (
-                <div
-                  key={item.label}
-                  className="flex items-center justify-between py-2.5 text-xs"
-                >
-                  <dt className="text-ink-muted">{item.label}</dt>
-                  <dd className="font-mono tabular-nums font-medium text-ink">
-                    {item.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          <div className="flex items-center justify-between border-t border-hairline bg-surface-subtle/60 px-6 py-3.5 text-xs">
-            <span className="text-ink-muted">
-              Completed in 09m 42s · Acme Cloud Systems
-            </span>
-            <Link
-              href="/demo"
-              className="font-medium text-brand hover:underline underline-offset-4 whitespace-nowrap"
-            >
-              Inspect workspace
-            </Link>
-          </div>
-        </aside>
+        <HeroDossierPreview />
       </section>
 
       {/* Quantitative Context Strip */}
       <section className="grid divide-y divide-hairline rounded-lg border border-hairline bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <div className="p-6">
           <p className="font-mono tabular-nums text-2xl font-semibold text-ink">
-            12 min
+            5–30 min
           </p>
           <p className="mt-1.5 text-sm text-ink-secondary">
-            Timed verification room with 3 tailored architecture and debugging scenarios.
+            Configurable verification window with 3 tailored architecture and
+            debugging scenarios per role.
           </p>
         </div>
         <div className="p-6">
@@ -151,15 +127,17 @@ export default function HomePage() {
             40% / 60%
           </p>
           <p className="mt-1.5 text-sm text-ink-secondary">
-            Composite leaderboard weighting across structured resume fit and live coding checks.
+            Composite leaderboard weighting across structured resume fit and
+            live technical problem-solving.
           </p>
         </div>
         <div className="p-6">
           <p className="font-mono tabular-nums text-2xl font-semibold text-ink">
-            70+ gate
+            Configurable Gate
           </p>
           <p className="mt-1.5 text-sm text-ink-secondary">
-            Automatic assessment unlock for qualified candidates with zero recruiter bottleneck.
+            Set custom qualification thresholds (50–90 pts) per role with instant
+            assessment unlock.
           </p>
         </div>
       </section>
@@ -171,8 +149,8 @@ export default function HomePage() {
             How the screening pipeline works
           </h2>
           <p className="mt-2 text-base text-ink-secondary">
-            Every step produces verifiable evidence so hiring managers spend
-            interview hours only with qualified engineers.
+            Every stage produces verifiable engineering evidence so hiring teams
+            invest interview hours only in proven builders.
           </p>
         </div>
 
@@ -195,15 +173,77 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Interactive Scoring Simulator */}
+      <section className="space-y-6 border-t border-hairline pt-14">
+        <div className="max-w-2xl">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+            Transparent, auditable scoring math
+          </h2>
+          <p className="mt-2 text-base text-ink-secondary">
+            No opaque black-box rejection. Tune how resume alignment, live
+            technical performance, and role thresholds interact.
+          </p>
+        </div>
+        <ScoringSimulator />
+      </section>
+
+      {/* Enterprise Governance & Security Architecture */}
+      <section className="space-y-8 border-t border-hairline pt-14">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-brand">
+              <Lock className="h-3.5 w-3.5" />
+              Security &amp; Compliance Architecture
+            </div>
+            <h2 className="mt-1.5 font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+              Built for multi-tenant engineering organizations
+            </h2>
+          </div>
+          <Link
+            href="/demo"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline underline-offset-4"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Inspect sample audit &amp; proctoring data
+          </Link>
+        </div>
+
+        <div className="grid divide-y divide-hairline overflow-hidden rounded-lg border border-hairline bg-surface md:grid-cols-3 md:divide-x md:divide-y-0">
+          {securityControls.slice(0, 3).map((ctrl) => (
+            <div key={ctrl.title} className="space-y-2 p-6">
+              <h3 className="font-display text-sm font-semibold text-ink">
+                {ctrl.title}
+              </h3>
+              <p className="text-xs leading-relaxed text-ink-secondary">
+                {ctrl.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+        <div className="grid divide-y divide-hairline overflow-hidden rounded-lg border border-hairline bg-surface md:grid-cols-3 md:divide-x md:divide-y-0">
+          {securityControls.slice(3, 6).map((ctrl) => (
+            <div key={ctrl.title} className="space-y-2 p-6">
+              <h3 className="font-display text-sm font-semibold text-ink">
+                {ctrl.title}
+              </h3>
+              <p className="text-xs leading-relaxed text-ink-secondary">
+                {ctrl.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* Pricing Comparison */}
       <section className="space-y-8 border-t border-hairline pt-14">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <h2 className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-              Simple plans for engineering teams
+              Simple plans from startup pilot to global orgs
             </h2>
             <p className="mt-2 text-base text-ink-secondary">
-              Global USD checkout via Stripe or local BDT onboarding for teams in Bangladesh.
+              Global USD checkout via Stripe or local BDT onboarding for teams
+              in Bangladesh.
             </p>
           </div>
           <Link
@@ -214,7 +254,7 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="grid overflow-hidden divide-y divide-hairline rounded-lg border border-hairline bg-surface md:grid-cols-2 md:divide-x md:divide-y-0">
+        <div className="grid overflow-hidden divide-y divide-hairline rounded-lg border border-hairline bg-surface lg:grid-cols-3 lg:divide-x lg:divide-y-0">
           <div className="flex flex-col justify-between p-8">
             <div>
               <p className="text-sm font-medium text-ink-muted">
@@ -240,7 +280,7 @@ export default function HomePage() {
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Check className="h-4 w-4 shrink-0 text-ink-muted" />
-                  Timed 12-minute technical assessments
+                  Proctored technical verification room
                 </li>
               </ul>
             </div>
@@ -269,7 +309,7 @@ export default function HomePage() {
               <p className="mt-4 font-mono tabular-nums text-3xl font-semibold text-ink-inverse">
                 $49{" "}
                 <span className="font-sans text-sm font-normal text-ink-inverse-muted">
-                  / month · or BDT 4,999 / month local
+                  / month · or BDT 4,999 local
                 </span>
               </p>
               <ul className="mt-6 space-y-3 border-t border-white/15 pt-6 text-sm text-ink-inverse-muted">
@@ -279,11 +319,11 @@ export default function HomePage() {
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Check className="h-4 w-4 shrink-0 text-sky-300" />
-                  Unlimited resume parsing &amp; technical screenings
+                  Cross-role Talent Pool, bulk triage &amp; compare
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Check className="h-4 w-4 shrink-0 text-sky-300" />
-                  Stripe global billing or bKash, Nagad, and BEFTN activation
+                  RBAC seats, audit logs &amp; Stripe / bKash / Nagad
                 </li>
               </ul>
             </div>
@@ -293,6 +333,44 @@ export default function HomePage() {
               className="mt-8 inline-flex w-full justify-center rounded-md bg-surface px-4 py-2.5 text-sm font-medium text-navy transition-colors hover:bg-surface-subtle"
             >
               View Pro plans
+            </Link>
+          </div>
+
+          <div className="flex flex-col justify-between p-8">
+            <div>
+              <p className="text-sm font-medium text-brand">
+                For multi-team recruiting
+              </p>
+              <h3 className="mt-1 font-display text-xl font-semibold text-ink">
+                Enterprise
+              </h3>
+              <p className="mt-4 font-mono tabular-nums text-3xl font-semibold text-ink">
+                Custom{" "}
+                <span className="font-sans text-sm font-normal text-ink-muted">
+                  annual agreement
+                </span>
+              </p>
+              <ul className="mt-6 space-y-3 border-t border-hairline pt-6 text-sm text-ink-secondary">
+                <li className="flex items-center gap-2.5">
+                  <Check className="h-4 w-4 shrink-0 text-brand" />
+                  Dedicated E2B sandbox &amp; Langfuse telemetry
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="h-4 w-4 shrink-0 text-brand" />
+                  Custom retention policies &amp; compliance exports
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="h-4 w-4 shrink-0 text-brand" />
+                  Priority engineering onboarding &amp; SLA
+                </li>
+              </ul>
+            </div>
+
+            <Link
+              href="/dashboard/billing"
+              className="mt-8 inline-flex w-full justify-center rounded-md border border-hairline-strong bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-surface-subtle"
+            >
+              Request enterprise onboarding
             </Link>
           </div>
         </div>

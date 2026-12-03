@@ -14,6 +14,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Copy,
   Laptop,
   Loader2,
   Play,
@@ -32,11 +33,18 @@ import type {
   CodeExecutionResult,
   SanitizedQuestion,
 } from "@/lib/types";
+import { sanitizeExternalUrl } from "@/lib/url";
 
 function formatClock(totalSeconds: number): string {
   const mins = Math.floor(Math.max(0, totalSeconds) / 60);
   const secs = Math.max(0, totalSeconds) % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function countWords(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
 }
 
 function AssessmentRoomContent() {
@@ -71,15 +79,22 @@ function AssessmentRoomContent() {
   const startedAtRef = useRef<number | null>(null);
   const limitSecondsRef = useRef<number>(720);
   const autoSubmittedRef = useRef<boolean>(false);
+  const submittingRef = useRef<boolean>(false);
+  const submittedDoneRef = useRef<boolean>(false);
   const tabSwitchesRef = useRef<number>(0);
   const pasteBurstsRef = useRef<number>(0);
   const answersRef = useRef<Record<number, string>>({});
+  const sandboxLangRef = useRef<"python" | "typescript">("python");
   const sandboxCodeRef = useRef<string>(sandboxCode);
   const sandboxResRef = useRef<CodeExecutionResult | null>(null);
 
   useEffect(() => {
     answersRef.current = answers;
   }, [answers]);
+
+  useEffect(() => {
+    sandboxLangRef.current = sandboxLang;
+  }, [sandboxLang]);
 
   useEffect(() => {
     sandboxCodeRef.current = sandboxCode;
@@ -101,11 +116,38 @@ function AssessmentRoomContent() {
         pasteBurstsRef.current = data.paste_burst_count;
         limitSecondsRef.current = data.time_limit_seconds;
         setRemainingSeconds(data.remaining_seconds);
+        if (
+          data.sandbox_language === "typescript" ||
+          data.sandbox_language === "python"
+        ) {
+          setSandboxLang(data.sandbox_language);
+          sandboxLangRef.current = data.sandbox_language;
+        }
+        if (data.sandbox_code) {
+          setSandboxCode(data.sandbox_code);
+          sandboxCodeRef.current = data.sandbox_code;
+        }
+        if (data.sandbox_output) {
+          const restored: CodeExecutionResult = {
+            language: data.sandbox_language ?? "python",
+            execution_mode: "restored_session",
+            syntax_valid: true,
+            stdout: data.sandbox_output,
+            stderr: "",
+            exit_code: 0,
+            defined_symbols: [],
+          };
+          setSandboxRes(restored);
+          sandboxResRef.current = restored;
+        }
         if (data.status === "in_progress" && data.assessment_started_at) {
           startedAtRef.current = new Date(
             data.assessment_started_at
           ).getTime();
           setQuestions(data.questions);
+        }
+        if (data.status === "graded" || data.status === "submitted") {
+          submittedDoneRef.current = true;
         }
       })
       .catch((err) => {
@@ -127,7 +169,8 @@ function AssessmentRoomContent() {
 
   const submitAssessment = useCallback(
     async (isAuto = false) => {
-      if (submitting || submitResult) return;
+      if (submittingRef.current || submittedDoneRef.current) return;
+      submittingRef.current = true;
       setSubmitting(true);
       try {
         const answerPayload = questions.map((q) => ({
@@ -143,7 +186,7 @@ function AssessmentRoomContent() {
               answers: answerPayload,
               tab_switches: tabSwitchesRef.current,
               paste_burst_count: pasteBurstsRef.current,
-              sandbox_language: sandboxLang,
+              sandbox_language: sandboxLangRef.current,
               sandbox_code: sandboxCodeRef.current,
               sandbox_output:
                 sandboxResRef.current?.stderr ||
@@ -153,6 +196,7 @@ function AssessmentRoomContent() {
           }
         );
 
+        submittedDoneRef.current = true;
         setSubmitResult(res);
         pushToast(
           isAuto
@@ -166,10 +210,11 @@ function AssessmentRoomContent() {
         setError(msg);
         pushToast(msg, "error");
       } finally {
+        submittingRef.current = false;
         setSubmitting(false);
       }
     },
-    [applicationId, pushToast, questions, sandboxLang, submitResult, submitting]
+    [applicationId, pushToast, questions]
   );
 
   useEffect(() => {
@@ -298,6 +343,20 @@ function AssessmentRoomContent() {
     }
   }
 
+  async function handleCopyReceipt(techScore: number, finalScore: number) {
+    if (!lobby) return;
+    const summary = [
+      `VeltrixHire Verification Receipt`,
+      `Candidate: ${lobby.candidate_name}`,
+      `Role: ${lobby.job_title} (${lobby.company_name})`,
+      `Session ID: ${applicationId}`,
+      `Technical Score: ${techScore.toFixed(1)} / 100`,
+      `Composite Score: ${finalScore.toFixed(1)} / 100`,
+    ].join("\n");
+    await navigator.clipboard.writeText(summary);
+    pushToast("Verification receipt copied to clipboard.", "success");
+  }
+
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
@@ -315,24 +374,42 @@ function AssessmentRoomContent() {
     );
   }
 
+  const durationMinutes = Math.max(
+    1,
+    Math.round(lobby.time_limit_seconds / 60)
+  );
+
   if (submitResult || lobby.status === "graded") {
     const finalScore = submitResult?.final_score ?? lobby.final_score ?? 0;
     const techScore =
       submitResult?.technical_score ?? lobby.technical_score ?? 0;
-    const bookingUrl = submitResult?.auto_booking_url ?? null;
+    const bookingUrl = sanitizeExternalUrl(
+      submitResult?.auto_booking_url ?? null
+    );
 
     return (
       <div className="mx-auto max-w-2xl space-y-6 rounded-lg border border-hairline bg-surface p-8">
-        <div className="flex items-start gap-3 border-b border-hairline pb-5">
-          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
-          <div>
-            <h1 className="font-display text-2xl font-bold text-ink">
-              Technical verification complete
-            </h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              {lobby.job_title} · {lobby.company_name}
-            </p>
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-5">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
+            <div>
+              <h1 className="font-display text-2xl font-bold text-ink">
+                Technical verification complete
+              </h1>
+              <p className="mt-1 text-sm text-ink-secondary">
+                {lobby.job_title} · {lobby.company_name}
+              </p>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => void handleCopyReceipt(techScore, finalScore)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            Copy receipt
+          </button>
         </div>
 
         <dl className="grid divide-y divide-hairline border-b border-hairline pb-6 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
@@ -356,13 +433,13 @@ function AssessmentRoomContent() {
               Fast-track interview unlocked (Score &ge; 80)
             </p>
             <p className="text-sm text-ink-secondary">
-              Your score qualifies for immediate scheduling on {lobby.company_name}
-              &apos;s engineering calendar.
+              Your score qualifies for immediate scheduling on{" "}
+              {lobby.company_name}&apos;s engineering calendar.
             </p>
             <a
               href={bookingUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
             >
               <Calendar className="h-4 w-4" />
@@ -398,8 +475,8 @@ function AssessmentRoomContent() {
         <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 sm:hidden">
           <Laptop className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <span>
-            We recommend completing this 12-minute check on a desktop or laptop
-            keyboard.
+            We recommend completing this {durationMinutes}-minute check on a
+            desktop or laptop keyboard.
           </span>
         </div>
 
@@ -407,7 +484,8 @@ function AssessmentRoomContent() {
           <p className="font-semibold text-ink">Session rules</p>
           <ul className="space-y-2 text-sm text-ink-secondary">
             <li>
-              1. You have <strong className="text-ink">12 minutes</strong> to
+              1. You have{" "}
+              <strong className="text-ink">{durationMinutes} minutes</strong> to
               answer 3 engineering scenarios tailored to your resume.
             </li>
             <li>
@@ -432,11 +510,15 @@ function AssessmentRoomContent() {
           className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
         >
           {starting && <Loader2 className="h-4 w-4 animate-spin" />}
-          Begin 12-minute verification
+          Begin {durationMinutes}-minute verification
         </button>
       </div>
     );
   }
+
+  const answeredCount = questions.filter(
+    (q) => (answers[q.id] ?? "").trim().length > 0
+  ).length;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -445,11 +527,31 @@ function AssessmentRoomContent() {
         <div>
           <p className="text-sm font-semibold text-ink">{lobby.job_title}</p>
           <p className="text-xs text-ink-muted">
-            {lobby.candidate_name} · {lobby.company_name}
+            {lobby.candidate_name} · {lobby.company_name} · {answeredCount}/
+            {questions.length} answered
           </p>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="hidden sm:flex items-center gap-1">
+            {questions.map((q) => {
+              const filled = (answers[q.id] ?? "").trim().length > 0;
+              return (
+                <a
+                  key={q.id}
+                  href={`#scenario-${q.id}`}
+                  className={`rounded px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${
+                    filled
+                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                      : "bg-surface-subtle text-ink-muted border border-hairline"
+                  }`}
+                >
+                  Q{q.id}
+                </a>
+              );
+            })}
+          </div>
+
           {tabSwitches > 0 || pasteBursts > 0 ? (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 whitespace-nowrap">
               <ShieldAlert className="h-3.5 w-3.5" />
@@ -479,33 +581,46 @@ function AssessmentRoomContent() {
         <div className="flex items-center gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
           <span>
-            Focus loss logged ({tabSwitches} event{tabSwitches === 1 ? "" : "s"}).
-            Remain on this tab until you submit.
+            Focus loss logged ({tabSwitches} event{tabSwitches === 1 ? "" : "s"}
+            ). Remain on this tab until you submit.
           </span>
         </div>
       )}
 
       <div className="divide-y divide-hairline rounded-lg border border-hairline bg-surface">
-        {questions.map((q) => (
-          <div key={q.id} className="space-y-3 p-6">
-            <p className="font-mono tabular-nums text-xs font-medium text-brand">
-              Scenario {q.id} of {questions.length}
-            </p>
-            <p className="text-sm font-medium leading-relaxed text-ink">
-              {q.question}
-            </p>
-            <textarea
-              rows={5}
-              value={answers[q.id] ?? ""}
-              onPaste={handlePasteDetect}
-              onChange={(e) =>
-                setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-              }
-              placeholder="Write your debugging steps, failure-mode tradeoffs, or concise implementation..."
-              className="w-full rounded-md border border-hairline-strong bg-surface-subtle/40 p-3.5 font-mono text-xs leading-relaxed text-ink placeholder-ink-muted focus:border-brand focus:bg-surface focus:outline-none"
-            />
-          </div>
-        ))}
+        {questions.map((q) => {
+          const val = answers[q.id] ?? "";
+          const words = countWords(val);
+          return (
+            <div
+              key={q.id}
+              id={`scenario-${q.id}`}
+              className="space-y-3 p-6 scroll-mt-24"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono tabular-nums text-xs font-medium text-brand">
+                  Scenario {q.id} of {questions.length}
+                </p>
+                <span className="font-mono tabular-nums text-[11px] text-ink-muted">
+                  {words} {words === 1 ? "word" : "words"}
+                </span>
+              </div>
+              <p className="text-sm font-medium leading-relaxed text-ink">
+                {q.question}
+              </p>
+              <textarea
+                rows={5}
+                value={val}
+                onPaste={handlePasteDetect}
+                onChange={(e) =>
+                  setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                }
+                placeholder="Write your debugging steps, failure-mode tradeoffs, or concise implementation..."
+                className="w-full rounded-md border border-hairline-strong bg-surface-subtle/40 p-3.5 font-mono text-xs leading-relaxed text-ink placeholder-ink-muted focus:border-brand focus:bg-surface focus:outline-none"
+              />
+            </div>
+          );
+        })}
       </div>
 
       {/* Interactive Code Sandbox (Midnight Navy editor block inside light sheet) */}

@@ -33,7 +33,10 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
       if (!supabaseConfigured) {
         const res = await fetch("/api/auth/local", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "XMLHttpRequest",
+          },
           credentials: "same-origin",
           body: JSON.stringify({
             action: isSignup ? "signup" : "login",
@@ -110,7 +113,10 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
     try {
       const res = await fetch("/api/auth/local", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
         credentials: "same-origin",
         body: JSON.stringify({ action: "demo" }),
       });

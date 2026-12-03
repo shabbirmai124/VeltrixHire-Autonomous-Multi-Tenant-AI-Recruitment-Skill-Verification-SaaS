@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DM_Sans, IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
-import { Footer } from "@/components/Footer";
+import { PageShell } from "@/components/PageShell";
 import { Navbar } from "@/components/Navbar";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { APP_NAME } from "@/lib/config";
@@ -28,7 +28,19 @@ const ibmPlexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: `${APP_NAME} — Technical Screening & Candidate Verification`,
   description:
-    "Multi-tenant engineering hiring platform with structured resume parsing, semantic matching, and timed technical assessments.",
+    "Autonomous multi-tenant technical recruiting and live skill-verification platform with structured PDF/DOCX resume parsing, semantic matching, and timed proctored assessments.",
+  openGraph: {
+    title: `${APP_NAME} — Technical Screening & Candidate Verification`,
+    description:
+      "Autonomous multi-tenant technical recruiting and live skill-verification platform with structured PDF/DOCX resume parsing, semantic matching, and timed proctored assessments.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${APP_NAME} — Technical Screening & Candidate Verification`,
+    description:
+      "Autonomous multi-tenant technical recruiting and live skill-verification platform with structured PDF/DOCX resume parsing, semantic matching, and timed proctored assessments.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -46,10 +58,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           >
             <Navbar />
           </Suspense>
-          <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
-            {children}
-          </main>
-          <Footer />
+          <Suspense fallback={<main className="flex-1">{children}</main>}>
+            <PageShell>{children}</PageShell>
+          </Suspense>
         </ToastProvider>
       </body>
     </html>

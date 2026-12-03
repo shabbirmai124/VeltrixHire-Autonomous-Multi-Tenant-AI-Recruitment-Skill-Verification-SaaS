@@ -1,8 +1,6 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 import { isSupabaseConfigured } from "@/lib/config";
 import {
@@ -64,24 +62,14 @@ async function DashboardContent() {
 
 export default function DashboardPage() {
   return (
-    <div className="space-y-6">
-      <Link
-        href="/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to overview
-      </Link>
-
-      <Suspense
-        fallback={
-          <div className="rounded-lg border border-hairline bg-surface p-8 text-sm text-ink-muted">
-            Loading employer workspace...
-          </div>
-        }
-      >
-        <DashboardContent />
-      </Suspense>
-    </div>
+    <Suspense
+      fallback={
+        <div className="rounded-lg border border-hairline bg-surface p-8 text-sm text-ink-muted">
+          Loading employer workspace...
+        </div>
+      }
+    >
+      <DashboardContent />
+    </Suspense>
   );
 }

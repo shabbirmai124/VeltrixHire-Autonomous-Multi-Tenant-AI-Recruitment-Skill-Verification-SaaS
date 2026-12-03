@@ -1,0 +1,5 @@
+{
+  "name": "VeltrixHire",
+  "description": "Autonomous multi-tenant technical recruiting and live skill-verification platform with structured PDF/DOCX resume parsing, semantic matching, and timed proctored assessments.",
+  "requestFramePermissions": []
+}

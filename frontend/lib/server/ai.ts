@@ -62,6 +62,32 @@ function wrapUntrustedResumeText(rawText: string, maxChars = 16000): string {
   return `<untrusted_candidate_cv>\n${sanitized}\n</untrusted_candidate_cv>`;
 }
 
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  maxAttempts = 3
+): Promise<Response | null> {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const res = await fetch(url, init);
+      if (res.ok) return res;
+      if (res.status !== 429 && res.status < 500) {
+        return res;
+      }
+    } catch {
+      // Transient network error — retry with backoff
+    }
+    if (attempt < maxAttempts - 1) {
+      await waitMs(250 * 3 ** attempt);
+    }
+  }
+  return null;
+}
+
 async function callGeminiStructured<T>(
   prompt: string,
   responseSchema: Record<string, unknown>,
@@ -72,7 +98,7 @@ async function callGeminiStructured<T>(
 
   const started = Date.now();
   try {
-    const res = await fetch(
+    const res = await fetchWithRetry(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         FLASH_MODEL
       )}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -90,7 +116,7 @@ async function callGeminiStructured<T>(
       }
     );
 
-    if (!res.ok) return null;
+    if (!res || !res.ok) return null;
     const json = (await res.json()) as {
       candidates?: Array<{
         content?: { parts?: Array<{ text?: string }> };
@@ -130,7 +156,7 @@ export async function generateEmbedding(
 
   if (apiKey) {
     try {
-      const res = await fetch(
+      const res = await fetchWithRetry(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           EMBED_MODEL
         )}:embedContent?key=${encodeURIComponent(apiKey)}`,
@@ -145,7 +171,7 @@ export async function generateEmbedding(
           }),
         }
       );
-      if (res.ok) {
+      if (res && res.ok) {
         const json = (await res.json()) as {
           embedding?: { values?: number[] };
         };

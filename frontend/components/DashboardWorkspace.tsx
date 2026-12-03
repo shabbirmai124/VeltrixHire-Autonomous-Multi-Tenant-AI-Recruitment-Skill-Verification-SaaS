@@ -1,24 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  BarChart3,
   Briefcase,
   Copy,
-  CreditCard,
   ExternalLink,
   Plus,
   Power,
-  Users,
+  Search,
+  SlidersHorizontal,
 } from "lucide-react";
-import { SignOutButton } from "@/components/SignOutButton";
+import { JobEditDrawer } from "@/components/JobEditDrawer";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { UpgradeModal } from "@/components/ui/UpgradeModal";
 import { ApiError, apiRequest } from "@/lib/api";
-import { APP_NAME } from "@/lib/config";
 import type { BillingStatus, EmployerJob } from "@/lib/types";
 
 interface DashboardWorkspaceProps {
@@ -36,6 +34,12 @@ export function DashboardWorkspace({
   const [loading, setLoading] = useState(true);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
+  const [editingJob, setEditingJob] = useState<EmployerJob | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "paused">(
+    "all"
+  );
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
@@ -94,12 +98,10 @@ export function DashboardWorkspace({
         body: JSON.stringify({ is_active: !job.is_active }),
       });
       setJobs((prev) =>
-        prev.map((item) =>
-          item.id === job.id ? { ...item, is_active: updated.is_active } : item
-        )
+        prev.map((item) => (item.id === job.id ? updated : item))
       );
       pushToast(
-        updated.is_active ? "Job reactivated." : "Job paused.",
+        updated.is_active ? "Role pipeline activated." : "Role pipeline paused.",
         "success"
       );
       void loadWorkspace();
@@ -123,6 +125,21 @@ export function DashboardWorkspace({
     pushToast("Candidate apply link copied to clipboard.", "success");
   }
 
+  const filteredJobs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return jobs.filter((j) => {
+      if (statusFilter === "active" && !j.is_active) return false;
+      if (statusFilter === "paused" && j.is_active) return false;
+      if (!q) return true;
+      return (
+        j.title.toLowerCase().includes(q) ||
+        j.department.toLowerCase().includes(q) ||
+        j.location.toLowerCase().includes(q) ||
+        j.required_skills.some((s) => s.toLowerCase().includes(q))
+      );
+    });
+  }, [jobs, searchQuery, statusFilter]);
+
   const companyName = billing?.company_name || initialCompanyName;
   const isPro = billing?.plan_tier === "pro_monthly";
   const maxScreenings = billing?.max_screenings ?? 15;
@@ -134,87 +151,136 @@ export function DashboardWorkspace({
         Math.round((screeningsUsed / Math.max(1, maxScreenings)) * 100)
       );
 
+  const totalApplicants = jobs.reduce((s, j) => s + j.applicant_count, 0);
+  const totalQualified = jobs.reduce((s, j) => s + j.qualified_count, 0);
+  const passRate = totalApplicants
+    ? Math.round((totalQualified / totalApplicants) * 100)
+    : 0;
+  const activeCount = jobs.filter((j) => j.is_active).length;
+
   return (
     <div className="space-y-6">
       {/* Workspace Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-5">
         <div>
           <p className="text-xs font-medium text-ink-muted">
             {companyName} · Signed in as {userEmail}
           </p>
           <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            {APP_NAME} Workspace
+            Hiring pipelines
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href="/dashboard/analytics"
-            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap shrink-0"
+            href="/dashboard/candidates"
+            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
           >
-            <BarChart3 className="h-3.5 w-3.5 text-ink-muted" />
-            Analytics
-          </Link>
-          <Link
-            href="/dashboard/team"
-            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap shrink-0"
-          >
-            <Users className="h-3.5 w-3.5 text-ink-muted" />
-            Team
-          </Link>
-          <Link
-            href="/dashboard/billing"
-            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap shrink-0"
-          >
-            <CreditCard className="h-3.5 w-3.5 text-ink-muted" />
-            {isPro ? "Veltrix Pro" : "Billing"}
+            Browse talent pool
           </Link>
           <Link
             href="/dashboard/jobs/new"
-            className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap"
           >
             <Plus className="h-3.5 w-3.5" />
-            Create job
+            Create role
           </Link>
-          <SignOutButton />
         </div>
       </div>
 
-      {/* Plan Quota Strip */}
-      <div className="rounded-lg border border-hairline bg-surface p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-ink-muted">
-              {isPro ? "Veltrix Pro Plan" : "Free Pilot Quota"}
+      {/* Executive KPI Strip */}
+      <div className="grid divide-y divide-hairline rounded-lg border border-hairline bg-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <div className="p-4">
+          <p className="text-xs text-ink-muted">Active roles</p>
+          <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink">
+            {activeCount}{" "}
+            <span className="text-sm font-normal text-ink-muted">
+              / {jobs.length}
+            </span>
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">Multi-tenant pipelines</p>
+        </div>
+        <div className="p-4">
+          <p className="text-xs text-ink-muted">Total applicants</p>
+          <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink">
+            {totalApplicants}
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">Across all roles</p>
+        </div>
+        <div className="p-4">
+          <p className="text-xs text-ink-muted">CV gate pass rate</p>
+          <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-brand">
+            {passRate}%
+          </p>
+          <p className="mt-1 font-mono tabular-nums text-xs text-ink-muted">
+            {totalQualified} verified invites issued
+          </p>
+        </div>
+        <div className="p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-ink-muted">
+              {isPro ? "Veltrix Pro" : "Free Pilot quota"}
             </p>
-            <p className="mt-1 font-mono tabular-nums text-sm font-medium text-ink">
-              {isPro
-                ? `Unlimited jobs & screenings (${screeningsUsed} completed)`
-                : `${screeningsUsed} of ${maxScreenings} automated screenings used · ${
-                    billing?.active_jobs_count ?? 0
-                  } of 1 active job`}
-            </p>
+            {!isPro && (
+              <Link
+                href="/dashboard/billing"
+                className="text-xs font-medium text-brand hover:underline"
+              >
+                Upgrade
+              </Link>
+            )}
           </div>
-          {!isPro && (
-            <Link
-              href="/dashboard/billing"
-              className="text-xs font-medium text-brand hover:underline underline-offset-4 whitespace-nowrap"
-            >
-              Upgrade to unlimited
-            </Link>
+          <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink">
+            {isPro ? "Unlimited" : `${screeningsUsed} / ${maxScreenings}`}
+          </p>
+          {!isPro ? (
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-surface-subtle">
+              <div
+                className={`h-full transition-all ${
+                  quotaPct >= 85 ? "bg-amber-600" : "bg-brand"
+                }`}
+                style={{ width: `${quotaPct}%` }}
+              />
+            </div>
+          ) : (
+            <p className="mt-1 font-mono tabular-nums text-xs text-emerald-700">
+              {screeningsUsed} completed screenings
+            </p>
           )}
         </div>
-        {!isPro && (
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded bg-surface-subtle">
-            <div
-              className={`h-full transition-all ${
-                quotaPct >= 85 ? "bg-amber-600" : "bg-brand"
-              }`}
-              style={{ width: `${quotaPct}%` }}
+      </div>
+
+      {/* Search & Status Filters */}
+      {!loading && jobs.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative min-w-[240px] flex-1 max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-ink-muted" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search role title, department, location, or skill..."
+              className="w-full rounded-md border border-hairline bg-surface py-1.5 pl-9 pr-3 text-xs text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
             />
           </div>
-        )}
-      </div>
+
+          <div className="inline-flex rounded-md border border-hairline bg-surface-subtle p-0.5">
+            {(["all", "active", "paused"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setStatusFilter(tab)}
+                className={`rounded px-3 py-1 text-xs font-medium capitalize transition-colors ${
+                  statusFilter === tab
+                    ? "bg-surface text-ink shadow-xs"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Job Pipelines */}
       {loading ? (
@@ -246,80 +312,117 @@ export function DashboardWorkspace({
         </div>
       ) : (
         <div className="overflow-hidden rounded-lg border border-hairline bg-surface">
-          <div className="border-b border-hairline px-5 py-3.5">
+          <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5">
             <h2 className="text-sm font-semibold text-ink">
-              Hiring pipelines ({jobs.length})
+              Role pipelines ({filteredJobs.length})
             </h2>
+            <span className="font-mono text-xs text-ink-muted">
+              Threshold &amp; assessment duration configurable per role
+            </span>
           </div>
 
-          <div className="divide-y divide-hairline">
-            {jobs.map((job) => (
-              <div
-                key={job.id}
-                className="flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-center"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                    <span
-                      className={`font-medium ${
-                        job.is_active ? "text-emerald-700" : "text-ink-muted"
-                      }`}
-                    >
-                      {job.is_active ? "Active" : "Paused"}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{job.location}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{job.experience_level}</span>
+          {filteredJobs.length === 0 ? (
+            <p className="p-8 text-center text-xs text-ink-muted">
+              No roles match your current search or filter criteria.
+            </p>
+          ) : (
+            <div className="divide-y divide-hairline">
+              {filteredJobs.map((job) => {
+                const gate = job.pass_threshold ?? 70;
+                const mins = job.assessment_minutes ?? 12;
+                return (
+                  <div
+                    key={job.id}
+                    className="flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-center"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                        <span
+                          className={`font-medium ${
+                            job.is_active ? "text-emerald-700" : "text-ink-muted"
+                          }`}
+                        >
+                          {job.is_active ? "Active" : "Paused"}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{job.department}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{job.location}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{job.experience_level}</span>
+                      </div>
+                      <h3 className="font-display text-base font-semibold text-ink">
+                        {job.title}
+                      </h3>
+                      <p className="font-mono tabular-nums text-xs text-ink-muted">
+                        {job.applicant_count} applicants · {job.qualified_count}{" "}
+                        passed {gate}+ gate · {mins}m timed assessment
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyApplyLink(job.id)}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy link
+                      </button>
+                      <Link
+                        href={`/jobs/${job.id}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
+                      >
+                        Public page
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setEditingJob(job)}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
+                      >
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                        Configure
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleActive(job)}
+                        disabled={togglingId === job.id}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-60 whitespace-nowrap"
+                      >
+                        <Power className="h-3.5 w-3.5" />
+                        {job.is_active ? "Pause" : "Activate"}
+                      </button>
+                      <Link
+                        href={`/dashboard/jobs/${job.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap"
+                      >
+                        Leaderboard
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
                   </div>
-                  <h3 className="font-display text-base font-semibold text-ink">
-                    {job.title}
-                  </h3>
-                  <p className="font-mono tabular-nums text-xs text-ink-muted">
-                    {job.applicant_count} applicants · {job.qualified_count}{" "}
-                    passed 70+ gate
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyApplyLink(job.id)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy apply link
-                  </button>
-                  <Link
-                    href={`/jobs/${job.id}`}
-                    target="_blank"
-                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
-                  >
-                    Public page
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleActive(job)}
-                    disabled={togglingId === job.id}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-60 whitespace-nowrap"
-                  >
-                    <Power className="h-3.5 w-3.5" />
-                    {job.is_active ? "Pause" : "Activate"}
-                  </button>
-                  <Link
-                    href={`/dashboard/jobs/${job.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap"
-                  >
-                    Leaderboard
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
+
+      <JobEditDrawer
+        job={editingJob}
+        onClose={() => setEditingJob(null)}
+        onUpdated={(updated) => {
+          setJobs((prev) =>
+            prev.map((item) => (item.id === updated.id ? updated : item))
+          );
+        }}
+        onDeleted={(jobId) => {
+          setJobs((prev) => prev.filter((item) => item.id !== jobId));
+          void loadWorkspace();
+        }}
+      />
 
       <UpgradeModal
         open={Boolean(upgradeReason)}

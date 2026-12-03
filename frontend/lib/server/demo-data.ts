@@ -1004,6 +1004,8 @@ export function buildDemoWorkspace(): DemoWorkspace {
         "Docker",
       ],
       is_active: true,
+      pass_threshold: 70,
+      assessment_minutes: 12,
       applicant_count: backendCandidates.length,
       qualified_count: makeSummary(backendCandidates).passed_cv_gate,
       created_at: ts(48),
@@ -1030,6 +1032,8 @@ export function buildDemoWorkspace(): DemoWorkspace {
         "REST APIs",
       ],
       is_active: true,
+      pass_threshold: 70,
+      assessment_minutes: 12,
       applicant_count: fullstackCandidates.length,
       qualified_count: makeSummary(fullstackCandidates).passed_cv_gate,
       created_at: ts(36),
@@ -1056,6 +1060,8 @@ export function buildDemoWorkspace(): DemoWorkspace {
         "E2B Sandboxes",
       ],
       is_active: true,
+      pass_threshold: 70,
+      assessment_minutes: 12,
       applicant_count: systemsCandidates.length,
       qualified_count: makeSummary(systemsCandidates).passed_cv_gate,
       created_at: ts(22),
@@ -1092,5 +1098,25 @@ export function buildDemoWorkspace(): DemoWorkspace {
     read_only: true,
     jobs,
     leaderboards,
+    notes: {
+      "22222222-2222-4222-8222-222222222201": [
+        {
+          id: "44444444-4444-4444-8444-444444444401",
+          application_id: "22222222-2222-4222-8222-222222222201",
+          author_email: "rafiq.lead@acmecloud.dev",
+          note: "Strongest pgvector & idempotency reasoning in this cohort. Recommended for final systems architecture round.",
+          created_at: ts(8),
+        },
+      ],
+      "22222222-2222-4222-8222-222222222212": [
+        {
+          id: "44444444-4444-4444-8444-444444444402",
+          application_id: "22222222-2222-4222-8222-222222222212",
+          author_email: "maya.talent@acmecloud.dev",
+          note: "Calendly link dispatched automatically after 91.8 composite verification score.",
+          created_at: ts(4),
+        },
+      ],
+    },
   };
 }

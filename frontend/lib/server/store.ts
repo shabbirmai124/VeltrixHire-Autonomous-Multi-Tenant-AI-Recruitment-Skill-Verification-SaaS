@@ -14,6 +14,7 @@ import type {
   AITraceItem,
   ApplicationNote,
   ApplicationStage,
+  AuditLogItem,
   EmployerJob,
   LeaderboardCandidate,
   TeamMember,
@@ -103,6 +104,7 @@ export interface VeltrixMemoryStore {
   assessments: Map<string, StoredAssessment>;
   notes: Map<string, ApplicationNote[]>;
   traces: Array<AITraceItem & { employer_id: string }>;
+  auditLogs: AuditLogItem[];
   teamMembers: Map<string, TeamMember[]>;
   billingRequests: UpgradeRequestResult[];
 }
@@ -386,6 +388,53 @@ function seedMemoryStore(): VeltrixMemoryStore {
   void DEMO_JOB_FULLSTACK_ID;
   void DEMO_JOB_SYSTEMS_ID;
 
+  const auditLogs: AuditLogItem[] = [
+    {
+      id: "66666666-6666-4666-8666-666666666601",
+      employer_id: DEMO_EMPLOYER_ID,
+      actor_email: "maya.talent@acmecloud.dev",
+      actor_role: "recruiter",
+      action: "candidate.stage_changed",
+      entity_type: "application",
+      entity_id: "22222222-2222-4222-8222-222222222212",
+      summary: "Moved Darius Vance to Shortlisted after 91.8 composite score.",
+      created_at: new Date(now - 3 * 3600 * 1000).toISOString(),
+    },
+    {
+      id: "66666666-6666-4666-8666-666666666602",
+      employer_id: DEMO_EMPLOYER_ID,
+      actor_email: "rafiq.lead@acmecloud.dev",
+      actor_role: "reviewer",
+      action: "candidate.note_added",
+      entity_type: "application",
+      entity_id: "22222222-2222-4222-8222-222222222201",
+      summary: "Added technical review note on Arif Hasan dossier.",
+      created_at: new Date(now - 8 * 3600 * 1000).toISOString(),
+    },
+    {
+      id: "66666666-6666-4666-8666-666666666603",
+      employer_id: DEMO_EMPLOYER_ID,
+      actor_email: DEMO_ACCOUNT_EMAIL,
+      actor_role: "owner",
+      action: "team.member_invited",
+      entity_type: "employer_member",
+      entity_id: "33333333-3333-4333-8333-333333333302",
+      summary: "Invited maya.talent@acmecloud.dev with recruiter permissions.",
+      created_at: new Date(now - 24 * 3600 * 1000).toISOString(),
+    },
+    {
+      id: "66666666-6666-4666-8666-666666666604",
+      employer_id: DEMO_EMPLOYER_ID,
+      actor_email: DEMO_ACCOUNT_EMAIL,
+      actor_role: "owner",
+      action: "job.created",
+      entity_type: "job",
+      entity_id: DEMO_JOB_BACKEND_ID,
+      summary: "Published Senior Backend & AI Engineer pipeline (70+ gate, 12m check).",
+      created_at: new Date(now - 48 * 3600 * 1000).toISOString(),
+    },
+  ];
+
   return {
     employers,
     accounts,
@@ -394,6 +443,7 @@ function seedMemoryStore(): VeltrixMemoryStore {
     assessments,
     notes,
     traces,
+    auditLogs,
     teamMembers,
     billingRequests: [],
   };

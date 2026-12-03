@@ -9,6 +9,10 @@ import {
   type TechnicalQuestionInternal,
 } from "@/lib/server/ai";
 import { buildDemoWorkspace } from "@/lib/server/demo-data";
+import {
+  sendAssessmentInviteEmail,
+  sendShortlistAlertEmail,
+} from "@/lib/server/email";
 import { buildV1HealthPayload } from "@/lib/server/health";
 import {
   extractResumeDocument,
@@ -34,6 +38,10 @@ import {
   type AuthenticatedEmployer,
 } from "@/lib/server/supabase-backend";
 import {
+  escapeCsvCell,
+  sanitizeExternalUrl,
+} from "@/lib/url";
+import {
   computeFinalScore,
   computeHybridMatchScore,
   cosineSimilarity,
@@ -48,9 +56,11 @@ import type {
   AssessmentLobbyData,
   AssessmentStartData,
   AssessmentSubmitResult,
+  AuditLogItem,
   BillingStatus,
   CodeExecutionResult,
   EmployerJob,
+  JobAnalyticsBreakdown,
   JobPolishResult,
   LeaderboardCandidate,
   LeaderboardData,
@@ -59,6 +69,7 @@ import type {
   SanitizedQuestion,
   SemanticSearchMatch,
   SignedUrlResponse,
+  TalentPoolCandidate,
   TeamMember,
   UpgradeRequestResult,
   WorkspaceSettings,
@@ -75,6 +86,52 @@ export class HttpError extends Error {
 const PASS_GATE_THRESHOLD = 70.0;
 const ASSESSMENT_TIME_LIMIT_SECONDS = 720;
 const ASSESSMENT_GRACE_SECONDS = 30;
+const VALID_STAGES = new Set<ApplicationStage>([
+  "Applied",
+  "Testing",
+  "Completed",
+  "Shortlisted",
+  "Rejected",
+]);
+
+function assertValidStage(raw: string): ApplicationStage {
+  if (!VALID_STAGES.has(raw as ApplicationStage)) {
+    throw new HttpError(
+      400,
+      "Invalid stage. Must be Applied, Testing, Completed, Shortlisted, or Rejected."
+    );
+  }
+  return raw as ApplicationStage;
+}
+
+function clampPassThreshold(val: unknown): number {
+  if (val === undefined || val === null) return PASS_GATE_THRESHOLD;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return PASS_GATE_THRESHOLD;
+  return Math.min(90, Math.max(50, Math.round(num)));
+}
+
+function clampAssessmentMinutes(val: unknown): number {
+  if (val === undefined || val === null) return 12;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 12;
+  return Math.min(30, Math.max(5, Math.round(num)));
+}
+
+function validateOptionalUrl(
+  raw: string | null | undefined,
+  fieldLabel: string
+): string | null {
+  if (!raw || !raw.trim()) return null;
+  const safe = sanitizeExternalUrl(raw);
+  if (!safe) {
+    throw new HttpError(
+      400,
+      `${fieldLabel} must start with http:// or https://.`
+    );
+  }
+  return safe;
+}
 
 function normalizeSkills(skills: string[]): string[] {
   const seen = new Set<string>();
@@ -192,6 +249,51 @@ function recordMemoryTrace(
   }
 }
 
+async function recordAuditEvent(
+  ctx:
+    | { mode: "supabase"; supabase: SupabaseClient; employer: AuthenticatedEmployer }
+    | { mode: "local"; store: VeltrixMemoryStore; employer: AuthenticatedEmployer },
+  params: {
+    action: string;
+    entity_type: string;
+    entity_id?: string | null;
+    summary: string;
+  }
+): Promise<void> {
+  const createdAt = new Date().toISOString();
+  if (ctx.mode === "local") {
+    ctx.store.auditLogs.unshift({
+      id: crypto.randomUUID(),
+      employer_id: ctx.employer.id,
+      actor_email: ctx.employer.actor_email,
+      actor_role: ctx.employer.role,
+      action: params.action,
+      entity_type: params.entity_type,
+      entity_id: params.entity_id ?? null,
+      summary: params.summary,
+      created_at: createdAt,
+    });
+    if (ctx.store.auditLogs.length > 300) {
+      ctx.store.auditLogs.length = 300;
+    }
+    return;
+  }
+
+  try {
+    await ctx.supabase.from("audit_logs").insert({
+      employer_id: ctx.employer.id,
+      actor_email: ctx.employer.actor_email,
+      actor_role: ctx.employer.role,
+      action: params.action,
+      entity_type: params.entity_type,
+      entity_id: params.entity_id ?? null,
+      summary: params.summary,
+    });
+  } catch {
+    // non-fatal if audit_logs migration hasn't been applied yet
+  }
+}
+
 async function resolveEmployerContext(
   authHeader: string | null,
   cookieHeader?: string | null
@@ -284,9 +386,7 @@ export async function handleListPublicJobs(
   if (supabase) {
     const { data } = await supabase
       .from("jobs")
-      .select(
-        "id, company_name, title, department, experience_level, location, salary_range, employment_type, description, required_skills, is_active, created_at"
-      )
+      .select("*")
       .eq("is_active", true)
       .order("created_at", { ascending: false })
       .limit(50);
@@ -304,6 +404,12 @@ export async function handleListPublicJobs(
       required_skills: Array.isArray(r.required_skills)
         ? (r.required_skills as string[])
         : [],
+      pass_threshold: Number(
+        (r as Record<string, unknown>).pass_threshold ?? PASS_GATE_THRESHOLD
+      ),
+      assessment_minutes: Number(
+        (r as Record<string, unknown>).assessment_minutes ?? 12
+      ),
       is_active: Boolean(r.is_active),
       created_at: String(r.created_at),
     }));
@@ -323,6 +429,8 @@ export async function handleListPublicJobs(
         employment_type: j.employment_type,
         description: j.description,
         required_skills: j.required_skills,
+        pass_threshold: j.pass_threshold ?? PASS_GATE_THRESHOLD,
+        assessment_minutes: j.assessment_minutes ?? 12,
         is_active: j.is_active,
         created_at: j.created_at,
       }));
@@ -352,9 +460,7 @@ export async function handleGetPublicJob(jobId: string): Promise<PublicJob> {
   if (supabase) {
     const { data: row } = await supabase
       .from("jobs")
-      .select(
-        "id, company_name, title, department, experience_level, location, salary_range, employment_type, description, required_skills, is_active, created_at"
-      )
+      .select("*")
       .eq("id", jobId)
       .eq("is_active", true)
       .maybeSingle();
@@ -378,6 +484,12 @@ export async function handleGetPublicJob(jobId: string): Promise<PublicJob> {
       required_skills: Array.isArray(row.required_skills)
         ? (row.required_skills as string[])
         : [],
+      pass_threshold: Number(
+        (row as Record<string, unknown>).pass_threshold ?? PASS_GATE_THRESHOLD
+      ),
+      assessment_minutes: Number(
+        (row as Record<string, unknown>).assessment_minutes ?? 12
+      ),
       is_active: Boolean(row.is_active),
       created_at: String(row.created_at),
     };
@@ -402,6 +514,8 @@ export async function handleGetPublicJob(jobId: string): Promise<PublicJob> {
     employment_type: job.employment_type,
     description: job.description,
     required_skills: job.required_skills,
+    pass_threshold: job.pass_threshold ?? PASS_GATE_THRESHOLD,
+    assessment_minutes: job.assessment_minutes ?? 12,
     is_active: job.is_active,
     created_at: job.created_at,
   };
@@ -476,9 +590,13 @@ export async function handleListEmployerJobs(
 
     const totalCounts = new Map<string, number>();
     const qualifiedCounts = new Map<string, number>();
+    const thresholdMap = new Map<string, number>(
+      employerJobs.map((j) => [j.id, j.pass_threshold ?? PASS_GATE_THRESHOLD])
+    );
     for (const app of ctx.store.applications.values()) {
+      const gate = thresholdMap.get(app.job_id) ?? PASS_GATE_THRESHOLD;
       totalCounts.set(app.job_id, (totalCounts.get(app.job_id) ?? 0) + 1);
-      if (app.match_score >= PASS_GATE_THRESHOLD) {
+      if (app.match_score >= gate) {
         qualifiedCounts.set(
           app.job_id,
           (qualifiedCounts.get(app.job_id) ?? 0) + 1
@@ -499,6 +617,8 @@ export async function handleListEmployerJobs(
       calendly_url: j.calendly_url,
       description: j.description,
       required_skills: j.required_skills,
+      pass_threshold: j.pass_threshold ?? PASS_GATE_THRESHOLD,
+      assessment_minutes: j.assessment_minutes ?? 12,
       is_active: j.is_active,
       applicant_count: totalCounts.get(j.id) ?? 0,
       qualified_count: qualifiedCounts.get(j.id) ?? 0,
@@ -509,9 +629,7 @@ export async function handleListEmployerJobs(
   const { supabase, employer } = ctx;
   const { data: jobRows } = await supabase
     .from("jobs")
-    .select(
-      "id, employer_id, company_name, title, department, experience_level, location, salary_range, employment_type, calendly_url, description, required_skills, is_active, created_at"
-    )
+    .select("*")
     .eq("employer_id", employer.id)
     .order("created_at", { ascending: false });
 
@@ -525,10 +643,17 @@ export async function handleListEmployerJobs(
 
   const totalCounts = new Map<string, number>();
   const qualifiedCounts = new Map<string, number>();
+  const thresholdMap = new Map<string, number>(
+    jobRows.map((j) => [
+      String(j.id),
+      Number((j as Record<string, unknown>).pass_threshold ?? PASS_GATE_THRESHOLD),
+    ])
+  );
   for (const app of appRows ?? []) {
     const jid = String(app.job_id);
+    const gate = thresholdMap.get(jid) ?? PASS_GATE_THRESHOLD;
     totalCounts.set(jid, (totalCounts.get(jid) ?? 0) + 1);
-    if (Number(app.match_score ?? 0) >= PASS_GATE_THRESHOLD) {
+    if (Number(app.match_score ?? 0) >= gate) {
       qualifiedCounts.set(jid, (qualifiedCounts.get(jid) ?? 0) + 1);
     }
   }
@@ -548,6 +673,12 @@ export async function handleListEmployerJobs(
     required_skills: Array.isArray(row.required_skills)
       ? (row.required_skills as string[])
       : [],
+    pass_threshold: Number(
+      (row as Record<string, unknown>).pass_threshold ?? PASS_GATE_THRESHOLD
+    ),
+    assessment_minutes: Number(
+      (row as Record<string, unknown>).assessment_minutes ?? 12
+    ),
     is_active: Boolean(row.is_active),
     applicant_count: totalCounts.get(String(row.id)) ?? 0,
     qualified_count: qualifiedCounts.get(String(row.id)) ?? 0,
@@ -567,6 +698,8 @@ export async function handleCreateJob(
     calendly_url?: string | null;
     description?: string;
     required_skills?: string[];
+    pass_threshold?: number;
+    assessment_minutes?: number;
   },
   cookieHeader?: string | null
 ): Promise<EmployerJob> {
@@ -614,6 +747,10 @@ export async function handleCreateJob(
     );
   }
 
+  const safeCalendly = validateOptionalUrl(body.calendly_url, "Calendar booking URL");
+  const passThreshold = clampPassThreshold(body.pass_threshold);
+  const assessmentMinutes = clampAssessmentMinutes(body.assessment_minutes);
+
   const expLevel = (body.experience_level ?? "Mid-Senior").trim();
   const embedInput = `${title} (${expLevel})\nSkills: ${skills.join(
     ", "
@@ -637,9 +774,11 @@ export async function handleCreateJob(
       salary_range: body.salary_range?.trim() || null,
       employment_type:
         (body.employment_type ?? "Full-time").trim() || "Full-time",
-      calendly_url: body.calendly_url?.trim() || null,
+      calendly_url: safeCalendly,
       description,
       required_skills: skills,
+      pass_threshold: passThreshold,
+      assessment_minutes: assessmentMinutes,
       is_active: true,
       applicant_count: 0,
       qualified_count: 0,
@@ -655,30 +794,53 @@ export async function handleCreateJob(
       completion_tokens: usage.completion_tokens,
       latency_ms: usage.latency_ms,
     });
+    await recordAuditEvent(ctx, {
+      action: "job.created",
+      entity_type: "job",
+      entity_id: newJobId,
+      summary: `Published ${title} pipeline (${passThreshold}+ gate, ${assessmentMinutes}m check).`,
+    });
     const { job_embedding: _omit, ...publicShape } = storedJob;
     void _omit;
     return publicShape;
   }
 
-  const { data: row, error } = await ctx.supabase
+  const basePayload = {
+    employer_id: employer.id,
+    company_name: employer.company_name,
+    title,
+    department: (body.department ?? "Engineering").trim() || "Engineering",
+    experience_level: expLevel || "Mid-Senior",
+    location: (body.location ?? "Remote").trim() || "Remote",
+    salary_range: body.salary_range?.trim() || null,
+    employment_type: (body.employment_type ?? "Full-time").trim() || "Full-time",
+    calendly_url: safeCalendly,
+    description,
+    required_skills: skills,
+    job_embedding: jobEmbedding,
+    is_active: true,
+  };
+
+  let { data: row, error } = await ctx.supabase
     .from("jobs")
     .insert({
-      employer_id: employer.id,
-      company_name: employer.company_name,
-      title,
-      department: (body.department ?? "Engineering").trim() || "Engineering",
-      experience_level: expLevel || "Mid-Senior",
-      location: (body.location ?? "Remote").trim() || "Remote",
-      salary_range: body.salary_range?.trim() || null,
-      employment_type: (body.employment_type ?? "Full-time").trim() || "Full-time",
-      calendly_url: body.calendly_url?.trim() || null,
-      description,
-      required_skills: skills,
-      job_embedding: jobEmbedding,
-      is_active: true,
+      ...basePayload,
+      pass_threshold: passThreshold,
+      assessment_minutes: assessmentMinutes,
     })
     .select("*")
     .single();
+
+  if (error) {
+    // Fallback if database schema hasn't added pass_threshold/assessment_minutes yet
+    const retry = await ctx.supabase
+      .from("jobs")
+      .insert(basePayload)
+      .select("*")
+      .single();
+    row = retry.data;
+    error = retry.error;
+  }
 
   if (error || !row) {
     throw new HttpError(500, error?.message || "Failed to create job.");
@@ -692,6 +854,13 @@ export async function handleCreateJob(
     prompt_tokens: usage.prompt_tokens,
     completion_tokens: usage.completion_tokens,
     latency_ms: usage.latency_ms,
+  });
+
+  await recordAuditEvent(ctx, {
+    action: "job.created",
+    entity_type: "job",
+    entity_id: String(row.id),
+    summary: `Published ${title} pipeline (${passThreshold}+ gate, ${assessmentMinutes}m check).`,
   });
 
   return {
@@ -709,6 +878,12 @@ export async function handleCreateJob(
     required_skills: Array.isArray(row.required_skills)
       ? (row.required_skills as string[])
       : [],
+    pass_threshold: Number(
+      (row as Record<string, unknown>).pass_threshold ?? passThreshold
+    ),
+    assessment_minutes: Number(
+      (row as Record<string, unknown>).assessment_minutes ?? assessmentMinutes
+    ),
     is_active: Boolean(row.is_active),
     applicant_count: 0,
     qualified_count: 0,
@@ -722,15 +897,33 @@ export async function handleUpdateJob(
   body: {
     is_active?: boolean;
     title?: string;
+    department?: string;
+    experience_level?: string;
     location?: string;
     salary_range?: string | null;
+    employment_type?: string;
     calendly_url?: string | null;
+    description?: string;
+    required_skills?: string[];
+    pass_threshold?: number;
+    assessment_minutes?: number;
   },
   cookieHeader?: string | null
 ): Promise<EmployerJob> {
   const ctx = await resolveEmployerContext(authHeader, cookieHeader);
   const { employer } = ctx;
   requireRole(employer, "owner", "recruiter");
+
+  if (body.title !== undefined && body.title.trim().length < 2) {
+    throw new HttpError(400, "Job title must be at least 2 characters.");
+  }
+  if (body.description !== undefined && body.description.trim().length < 30) {
+    throw new HttpError(400, "Job description must be at least 30 characters.");
+  }
+  const safeCalendly =
+    body.calendly_url !== undefined
+      ? validateOptionalUrl(body.calendly_url, "Calendar booking URL")
+      : undefined;
 
   if (ctx.mode === "local") {
     const existing = requireMemoryJobOwner(ctx.store, jobId, employer.id);
@@ -750,17 +943,77 @@ export async function handleUpdateJob(
         );
       }
     }
+
     if (body.is_active !== undefined) existing.is_active = body.is_active;
     if (body.title !== undefined) existing.title = body.title.trim();
-    if (body.location !== undefined) existing.location = body.location.trim();
+    if (body.department !== undefined && body.department.trim())
+      existing.department = body.department.trim();
+    if (body.experience_level !== undefined && body.experience_level.trim())
+      existing.experience_level = body.experience_level.trim();
+    if (body.location !== undefined && body.location.trim())
+      existing.location = body.location.trim();
     if (body.salary_range !== undefined)
       existing.salary_range = body.salary_range?.trim() || null;
-    if (body.calendly_url !== undefined)
-      existing.calendly_url = body.calendly_url?.trim() || null;
+    if (body.employment_type !== undefined && body.employment_type.trim())
+      existing.employment_type = body.employment_type.trim();
+    if (safeCalendly !== undefined) existing.calendly_url = safeCalendly;
+    if (body.description !== undefined)
+      existing.description = body.description.trim();
+    if (body.required_skills !== undefined) {
+      const normalized = normalizeSkills(body.required_skills);
+      if (normalized.length === 0) {
+        throw new HttpError(400, "Provide at least one required technical skill.");
+      }
+      existing.required_skills = normalized;
+    }
+    if (body.pass_threshold !== undefined) {
+      existing.pass_threshold = clampPassThreshold(body.pass_threshold);
+    }
+    if (body.assessment_minutes !== undefined) {
+      existing.assessment_minutes = clampAssessmentMinutes(
+        body.assessment_minutes
+      );
+    }
+
+    if (
+      body.title !== undefined ||
+      body.experience_level !== undefined ||
+      body.required_skills !== undefined ||
+      body.description !== undefined
+    ) {
+      const embedInput = `${existing.title} (${existing.experience_level})\nSkills: ${existing.required_skills.join(
+        ", "
+      )}\n${existing.description}`;
+      const { vector } = await generateEmbedding(
+        embedInput,
+        "RETRIEVAL_DOCUMENT"
+      );
+      existing.job_embedding = vector;
+    }
+
+    const appsForJob = Array.from(ctx.store.applications.values()).filter(
+      (a) => a.job_id === jobId
+    );
+    const gate = existing.pass_threshold ?? PASS_GATE_THRESHOLD;
+    existing.applicant_count = appsForJob.length;
+    existing.qualified_count = appsForJob.filter(
+      (a) => a.match_score >= gate
+    ).length;
+
+    await recordAuditEvent(ctx, {
+      action: "job.updated",
+      entity_type: "job",
+      entity_id: jobId,
+      summary: `Updated ${existing.title} (${existing.is_active ? "Active" : "Paused"}).`,
+    });
 
     const { job_embedding: _omit, ...publicShape } = existing;
     void _omit;
-    return publicShape;
+    return {
+      ...publicShape,
+      pass_threshold: existing.pass_threshold ?? PASS_GATE_THRESHOLD,
+      assessment_minutes: existing.assessment_minutes ?? 12,
+    };
   }
 
   const existing = await requireSupabaseJobOwner(
@@ -791,22 +1044,96 @@ export async function handleUpdateJob(
   const updates: Record<string, unknown> = {};
   if (body.is_active !== undefined) updates.is_active = body.is_active;
   if (body.title !== undefined) updates.title = body.title.trim();
-  if (body.location !== undefined) updates.location = body.location.trim();
+  if (body.department !== undefined && body.department.trim())
+    updates.department = body.department.trim();
+  if (body.experience_level !== undefined && body.experience_level.trim())
+    updates.experience_level = body.experience_level.trim();
+  if (body.location !== undefined && body.location.trim())
+    updates.location = body.location.trim();
   if (body.salary_range !== undefined)
     updates.salary_range = body.salary_range?.trim() || null;
-  if (body.calendly_url !== undefined)
-    updates.calendly_url = body.calendly_url?.trim() || null;
+  if (body.employment_type !== undefined && body.employment_type.trim())
+    updates.employment_type = body.employment_type.trim();
+  if (safeCalendly !== undefined) updates.calendly_url = safeCalendly;
+  if (body.description !== undefined)
+    updates.description = body.description.trim();
+  if (body.required_skills !== undefined) {
+    const normalized = normalizeSkills(body.required_skills);
+    if (normalized.length === 0) {
+      throw new HttpError(400, "Provide at least one required technical skill.");
+    }
+    updates.required_skills = normalized;
+  }
+  if (body.pass_threshold !== undefined) {
+    updates.pass_threshold = clampPassThreshold(body.pass_threshold);
+  }
+  if (body.assessment_minutes !== undefined) {
+    updates.assessment_minutes = clampAssessmentMinutes(
+      body.assessment_minutes
+    );
+  }
+
+  if (
+    body.title !== undefined ||
+    body.experience_level !== undefined ||
+    body.required_skills !== undefined ||
+    body.description !== undefined
+  ) {
+    const nextTitle = String(updates.title ?? existing.title);
+    const nextExp = String(
+      updates.experience_level ?? existing.experience_level
+    );
+    const nextSkills = (updates.required_skills ??
+      existing.required_skills ??
+      []) as string[];
+    const nextDesc = String(updates.description ?? existing.description);
+    const embedInput = `${nextTitle} (${nextExp})\nSkills: ${nextSkills.join(
+      ", "
+    )}\n${nextDesc}`;
+    const { vector } = await generateEmbedding(
+      embedInput,
+      "RETRIEVAL_DOCUMENT"
+    );
+    updates.job_embedding = vector;
+  }
 
   let updated = existing;
   if (Object.keys(updates).length > 0) {
-    const { data } = await ctx.supabase
+    const { data, error } = await ctx.supabase
       .from("jobs")
       .update(updates)
       .eq("id", jobId)
       .select("*")
       .single();
-    if (data) updated = data as Record<string, unknown>;
+    if (error && ("pass_threshold" in updates || "assessment_minutes" in updates)) {
+      delete updates.pass_threshold;
+      delete updates.assessment_minutes;
+      const retry = await ctx.supabase
+        .from("jobs")
+        .update(updates)
+        .eq("id", jobId)
+        .select("*")
+        .single();
+      if (retry.data) updated = retry.data as Record<string, unknown>;
+    } else if (data) {
+      updated = data as Record<string, unknown>;
+    }
   }
+
+  const { data: appRows } = await ctx.supabase
+    .from("applications")
+    .select("match_score")
+    .eq("job_id", jobId);
+
+  const gate = Number(updated.pass_threshold ?? PASS_GATE_THRESHOLD);
+  const apps = appRows ?? [];
+
+  await recordAuditEvent(ctx, {
+    action: "job.updated",
+    entity_type: "job",
+    entity_id: jobId,
+    summary: `Updated ${String(updated.title)} (${Boolean(updated.is_active) ? "Active" : "Paused"}).`,
+  });
 
   return {
     id: String(updated.id),
@@ -823,11 +1150,58 @@ export async function handleUpdateJob(
     required_skills: Array.isArray(updated.required_skills)
       ? (updated.required_skills as string[])
       : [],
+    pass_threshold: gate,
+    assessment_minutes: Number(updated.assessment_minutes ?? 12),
     is_active: Boolean(updated.is_active),
-    applicant_count: 0,
-    qualified_count: 0,
+    applicant_count: apps.length,
+    qualified_count: apps.filter((a) => Number(a.match_score ?? 0) >= gate).length,
     created_at: String(updated.created_at),
   };
+}
+
+export async function handleDeleteJob(
+  authHeader: string | null,
+  jobId: string,
+  cookieHeader?: string | null
+): Promise<void> {
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
+  requireRole(employer, "owner", "recruiter");
+
+  if (ctx.mode === "local") {
+    const existing = requireMemoryJobOwner(ctx.store, jobId, employer.id);
+    ctx.store.jobs.delete(jobId);
+    for (const [appId, app] of Array.from(ctx.store.applications.entries())) {
+      if (app.job_id === jobId) {
+        ctx.store.applications.delete(appId);
+        ctx.store.assessments.delete(appId);
+        ctx.store.notes.delete(appId);
+      }
+    }
+    await recordAuditEvent(ctx, {
+      action: "job.deleted",
+      entity_type: "job",
+      entity_id: jobId,
+      summary: `Archived and removed ${existing.title} pipeline.`,
+    });
+    return;
+  }
+
+  const existing = await requireSupabaseJobOwner(
+    ctx.supabase,
+    jobId,
+    employer.id
+  );
+  const { error } = await ctx.supabase.from("jobs").delete().eq("id", jobId);
+  if (error) {
+    throw new HttpError(500, error.message || "Could not remove job pipeline.");
+  }
+  await recordAuditEvent(ctx, {
+    action: "job.deleted",
+    entity_type: "job",
+    entity_id: jobId,
+    summary: `Archived and removed ${String(existing.title)} pipeline.`,
+  });
 }
 
 export async function handleJobLeaderboard(
@@ -1128,11 +1502,6 @@ export async function handleExportCsv(
   cookieHeader?: string | null
 ): Promise<string> {
   const board = await handleJobLeaderboard(authHeader, jobId, cookieHeader);
-  const esc = (val: unknown) => {
-    const raw = String(val ?? "");
-    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-    return `"${safe.replaceAll('"', '""')}"`;
-  };
   const header = [
     "Candidate Name",
     "Email",
@@ -1147,7 +1516,7 @@ export async function handleExportCsv(
     "Overtime Flagged",
     "Core Skills",
   ]
-    .map(esc)
+    .map(escapeCsvCell)
     .join(",");
 
   const rows = board.candidates.map((c) =>
@@ -1165,7 +1534,7 @@ export async function handleExportCsv(
       c.overtime_flagged,
       c.extracted_skills.join(", "),
     ]
-      .map(esc)
+      .map(escapeCsvCell)
       .join(",")
   );
   return [header, ...rows].join("\n");
@@ -1181,7 +1550,16 @@ export async function handleApplyToJob(
   }
   const candidateName = String(formData.get("candidate_name") ?? "");
   const candidateEmail = String(formData.get("candidate_email") ?? "");
-  const linkedinUrl = String(formData.get("linkedin_github_url") ?? "");
+  const rawLinkedinUrl = String(formData.get("linkedin_github_url") ?? "");
+  const safeLinkedinUrl = rawLinkedinUrl.trim()
+    ? sanitizeExternalUrl(rawLinkedinUrl)
+    : null;
+  if (rawLinkedinUrl.trim() && !safeLinkedinUrl) {
+    throw new HttpError(
+      400,
+      "Portfolio or LinkedIn/GitHub URL must start with http:// or https://."
+    );
+  }
 
   const fileBytes = Buffer.from(await fileEntry.arrayBuffer());
   let extracted: { rawText: string; fileExt: "pdf" | "docx"; canonicalMime: string };
@@ -1297,7 +1675,13 @@ export async function handleApplyToJob(
         upsert: false,
       });
 
-    const qualified = hybridMatchScore >= PASS_GATE_THRESHOLD;
+    const jobGateThreshold = clampPassThreshold(
+      (job as Record<string, unknown>).pass_threshold
+    );
+    const jobTimeLimitSeconds =
+      clampAssessmentMinutes((job as Record<string, unknown>).assessment_minutes) *
+      60;
+    const qualified = hybridMatchScore >= jobGateThreshold;
     const stage: ApplicationStage = qualified ? "Testing" : "Applied";
     let totalLatency = evalRes.usage.latency_ms + embedRes.usage.latency_ms;
 
@@ -1321,7 +1705,7 @@ export async function handleApplyToJob(
         job_id: jobId,
         candidate_name: resolvedName,
         candidate_email: resolvedEmail,
-        linkedin_github_url: linkedinUrl.trim() || null,
+        linkedin_github_url: safeLinkedinUrl,
         resume_storage_path: storagePath,
         resume_text: extracted.rawText,
         years_of_experience: evalRes.data.years_of_experience,
@@ -1383,7 +1767,7 @@ export async function handleApplyToJob(
       await supabase.from("assessments").insert({
         application_id: appId,
         questions,
-        time_limit_seconds: ASSESSMENT_TIME_LIMIT_SECONDS,
+        time_limit_seconds: jobTimeLimitSeconds,
         status: "pending",
       });
       await recordSupabaseTrace(supabase, {
@@ -1399,6 +1783,17 @@ export async function handleApplyToJob(
       .from("employers")
       .update({ screenings_used: screeningsUsed + 1 })
       .eq("id", empId);
+
+    if (qualified) {
+      void sendAssessmentInviteEmail({
+        candidateEmail: resolvedEmail,
+        candidateName: resolvedName,
+        companyName: String(job.company_name),
+        jobTitle: String(job.title),
+        matchScore: hybridMatchScore,
+        assessmentUrl: `/assessment/${appId}`,
+      });
+    }
 
     return {
       application_id: appId,
@@ -1491,7 +1886,10 @@ export async function handleApplyToJob(
     cosSim
   );
 
-  const qualified = hybridMatchScore >= PASS_GATE_THRESHOLD;
+  const jobGateThreshold = clampPassThreshold(job.pass_threshold);
+  const jobTimeLimitSeconds =
+    clampAssessmentMinutes(job.assessment_minutes) * 60;
+  const qualified = hybridMatchScore >= jobGateThreshold;
   const stage: ApplicationStage = qualified ? "Testing" : "Applied";
   let totalLatency = evalRes.usage.latency_ms + embedRes.usage.latency_ms;
 
@@ -1529,7 +1927,7 @@ export async function handleApplyToJob(
     job_id: jobId,
     candidate_name: resolvedName,
     candidate_email: resolvedEmail,
-    linkedin_github_url: linkedinUrl.trim() || null,
+    linkedin_github_url: safeLinkedinUrl,
     resume_storage_path: null,
     resume_text: extracted.rawText,
     years_of_experience: evalRes.data.years_of_experience,
@@ -1565,7 +1963,7 @@ export async function handleApplyToJob(
       sandbox_output: null,
       assessment_started_at: null,
       submitted_at: null,
-      time_limit_seconds: ASSESSMENT_TIME_LIMIT_SECONDS,
+      time_limit_seconds: jobTimeLimitSeconds,
       time_taken_seconds: null,
       tab_switches: 0,
       paste_burst_count: 0,
@@ -1573,6 +1971,17 @@ export async function handleApplyToJob(
       technical_score: 0,
       grading_feedback: null,
       status: "pending",
+    });
+  }
+
+  if (qualified) {
+    void sendAssessmentInviteEmail({
+      candidateEmail: resolvedEmail,
+      candidateName: resolvedName,
+      companyName: job.company_name,
+      jobTitle: job.title,
+      matchScore: hybridMatchScore,
+      assessmentUrl: `/assessment/${appId}`,
     });
   }
 
@@ -1639,23 +2048,31 @@ export async function handleResumeSignedUrl(
 export async function handleUpdateStage(
   authHeader: string | null,
   applicationId: string,
-  stage: ApplicationStage,
+  stage: ApplicationStage | string,
   cookieHeader?: string | null
 ): Promise<{ application_id: string; stage: ApplicationStage }> {
   const ctx = await resolveEmployerContext(authHeader, cookieHeader);
   requireRole(ctx.employer, "owner", "recruiter");
+  const validStage = assertValidStage(String(stage));
 
   if (ctx.mode === "local") {
     const app = ctx.store.applications.get(applicationId);
     if (!app) throw new HttpError(404, "Application not found.");
     requireMemoryJobOwner(ctx.store, app.job_id, ctx.employer.id);
-    app.stage = stage;
-    return { application_id: applicationId, stage };
+    const prevStage = app.stage;
+    app.stage = validStage;
+    await recordAuditEvent(ctx, {
+      action: "candidate.stage_changed",
+      entity_type: "application",
+      entity_id: applicationId,
+      summary: `Moved ${app.candidate_name} from ${prevStage} to ${validStage}.`,
+    });
+    return { application_id: applicationId, stage: validStage };
   }
 
   const { data: app } = await ctx.supabase
     .from("applications")
-    .select("id, job_id")
+    .select("id, job_id, candidate_name, stage")
     .eq("id", applicationId)
     .maybeSingle();
   if (!app) throw new HttpError(404, "Application not found.");
@@ -1667,10 +2084,17 @@ export async function handleUpdateStage(
 
   await ctx.supabase
     .from("applications")
-    .update({ stage })
+    .update({ stage: validStage })
     .eq("id", applicationId);
 
-  return { application_id: applicationId, stage };
+  await recordAuditEvent(ctx, {
+    action: "candidate.stage_changed",
+    entity_type: "application",
+    entity_id: applicationId,
+    summary: `Moved ${String(app.candidate_name)} from ${String(app.stage)} to ${validStage}.`,
+  });
+
+  return { application_id: applicationId, stage: validStage };
 }
 
 export async function handleListNotes(
@@ -1739,12 +2163,18 @@ export async function handleAddNote(
     };
     const existing = ctx.store.notes.get(applicationId) ?? [];
     ctx.store.notes.set(applicationId, [created, ...existing]);
+    await recordAuditEvent(ctx, {
+      action: "candidate.note_added",
+      entity_type: "application",
+      entity_id: applicationId,
+      summary: `Added evaluation note for ${app.candidate_name}.`,
+    });
     return created;
   }
 
   const { data: app } = await ctx.supabase
     .from("applications")
-    .select("id, job_id")
+    .select("id, job_id, candidate_name")
     .eq("id", applicationId)
     .maybeSingle();
   if (!app) throw new HttpError(404, "Application not found.");
@@ -1768,6 +2198,13 @@ export async function handleAddNote(
   if (error || !row) {
     throw new HttpError(500, "Could not save team note.");
   }
+
+  await recordAuditEvent(ctx, {
+    action: "candidate.note_added",
+    entity_type: "application",
+    entity_id: applicationId,
+    summary: `Added evaluation note for ${String(app.candidate_name)}.`,
+  });
 
   return {
     id: String(row.id),
@@ -1837,6 +2274,9 @@ export async function handleGetAssessment(
         statusVal === "graded" ? Number(assess.technical_score ?? 0) : null,
       final_score:
         statusVal === "graded" ? Number(app.final_score ?? 0) : null,
+      sandbox_language: (assess.sandbox_language as string | null) ?? "python",
+      sandbox_code: (assess.sandbox_code as string | null) ?? null,
+      sandbox_output: (assess.sandbox_output as string | null) ?? null,
     };
   }
 
@@ -1874,6 +2314,9 @@ export async function handleGetAssessment(
     technical_score:
       assess.status === "graded" ? assess.technical_score : null,
     final_score: assess.status === "graded" ? app.final_score : null,
+    sandbox_language: assess.sandbox_language,
+    sandbox_code: assess.sandbox_code,
+    sandbox_output: assess.sandbox_output,
   };
 }
 
@@ -2186,15 +2629,28 @@ export async function handleSubmitAssessment(
     });
 
     let autoBookingUrl: string | null = null;
-    if (finalScore >= 80) {
+    if (finalScore >= 80 || finalScore >= 85) {
       const { data: empRow } = await supabase
         .from("employers")
-        .select("calendly_url")
+        .select("email, company_name, calendly_url")
         .eq("id", job.employer_id)
         .maybeSingle();
-      const rawCal = job.calendly_url || empRow?.calendly_url;
-      if (rawCal && String(rawCal).trim()) {
-        autoBookingUrl = String(rawCal).trim();
+
+      if (finalScore >= 80) {
+        const rawCal = job.calendly_url || empRow?.calendly_url;
+        if (rawCal && String(rawCal).trim()) {
+          autoBookingUrl = sanitizeExternalUrl(String(rawCal));
+        }
+      }
+      if (finalScore >= 85 && empRow?.email) {
+        void sendShortlistAlertEmail({
+          employerEmail: String(empRow.email),
+          companyName: String(empRow.company_name ?? "VeltrixHire"),
+          jobTitle: String(job.title),
+          candidateName: String(app.candidate_name),
+          finalScore,
+          technicalScore: techScore,
+        });
       }
     }
 
@@ -2275,10 +2731,12 @@ export async function handleSubmitAssessment(
   assess.technical_score = techScore;
   assess.grading_feedback = feedback;
   assess.status = "graded";
-  if (body.sandbox_code) {
+  if (body.sandbox_code !== undefined && body.sandbox_code !== null) {
     assess.sandbox_language = body.sandbox_language || "python";
     assess.sandbox_code = body.sandbox_code;
-    if (body.sandbox_output) assess.sandbox_output = body.sandbox_output;
+    if (body.sandbox_output !== undefined) {
+      assess.sandbox_output = body.sandbox_output;
+    }
   }
 
   app.technical_score = techScore;
@@ -2292,8 +2750,20 @@ export async function handleSubmitAssessment(
   });
 
   const emp = store.employers.get(job.employer_id);
-  const autoBookingUrl =
+  const rawAutoBooking =
     finalScore >= 80 ? job.calendly_url || emp?.calendly_url || null : null;
+  const autoBookingUrl = rawAutoBooking ? sanitizeExternalUrl(rawAutoBooking) : null;
+
+  if (finalScore >= 85 && emp?.email) {
+    void sendShortlistAlertEmail({
+      employerEmail: emp.email,
+      companyName: emp.company_name,
+      jobTitle: job.title,
+      candidateName: app.candidate_name,
+      finalScore,
+      technicalScore: techScore,
+    });
+  }
 
   return {
     application_id: applicationId,
@@ -2316,28 +2786,58 @@ export async function handleAnalyticsOverview(
   const ctx = await resolveEmployerContext(authHeader, cookieHeader);
   const { employer } = ctx;
 
-  let jobsList: Array<{ id: string; is_active: boolean }> = [];
+  let jobsList: Array<{
+    id: string;
+    title: string;
+    department: string;
+    is_active: boolean;
+    pass_threshold: number;
+  }> = [];
   let appRows: Array<{
+    id: string;
+    job_id: string;
     match_score: number;
     technical_score: number;
     final_score: number;
     stage: string;
+    flagged: boolean;
+    assessed: boolean;
   }> = [];
   let traces: AITraceItem[] = [];
 
   if (ctx.mode === "local") {
     jobsList = Array.from(ctx.store.jobs.values())
       .filter((j) => j.employer_id === employer.id)
-      .map((j) => ({ id: j.id, is_active: j.is_active }));
+      .map((j) => ({
+        id: j.id,
+        title: j.title,
+        department: j.department,
+        is_active: j.is_active,
+        pass_threshold: j.pass_threshold ?? PASS_GATE_THRESHOLD,
+      }));
     const jobIds = new Set(jobsList.map((j) => j.id));
     appRows = Array.from(ctx.store.applications.values())
       .filter((a) => jobIds.has(a.job_id))
-      .map((a) => ({
-        match_score: a.match_score,
-        technical_score: a.technical_score,
-        final_score: a.final_score,
-        stage: a.stage,
-      }));
+      .map((a) => {
+        const assess = ctx.store.assessments.get(a.id);
+        const assessed = Boolean(assess && assess.status === "graded");
+        const flagged = Boolean(
+          assess &&
+            (assess.tab_switches > 0 ||
+              assess.paste_burst_count > 0 ||
+              assess.overtime_flagged)
+        );
+        return {
+          id: a.id,
+          job_id: a.job_id,
+          match_score: a.match_score,
+          technical_score: a.technical_score,
+          final_score: a.final_score,
+          stage: a.stage,
+          flagged,
+          assessed,
+        };
+      });
     traces = ctx.store.traces
       .filter((t) => t.employer_id === employer.id)
       .slice(0, 25)
@@ -2349,25 +2849,64 @@ export async function handleAnalyticsOverview(
     const { supabase } = ctx;
     const { data: jobRows } = await supabase
       .from("jobs")
-      .select("id, is_active")
+      .select("*")
       .eq("employer_id", employer.id);
     jobsList = (jobRows ?? []).map((j) => ({
       id: String(j.id),
+      title: String(j.title),
+      department: String(j.department ?? "Engineering"),
       is_active: Boolean(j.is_active),
+      pass_threshold: Number(
+        (j as Record<string, unknown>).pass_threshold ?? PASS_GATE_THRESHOLD
+      ),
     }));
     const jobIds = jobsList.map((j) => j.id);
 
     if (jobIds.length > 0) {
       const { data } = await supabase
         .from("applications")
-        .select("id, match_score, technical_score, final_score, stage")
+        .select("id, job_id, match_score, technical_score, final_score, stage")
         .in("job_id", jobIds);
-      appRows = (data ?? []).map((a) => ({
-        match_score: Number(a.match_score ?? 0),
-        technical_score: Number(a.technical_score ?? 0),
-        final_score: Number(a.final_score ?? 0),
-        stage: String(a.stage),
-      }));
+      const appIds = (data ?? []).map((a) => String(a.id));
+      const assessMap = new Map<
+        string,
+        { status: string; tab_switches: number; paste_burst_count: number; overtime_flagged: boolean }
+      >();
+      if (appIds.length > 0) {
+        const { data: assessRows } = await supabase
+          .from("assessments")
+          .select("application_id, status, tab_switches, paste_burst_count, overtime_flagged")
+          .in("application_id", appIds);
+        for (const r of assessRows ?? []) {
+          assessMap.set(String(r.application_id), {
+            status: String(r.status),
+            tab_switches: Number(r.tab_switches ?? 0),
+            paste_burst_count: Number(r.paste_burst_count ?? 0),
+            overtime_flagged: Boolean(r.overtime_flagged),
+          });
+        }
+      }
+
+      appRows = (data ?? []).map((a) => {
+        const assess = assessMap.get(String(a.id));
+        const assessed = Boolean(assess && assess.status === "graded");
+        const flagged = Boolean(
+          assess &&
+            (assess.tab_switches > 0 ||
+              assess.paste_burst_count > 0 ||
+              assess.overtime_flagged)
+        );
+        return {
+          id: String(a.id),
+          job_id: String(a.job_id),
+          match_score: Number(a.match_score ?? 0),
+          technical_score: Number(a.technical_score ?? 0),
+          final_score: Number(a.final_score ?? 0),
+          stage: String(a.stage),
+          flagged,
+          assessed,
+        };
+      });
     }
 
     try {
@@ -2396,12 +2935,45 @@ export async function handleAnalyticsOverview(
     }
   }
 
+  const jobThresholdMap = new Map<string, number>(
+    jobsList.map((j) => [j.id, j.pass_threshold])
+  );
   const totalApps = appRows.length;
-  const passedGate = appRows.filter((a) => a.match_score >= 70).length;
+  const passedGate = appRows.filter(
+    (a) => a.match_score >= (jobThresholdMap.get(a.job_id) ?? PASS_GATE_THRESHOLD)
+  ).length;
   const completed = appRows.filter((a) =>
     ["Completed", "Shortlisted"].includes(a.stage)
   ).length;
   const shortlisted = appRows.filter((a) => a.stage === "Shortlisted").length;
+
+  const assessedSessions = appRows.filter((a) => a.assessed);
+  const flaggedSessionsCount = assessedSessions.filter((a) => a.flagged).length;
+  const cleanSessionsCount = assessedSessions.length - flaggedSessionsCount;
+
+  const jobBreakdown: JobAnalyticsBreakdown[] = jobsList.map((j) => {
+    const apps = appRows.filter((a) => a.job_id === j.id);
+    const avgJobFinal = apps.length
+      ? Number(
+          (
+            apps.reduce((s, a) => s + a.final_score, 0) / apps.length
+          ).toFixed(1)
+        )
+      : 0;
+    return {
+      job_id: j.id,
+      title: j.title,
+      department: j.department,
+      is_active: j.is_active,
+      total_applicants: apps.length,
+      passed_cv_gate: apps.filter((a) => a.match_score >= j.pass_threshold).length,
+      completed_assessments: apps.filter((a) =>
+        ["Completed", "Shortlisted"].includes(a.stage)
+      ).length,
+      shortlisted_count: apps.filter((a) => a.stage === "Shortlisted").length,
+      avg_final_score: avgJobFinal,
+    };
+  });
 
   const avgMatch = totalApps
     ? Number(
@@ -2469,6 +3041,9 @@ export async function handleAnalyticsOverview(
     avg_ai_latency_ms: avgLatency,
     total_ai_tokens: totalTokens,
     total_estimated_cost_usd: totalCost,
+    clean_sessions_count: cleanSessionsCount,
+    flagged_sessions_count: flaggedSessionsCount,
+    job_breakdown: jobBreakdown,
     score_distribution: buckets,
     recent_traces: traces,
     langfuse_enabled: langfuseEnabled,
@@ -2545,6 +3120,12 @@ export async function handleBillingUpgradeRequest(
       created_at: new Date().toISOString(),
     };
     ctx.store.billingRequests.unshift(reqItem);
+    await recordAuditEvent(ctx, {
+      action: "billing.upgrade_requested",
+      entity_type: "billing",
+      entity_id: reqItem.id,
+      summary: `Submitted Pro upgrade request via ${reqItem.payment_method}.`,
+    });
     return reqItem;
   }
 
@@ -2564,6 +3145,13 @@ export async function handleBillingUpgradeRequest(
   if (error || !row) {
     throw new HttpError(500, "Could not submit upgrade request.");
   }
+
+  await recordAuditEvent(ctx, {
+    action: "billing.upgrade_requested",
+    entity_type: "billing",
+    entity_id: String(row.id),
+    summary: `Submitted Pro upgrade request via ${String(row.payment_method)}.`,
+  });
 
   return {
     id: String(row.id),
@@ -2600,15 +3188,26 @@ export async function handleUpdateTeamSettings(
   const { employer } = ctx;
   requireRole(employer, "owner");
 
+  const safeCalendly =
+    body.calendly_url !== undefined
+      ? validateOptionalUrl(body.calendly_url, "Default scheduling link")
+      : undefined;
+
   if (ctx.mode === "local") {
     const emp = ctx.store.employers.get(employer.id);
     if (emp) {
       if (body.company_name !== undefined && body.company_name.trim()) {
         emp.company_name = body.company_name.trim();
       }
-      if (body.calendly_url !== undefined) {
-        emp.calendly_url = body.calendly_url?.trim() || null;
+      if (safeCalendly !== undefined) {
+        emp.calendly_url = safeCalendly;
       }
+      await recordAuditEvent(ctx, {
+        action: "workspace.settings_updated",
+        entity_type: "workspace",
+        entity_id: employer.id,
+        summary: `Updated workspace profile for ${emp.company_name}.`,
+      });
       return {
         id: emp.id,
         company_name: emp.company_name,
@@ -2621,11 +3220,11 @@ export async function handleUpdateTeamSettings(
   }
 
   const updates: Record<string, unknown> = {};
-  if (body.company_name !== undefined) {
+  if (body.company_name !== undefined && body.company_name.trim()) {
     updates.company_name = body.company_name.trim();
   }
-  if (body.calendly_url !== undefined) {
-    updates.calendly_url = body.calendly_url?.trim() || null;
+  if (safeCalendly !== undefined) {
+    updates.calendly_url = safeCalendly;
   }
 
   let nextCompany = employer.company_name;
@@ -2643,6 +3242,13 @@ export async function handleUpdateTeamSettings(
       nextCalendly = (data.calendly_url as string | null) ?? null;
     }
   }
+
+  await recordAuditEvent(ctx, {
+    action: "workspace.settings_updated",
+    entity_type: "workspace",
+    entity_id: employer.id,
+    summary: `Updated workspace profile for ${nextCompany}.`,
+  });
 
   return {
     id: employer.id,
@@ -2697,6 +3303,8 @@ export async function handleInviteTeamMember(
   if (email === employer.email.toLowerCase()) {
     throw new HttpError(400, "You are already the owner of this workspace.");
   }
+  const role: "recruiter" | "reviewer" =
+    body.role === "recruiter" ? "recruiter" : "reviewer";
 
   if (ctx.mode === "local") {
     const list = ctx.store.teamMembers.get(employer.id) ?? [];
@@ -2710,11 +3318,17 @@ export async function handleInviteTeamMember(
       id: crypto.randomUUID(),
       employer_id: employer.id,
       email,
-      role: body.role || "reviewer",
+      role,
       status: "invited",
       created_at: new Date().toISOString(),
     };
     ctx.store.teamMembers.set(employer.id, [...list, created]);
+    await recordAuditEvent(ctx, {
+      action: "team.member_invited",
+      entity_type: "team_member",
+      entity_id: created.id,
+      summary: `Invited ${email} as ${role}.`,
+    });
     return created;
   }
 
@@ -2736,7 +3350,7 @@ export async function handleInviteTeamMember(
     .insert({
       employer_id: employer.id,
       email,
-      role: body.role || "reviewer",
+      role,
       status: "invited",
     })
     .select("*")
@@ -2746,6 +3360,13 @@ export async function handleInviteTeamMember(
     throw new HttpError(500, "Could not invite teammate.");
   }
 
+  await recordAuditEvent(ctx, {
+    action: "team.member_invited",
+    entity_type: "team_member",
+    entity_id: String(row.id),
+    summary: `Invited ${email} as ${role}.`,
+  });
+
   return {
     id: String(row.id),
     employer_id: String(row.employer_id),
@@ -2753,6 +3374,73 @@ export async function handleInviteTeamMember(
     role: row.role as "owner" | "recruiter" | "reviewer",
     status: String(row.status),
     created_at: String(row.created_at),
+  };
+}
+
+export async function handleUpdateTeamMemberRole(
+  authHeader: string | null,
+  memberId: string,
+  body: { role?: string },
+  cookieHeader?: string | null
+): Promise<TeamMember> {
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
+  requireRole(employer, "owner");
+
+  if (body.role !== "recruiter" && body.role !== "reviewer") {
+    throw new HttpError(400, "Role must be recruiter or reviewer.");
+  }
+  const nextRole: "recruiter" | "reviewer" = body.role;
+
+  if (ctx.mode === "local") {
+    const list = ctx.store.teamMembers.get(employer.id) ?? [];
+    const target = list.find((m) => m.id === memberId);
+    if (!target) {
+      throw new HttpError(404, "Workspace member not found.");
+    }
+    target.role = nextRole;
+    await recordAuditEvent(ctx, {
+      action: "team.role_updated",
+      entity_type: "team_member",
+      entity_id: memberId,
+      summary: `Updated ${target.email} role to ${nextRole}.`,
+    });
+    return target;
+  }
+
+  const { data: row } = await ctx.supabase
+    .from("employer_members")
+    .select("*")
+    .eq("id", memberId)
+    .maybeSingle();
+  if (!row || String(row.employer_id) !== employer.id) {
+    throw new HttpError(404, "Workspace member not found.");
+  }
+
+  const { data: updated, error } = await ctx.supabase
+    .from("employer_members")
+    .update({ role: nextRole })
+    .eq("id", memberId)
+    .select("*")
+    .single();
+  if (error || !updated) {
+    throw new HttpError(500, "Could not update teammate role.");
+  }
+
+  await recordAuditEvent(ctx, {
+    action: "team.role_updated",
+    entity_type: "team_member",
+    entity_id: memberId,
+    summary: `Updated ${String(updated.email)} role to ${nextRole}.`,
+  });
+
+  return {
+    id: String(updated.id),
+    employer_id: String(updated.employer_id),
+    email: String(updated.email),
+    role: updated.role as "owner" | "recruiter" | "reviewer",
+    status: String(updated.status),
+    created_at: String(updated.created_at),
   };
 }
 
@@ -2771,14 +3459,21 @@ export async function handleRemoveTeamMember(
     if (idx === -1) {
       throw new HttpError(404, "Workspace member not found.");
     }
+    const removed = list[idx];
     const next = [...list.slice(0, idx), ...list.slice(idx + 1)];
     ctx.store.teamMembers.set(employer.id, next);
+    await recordAuditEvent(ctx, {
+      action: "team.member_removed",
+      entity_type: "team_member",
+      entity_id: memberId,
+      summary: `Removed ${removed.email} from workspace access.`,
+    });
     return;
   }
 
   const { data: row } = await ctx.supabase
     .from("employer_members")
-    .select("id, employer_id")
+    .select("id, employer_id, email")
     .eq("id", memberId)
     .maybeSingle();
 
@@ -2787,6 +3482,331 @@ export async function handleRemoveTeamMember(
   }
 
   await ctx.supabase.from("employer_members").delete().eq("id", memberId);
+  await recordAuditEvent(ctx, {
+    action: "team.member_removed",
+    entity_type: "team_member",
+    entity_id: memberId,
+    summary: `Removed ${String(row.email)} from workspace access.`,
+  });
+}
+
+export async function handleListCandidates(
+  authHeader: string | null,
+  filters: {
+    q?: string | null;
+    job_id?: string | null;
+    stage?: string | null;
+    min_score?: number | null;
+    integrity?: string | null;
+  },
+  cookieHeader?: string | null
+): Promise<TalentPoolCandidate[]> {
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
+
+  let pool: TalentPoolCandidate[] = [];
+
+  if (ctx.mode === "local") {
+    const jobsMap = new Map(
+      Array.from(ctx.store.jobs.values())
+        .filter((j) => j.employer_id === employer.id)
+        .map((j) => [j.id, j])
+    );
+    pool = Array.from(ctx.store.applications.values())
+      .filter((a) => jobsMap.has(a.job_id))
+      .map((a) => {
+        const job = jobsMap.get(a.job_id)!;
+        const assess = ctx.store.assessments.get(a.id);
+        return {
+          ...toLeaderboardCandidate(a, assess),
+          job_id: job.id,
+          job_title: job.title,
+          department: job.department,
+        };
+      });
+  } else {
+    const { data: jobRows } = await ctx.supabase
+      .from("jobs")
+      .select("id, title, department")
+      .eq("employer_id", employer.id);
+    if (!jobRows || jobRows.length === 0) return [];
+
+    const jobMeta = new Map(
+      jobRows.map((j) => [
+        String(j.id),
+        { title: String(j.title), department: String(j.department ?? "Engineering") },
+      ])
+    );
+    const jobIds = Array.from(jobMeta.keys());
+    const { data: appRows } = await ctx.supabase
+      .from("applications")
+      .select("*")
+      .in("job_id", jobIds)
+      .order("final_score", { ascending: false });
+
+    const appIds = (appRows ?? []).map((a) => String(a.id));
+    const assessMap = new Map<string, Record<string, unknown>>();
+    if (appIds.length > 0) {
+      const { data: assessRows } = await supabaseOrNullRows(
+        ctx.supabase,
+        appIds
+      );
+      for (const r of assessRows) {
+        assessMap.set(String(r.application_id), r);
+      }
+    }
+
+    pool = (appRows ?? []).map((app) => {
+      const a = app as Record<string, unknown>;
+      const assess = assessMap.get(String(a.id));
+      const meta = jobMeta.get(String(a.job_id)) ?? {
+        title: "Open Role",
+        department: "Engineering",
+      };
+      return {
+        id: String(a.id),
+        job_id: String(a.job_id),
+        job_title: meta.title,
+        department: meta.department,
+        candidate_name: String(a.candidate_name),
+        candidate_email: String(a.candidate_email),
+        linkedin_github_url: (a.linkedin_github_url as string | null) ?? null,
+        years_of_experience: Number(a.years_of_experience ?? 0),
+        strongest_project: (a.strongest_project as string | null) ?? null,
+        education: (a.education as string | null) ?? null,
+        extracted_skills: Array.isArray(a.extracted_skills)
+          ? (a.extracted_skills as string[])
+          : [],
+        semantic_similarity: Number(a.semantic_similarity ?? 0),
+        rubric_score: Number(a.rubric_score ?? 0),
+        match_score: Number(a.match_score ?? 0),
+        technical_score: Number(a.technical_score ?? 0),
+        final_score: Number(a.final_score ?? 0),
+        matched_strengths: Array.isArray(a.matched_strengths)
+          ? (a.matched_strengths as string[])
+          : [],
+        missing_gaps: Array.isArray(a.missing_gaps)
+          ? (a.missing_gaps as string[])
+          : [],
+        ai_reasoning_summary: (a.ai_reasoning_summary as string | null) ?? null,
+        ai_latency_ms: Number(a.ai_latency_ms ?? 0),
+        stage: a.stage as ApplicationStage,
+        has_resume_pdf: Boolean(a.resume_storage_path),
+        assessment_status: assess ? String(assess.status) : null,
+        tab_switches: assess ? Number(assess.tab_switches ?? 0) : 0,
+        paste_burst_count: assess ? Number(assess.paste_burst_count ?? 0) : 0,
+        overtime_flagged: assess ? Boolean(assess.overtime_flagged) : false,
+        time_taken_seconds: assess
+          ? (assess.time_taken_seconds as number | null) ?? null
+          : null,
+        grading_feedback: assess
+          ? (assess.grading_feedback as string | null) ?? null
+          : null,
+        question_evaluations:
+          assess && Array.isArray(assess.question_evaluations)
+            ? (assess.question_evaluations as QuestionEvaluation[])
+            : [],
+        created_at: String(a.created_at),
+      };
+    });
+  }
+
+  const qLower = (filters.q ?? "").trim().toLowerCase();
+  const minScore =
+    filters.min_score !== undefined && filters.min_score !== null
+      ? Number(filters.min_score)
+      : null;
+
+  return pool
+    .filter((c) => {
+      if (filters.job_id && filters.job_id !== "all" && c.job_id !== filters.job_id) {
+        return false;
+      }
+      if (filters.stage && filters.stage !== "All" && c.stage !== filters.stage) {
+        return false;
+      }
+      if (minScore !== null && Number.isFinite(minScore) && c.final_score < minScore) {
+        return false;
+      }
+      const hasFlag =
+        c.tab_switches > 0 || c.paste_burst_count > 0 || c.overtime_flagged;
+      if (filters.integrity === "clean" && hasFlag) return false;
+      if (filters.integrity === "flagged" && !hasFlag) return false;
+      if (qLower) {
+        const hay = [
+          c.candidate_name,
+          c.candidate_email,
+          c.job_title,
+          c.extracted_skills.join(" "),
+          c.strongest_project ?? "",
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => b.final_score - a.final_score);
+}
+
+async function supabaseOrNullRows(
+  supabase: SupabaseClient,
+  appIds: string[]
+): Promise<{ data: Array<Record<string, unknown>> }> {
+  const { data } = await supabase
+    .from("assessments")
+    .select("*")
+    .in("application_id", appIds);
+  return { data: (data ?? []) as Array<Record<string, unknown>> };
+}
+
+export async function handleBulkUpdateStage(
+  authHeader: string | null,
+  body: { application_ids?: string[]; stage?: string },
+  cookieHeader?: string | null
+): Promise<{ updated_count: number; stage: ApplicationStage }> {
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  requireRole(ctx.employer, "owner", "recruiter");
+  const validStage = assertValidStage(String(body.stage ?? ""));
+  const ids = Array.from(
+    new Set((body.application_ids ?? []).map((id) => String(id).trim()).filter(Boolean))
+  );
+  if (ids.length === 0) {
+    throw new HttpError(400, "Select at least one candidate to update.");
+  }
+  if (ids.length > 100) {
+    throw new HttpError(400, "Bulk stage updates are limited to 100 candidates at a time.");
+  }
+
+  if (ctx.mode === "local") {
+    let updatedCount = 0;
+    for (const id of ids) {
+      const app = ctx.store.applications.get(id);
+      if (!app) {
+        throw new HttpError(404, `Application ${id} not found.`);
+      }
+      requireMemoryJobOwner(ctx.store, app.job_id, ctx.employer.id);
+    }
+    for (const id of ids) {
+      const app = ctx.store.applications.get(id);
+      if (app) {
+        app.stage = validStage;
+        updatedCount += 1;
+      }
+    }
+    await recordAuditEvent(ctx, {
+      action: "candidate.bulk_stage_changed",
+      entity_type: "application",
+      entity_id: ids[0] ?? null,
+      summary: `Bulk moved ${updatedCount} candidate(s) to ${validStage}.`,
+    });
+    return { updated_count: updatedCount, stage: validStage };
+  }
+
+  const { data: apps } = await ctx.supabase
+    .from("applications")
+    .select("id, job_id")
+    .in("id", ids);
+  if (!apps || apps.length !== ids.length) {
+    throw new HttpError(404, "One or more selected applications were not found.");
+  }
+  const uniqueJobIds = Array.from(new Set(apps.map((a) => String(a.job_id))));
+  for (const jobId of uniqueJobIds) {
+    await requireSupabaseJobOwner(ctx.supabase, jobId, ctx.employer.id);
+  }
+
+  await ctx.supabase
+    .from("applications")
+    .update({ stage: validStage })
+    .in("id", ids);
+
+  await recordAuditEvent(ctx, {
+    action: "candidate.bulk_stage_changed",
+    entity_type: "application",
+    entity_id: ids[0] ?? null,
+    summary: `Bulk moved ${ids.length} candidate(s) to ${validStage}.`,
+  });
+
+  return { updated_count: ids.length, stage: validStage };
+}
+
+export async function handleListAuditLogs(
+  authHeader: string | null,
+  actionFilter: string | null,
+  cookieHeader?: string | null
+): Promise<AuditLogItem[]> {
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
+  const filterVal = (actionFilter ?? "").trim().toLowerCase();
+
+  let items: AuditLogItem[] = [];
+  if (ctx.mode === "local") {
+    items = ctx.store.auditLogs
+      .filter((entry) => entry.employer_id === employer.id)
+      .slice(0, 150);
+  } else {
+    try {
+      const { data } = await ctx.supabase
+        .from("audit_logs")
+        .select("*")
+        .eq("employer_id", employer.id)
+        .order("created_at", { ascending: false })
+        .limit(150);
+      items = (data ?? []).map((r) => ({
+        id: String(r.id),
+        employer_id: String(r.employer_id),
+        actor_email: String(r.actor_email),
+        actor_role: String(r.actor_role),
+        action: String(r.action),
+        entity_type: String(r.entity_type),
+        entity_id: (r.entity_id as string | null) ?? null,
+        summary: String(r.summary),
+        created_at: String(r.created_at),
+      }));
+    } catch {
+      items = [];
+    }
+  }
+
+  if (!filterVal || filterVal === "all") return items;
+  return items.filter(
+    (item) =>
+      item.action.toLowerCase().includes(filterVal) ||
+      item.entity_type.toLowerCase() === filterVal
+  );
+}
+
+export async function handleExportAuditCsv(
+  authHeader: string | null,
+  cookieHeader?: string | null
+): Promise<string> {
+  const items = await handleListAuditLogs(authHeader, null, cookieHeader);
+  const header = [
+    "Timestamp",
+    "Actor Email",
+    "Role",
+    "Action",
+    "Entity Type",
+    "Entity ID",
+    "Summary",
+  ]
+    .map(escapeCsvCell)
+    .join(",");
+
+  const rows = items.map((item) =>
+    [
+      item.created_at,
+      item.actor_email,
+      item.actor_role,
+      item.action,
+      item.entity_type,
+      item.entity_id ?? "",
+      item.summary,
+    ]
+      .map(escapeCsvCell)
+      .join(",")
+  );
+  return [header, ...rows].join("\n");
 }
 
 export function mapErrorToResponse(err: unknown): {

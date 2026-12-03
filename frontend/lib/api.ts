@@ -34,6 +34,10 @@ export async function apiRequest<T>(
     headers.set("Content-Type", "application/json");
   }
 
+  if (!headers.has("X-Requested-With")) {
+    headers.set("X-Requested-With", "XMLHttpRequest");
+  }
+
   if (auth && isSupabaseConfigured()) {
     const token = await getAccessToken();
     if (!token) {
@@ -71,6 +75,7 @@ export async function downloadAuthenticatedCsv(
   filename: string
 ): Promise<void> {
   const headers = new Headers();
+  headers.set("X-Requested-With", "XMLHttpRequest");
   if (isSupabaseConfigured()) {
     const token = await getAccessToken();
     if (!token) {
