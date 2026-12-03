@@ -2,14 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Calendar,
-  Loader2,
-  ShieldCheck,
-  Trash2,
-  UserPlus,
-} from "lucide-react";
+import { ArrowLeft, Loader2, Trash2, UserPlus } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ApiError, apiRequest } from "@/lib/api";
@@ -49,7 +42,7 @@ export default function TeamSettingsPage() {
         pushToast(
           err instanceof ApiError
             ? err.detail
-            : "Sign in to manage workspace team & RBAC settings.",
+            : "Sign in to manage workspace team settings.",
           "error"
         );
       })
@@ -136,61 +129,60 @@ export default function TeamSettingsPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <Link
         href="/dashboard"
-        className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to Workspace
+        Back to workspace
       </Link>
 
-      <div>
-        <h1 className="text-2xl font-bold text-white sm:text-3xl">
-          Team RBAC &amp; Auto-Interview Settings
+      <div className="border-b border-slate-200 pb-5">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+          Team access &amp; scheduling
         </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Invite recruiters or technical reviewers and configure automatic calendar
-          booking for candidates scoring &ge; 80.
+        <p className="mt-1 text-sm text-slate-600">
+          Invite recruiters or technical reviewers and configure automatic
+          interview calendar booking for candidates scoring &ge; 80.
         </p>
       </div>
 
       {loading ? (
         <Skeleton className="h-48 w-full" />
       ) : !settings ? (
-        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 text-sm text-amber-200">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
           Sign in as an employer to view and manage workspace settings.
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Workspace & Auto-Calendly Settings */}
+        <div className="grid divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white md:grid-cols-2 md:divide-x md:divide-y-0">
+          {/* Workspace & Auto-Scheduling Settings */}
           <form
             onSubmit={(e) => void handleSaveSettings(e)}
-            className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-4"
+            className="p-6 space-y-4"
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Calendar className="h-4 w-4 text-indigo-400" />
-                Workspace &amp; Auto-Scheduling
-              </div>
-              <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 font-mono text-[11px] text-indigo-300">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h2 className="text-sm font-semibold text-slate-950">
+                Workspace &amp; scheduling
+              </h2>
+              <span className="font-mono text-xs text-slate-500">
                 Role: {settings.role}
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300">
-                Company Name
+              <label className="block text-xs font-medium text-slate-700">
+                Company name
               </label>
               <input
                 required
                 disabled={!isOwner}
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white disabled:opacity-60"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none disabled:bg-slate-50 disabled:opacity-70"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300">
-                Default Auto-Booking Calendly / Cal.com URL
+              <label className="block text-xs font-medium text-slate-700">
+                Default auto-booking calendar URL
               </label>
               <input
                 type="url"
@@ -198,11 +190,11 @@ export default function TeamSettingsPage() {
                 value={calendlyUrl}
                 onChange={(e) => setCalendlyUrl(e.target.value)}
                 placeholder="https://calendly.com/your-team/final-round"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 disabled:opacity-60"
+                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none disabled:bg-slate-50 disabled:opacity-70"
               />
-              <p className="mt-1 text-[11px] text-slate-500">
-                Candidates reaching a final composite score &ge; 80 automatically
-                receive this booking link after assessment grading.
+              <p className="mt-1.5 text-xs text-slate-500">
+                Candidates reaching a final composite score &ge; 80 receive this
+                booking link automatically after grading.
               </p>
             </div>
 
@@ -210,25 +202,26 @@ export default function TeamSettingsPage() {
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-60"
               >
-                {savingSettings && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Save Workspace Settings
+                {savingSettings && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                Save workspace settings
               </button>
             )}
           </form>
 
-          {/* RBAC Team Roster */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              Workspace RBAC Members
-            </div>
+          {/* Team Roster */}
+          <div className="p-6 space-y-4">
+            <h2 className="border-b border-slate-200 pb-3 text-sm font-semibold text-slate-950">
+              Team members
+            </h2>
 
             {isOwner && (
               <form
                 onSubmit={(e) => void handleInvite(e)}
-                className="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5"
+                className="space-y-2.5 border-b border-slate-200 pb-4"
               >
                 <div className="grid gap-2 sm:grid-cols-[1fr_130px]">
                   <input
@@ -237,14 +230,14 @@ export default function TeamSettingsPage() {
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
                     placeholder="teammate@company.com"
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500"
+                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
                   />
                   <select
                     value={inviteRole}
                     onChange={(e) =>
                       setInviteRole(e.target.value as "recruiter" | "reviewer")
                     }
-                    className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs text-white"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-blue-700 focus:outline-none"
                   >
                     <option value="reviewer">Reviewer</option>
                     <option value="recruiter">Recruiter</option>
@@ -253,37 +246,35 @@ export default function TeamSettingsPage() {
                 <button
                   type="submit"
                   disabled={inviting}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
                 >
                   {inviting ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <UserPlus className="h-3.5 w-3.5" />
                   )}
-                  Invite Teammate
+                  Invite teammate
                 </button>
               </form>
             )}
 
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/70 px-3.5 py-2.5">
+            <div className="divide-y divide-slate-200 text-xs">
+              <div className="flex items-center justify-between py-2.5">
                 <div>
-                  <p className="font-medium text-white">{settings.email}</p>
-                  <p className="text-[11px] text-slate-400">Workspace Owner</p>
+                  <p className="font-medium text-slate-950">{settings.email}</p>
+                  <p className="text-slate-500">Workspace owner</p>
                 </div>
-                <span className="rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] text-indigo-300">
-                  owner
-                </span>
+                <span className="font-mono text-slate-600">owner</span>
               </div>
 
               {members.map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/70 px-3.5 py-2.5"
+                  className="flex items-center justify-between py-2.5"
                 >
                   <div>
-                    <p className="font-medium text-white">{m.email}</p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="font-medium text-slate-950">{m.email}</p>
+                    <p className="text-slate-500">
                       {m.role} · {m.status}
                     </p>
                   </div>
@@ -291,7 +282,7 @@ export default function TeamSettingsPage() {
                     <button
                       type="button"
                       onClick={() => void handleRemoveMember(m.id)}
-                      className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-300"
+                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-700"
                       aria-label={`Remove ${m.email}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />

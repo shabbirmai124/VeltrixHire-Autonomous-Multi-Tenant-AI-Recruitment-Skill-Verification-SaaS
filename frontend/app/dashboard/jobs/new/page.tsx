@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { UpgradeModal } from "@/components/ui/UpgradeModal";
 import { ApiError, apiRequest } from "@/lib/api";
@@ -61,12 +61,12 @@ export default function CreateJobPage() {
         setSkillsInput(res.suggested_skills.join(", "));
       }
       pushToast(
-        `Job description written by Gemini in ${(res.ai_latency_ms / 1000).toFixed(1)}s.`,
+        `Job description drafted in ${(res.ai_latency_ms / 1000).toFixed(1)}s.`,
         "success"
       );
     } catch (err) {
       pushToast(
-        err instanceof ApiError ? err.detail : "AI Write Description failed.",
+        err instanceof ApiError ? err.detail : "Drafting description failed.",
         "error"
       );
     } finally {
@@ -99,10 +99,7 @@ export default function CreateJobPage() {
           required_skills: skills,
         }),
       });
-      pushToast(
-        "Role published with 768-dim pgvector embedding!",
-        "success"
-      );
+      pushToast("Role published with semantic vector target.", "success");
       router.push(`/dashboard/jobs/${created.id}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 402) {
@@ -122,55 +119,59 @@ export default function CreateJobPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <Link
         href="/dashboard"
-        className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to Workspace
+        Back to workspace
       </Link>
 
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8">
-        <h1 className="text-2xl font-bold text-white">Create New Job Pipeline</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Publishing generates a 768-dimension Gemini embedding and opens a public
-          candidate apply link.
-        </p>
+      <div className="rounded-lg border border-slate-200 bg-white p-8">
+        <div className="border-b border-slate-200 pb-5">
+          <h1 className="font-display text-2xl font-bold text-slate-950">
+            Create job pipeline
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Publishing generates a 768-dimension semantic vector target and opens
+            a shareable candidate application link.
+          </p>
+        </div>
 
         <form onSubmit={(e) => void handlePublish(e)} className="mt-6 space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                Job Title
+              <label className="block text-xs font-medium text-slate-700">
+                Job title
               </label>
               <input
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Senior Backend & AI Engineer"
-                className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
+              <label className="block text-xs font-medium text-slate-700">
                 Department
               </label>
               <input
                 required
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                Experience Level
+              <label className="block text-xs font-medium text-slate-700">
+                Experience level
               </label>
               <select
                 value={experienceLevel}
                 onChange={(e) => setExperienceLevel(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
               >
                 <option>Junior</option>
                 <option>Mid-Senior</option>
@@ -179,50 +180,50 @@ export default function CreateJobPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                Location / Remote
+              <label className="block text-xs font-medium text-slate-700">
+                Location / remote
               </label>
               <input
                 required
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                Salary Range (Optional)
+              <label className="block text-xs font-medium text-slate-700">
+                Salary range (optional)
               </label>
               <input
                 value={salaryRange}
                 onChange={(e) => setSalaryRange(e.target.value)}
                 placeholder="$70k - $110k"
-                className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                Required Skills (Comma Separated)
+              <label className="block text-xs font-medium text-slate-700">
+                Required skills (comma separated)
               </label>
               <input
                 required
                 value={skillsInput}
                 onChange={(e) => setSkillsInput(e.target.value)}
                 placeholder="Python, FastAPI, PostgreSQL, pgvector, Docker"
-                className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                Employment Type
+              <label className="block text-xs font-medium text-slate-700">
+                Employment type
               </label>
               <select
                 value={employmentType}
                 onChange={(e) => setEmploymentType(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
               >
                 <option>Full-time</option>
                 <option>Contract</option>
@@ -232,50 +233,46 @@ export default function CreateJobPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-              Auto-Booking Calendar URL (Optional — Sent Automatically If Final Score &ge; 80)
+            <label className="block text-xs font-medium text-slate-700">
+              Auto-booking calendar URL (optional — sent when score &ge; 80)
             </label>
             <input
               type="url"
               value={calendlyUrl}
               onChange={(e) => setCalendlyUrl(e.target.value)}
               placeholder="https://calendly.com/your-team/technical-interview"
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
             />
           </div>
 
-          {/* AI Write Description Assistant */}
-          <div className="rounded-xl border border-indigo-500/25 bg-indigo-950/15 p-4 space-y-3">
+          {/* Description Drafter */}
+          <div className="border-t border-slate-200 pt-5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
-                Rough Notes (Optional — Let Gemini Expand Into Full JD)
+              <label className="text-xs font-medium text-slate-700">
+                Rough role notes (optional — expand into full job description)
               </label>
               <button
                 type="button"
                 onClick={() => void handleAIPolish()}
                 disabled={polishing}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
               >
-                {polishing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
-                )}
-                AI Write Description
+                {polishing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Draft description
               </button>
             </div>
             <textarea
               rows={3}
               value={roughBullets}
               onChange={(e) => setRoughBullets(e.target.value)}
-              placeholder="- Scale async FastAPI ingestion & pgvector matching&#10;- Own PostgreSQL RLS multi-tenant security&#10;- 3+ yrs Python & production LLM experience"
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs text-slate-200 placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+              placeholder="- Scale async ingestion & pgvector matching&#10;- Own PostgreSQL RLS multi-tenant security&#10;- 3+ yrs Python & distributed backend experience"
+              className="w-full rounded-md border border-slate-300 bg-slate-50/50 p-3 text-xs text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-              Full Job Description
+            <label className="block text-xs font-medium text-slate-700">
+              Full job description
             </label>
             <textarea
               required
@@ -283,20 +280,18 @@ export default function CreateJobPage() {
               rows={8}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Write or AI-generate the role overview, responsibilities, and must-have engineering qualifications..."
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 p-3.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+              placeholder="Write or draft the role overview, responsibilities, and engineering qualifications..."
+              className="mt-1.5 w-full rounded-md border border-slate-300 bg-white p-3.5 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={publishing}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60"
           >
             {publishing && <Loader2 className="h-4 w-4 animate-spin" />}
-            {publishing
-              ? "Generating 768-dim Vector & Publishing..."
-              : "Publish Job & Generate Vector Embedding"}
+            {publishing ? "Publishing role..." : "Publish job pipeline"}
           </button>
         </form>
       </div>

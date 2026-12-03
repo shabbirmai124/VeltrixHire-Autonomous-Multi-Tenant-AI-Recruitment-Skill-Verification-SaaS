@@ -11,7 +11,6 @@ import {
   ExternalLink,
   Plus,
   Power,
-  ShieldCheck,
   Users,
 } from "lucide-react";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -51,7 +50,7 @@ export function DashboardWorkspace({
       const msg =
         err instanceof ApiError
           ? err.detail
-          : "Could not load workspace data from backend.";
+          : "Could not load workspace data.";
       pushToast(msg, "error");
     } finally {
       setLoading(false);
@@ -74,7 +73,7 @@ export function DashboardWorkspace({
         const msg =
           err instanceof ApiError
             ? err.detail
-            : "Backend unavailable — start FastAPI on port 8000.";
+            : "Could not load workspace data.";
         pushToast(msg, "error");
       })
       .finally(() => {
@@ -130,69 +129,68 @@ export function DashboardWorkspace({
   const screeningsUsed = billing?.screenings_used ?? 0;
   const quotaPct = isPro
     ? 100
-    : Math.min(100, Math.round((screeningsUsed / Math.max(1, maxScreenings)) * 100));
+    : Math.min(
+        100,
+        Math.round((screeningsUsed / Math.max(1, maxScreenings)) * 100)
+      );
 
   return (
     <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-7">
+      {/* Workspace Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {companyName} · Authenticated Workspace
-          </div>
-          <h1 className="mt-3 text-2xl font-bold text-white sm:text-3xl">
-            Welcome to {APP_NAME}, {companyName}
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Signed in as <span className="text-slate-200">{userEmail}</span>
+          <p className="text-xs font-medium text-slate-500">
+            {companyName} · Signed in as {userEmail}
           </p>
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+            {APP_NAME} Workspace
+          </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/dashboard/analytics"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
-            <BarChart3 className="h-3.5 w-3.5 text-indigo-400" />
-            Analytics &amp; AI Traces
+            <BarChart3 className="h-3.5 w-3.5 text-slate-500" />
+            Analytics
           </Link>
           <Link
             href="/dashboard/team"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
-            <Users className="h-3.5 w-3.5 text-indigo-400" />
-            Team &amp; Settings
+            <Users className="h-3.5 w-3.5 text-slate-500" />
+            Team
           </Link>
           <Link
             href="/dashboard/billing"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
-            <CreditCard className="h-3.5 w-3.5 text-indigo-400" />
+            <CreditCard className="h-3.5 w-3.5 text-slate-500" />
             {isPro ? "Veltrix Pro" : "Billing"}
           </Link>
           <Link
             href="/dashboard/jobs/new"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+            className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap shrink-0"
           >
-            <Plus className="h-4 w-4" />
-            Create New Job
+            <Plus className="h-3.5 w-3.5" />
+            Create job
           </Link>
           <SignOutButton />
         </div>
       </div>
 
-      {/* SaaS Usage Quota Card */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
+      {/* Plan Quota Strip */}
+      <div className="rounded-lg border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <p className="text-xs font-medium text-slate-500">
               {isPro ? "Veltrix Pro Plan" : "Free Pilot Quota"}
             </p>
-            <p className="mt-1 text-sm text-slate-200">
+            <p className="mt-1 font-mono tabular-nums text-sm font-medium text-slate-900">
               {isPro
                 ? `Unlimited jobs & screenings (${screeningsUsed} completed)`
-                : `${screeningsUsed} of ${maxScreenings} automated AI screenings used · ${
+                : `${screeningsUsed} of ${maxScreenings} automated screenings used · ${
                     billing?.active_jobs_count ?? 0
                   } of 1 active job`}
             </p>
@@ -200,17 +198,17 @@ export function DashboardWorkspace({
           {!isPro && (
             <Link
               href="/dashboard/billing"
-              className="text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+              className="text-xs font-medium text-blue-700 hover:underline underline-offset-4 whitespace-nowrap"
             >
-              Upgrade to Unlimited →
+              Upgrade to unlimited
             </Link>
           )}
         </div>
         {!isPro && (
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded bg-slate-100">
             <div
               className={`h-full transition-all ${
-                quotaPct >= 85 ? "bg-amber-500" : "bg-indigo-500"
+                quotaPct >= 85 ? "bg-amber-600" : "bg-blue-700"
               }`}
               style={{ width: `${quotaPct}%` }}
             />
@@ -218,105 +216,108 @@ export function DashboardWorkspace({
         )}
       </div>
 
-      {/* Employer Job Pipelines */}
+      {/* Job Pipelines */}
       {loading ? (
-        <div className="space-y-3">
+        <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
           {[1, 2].map((i) => (
-            <div
-              key={i}
-              className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-3"
-            >
+            <div key={i} className="p-6 space-y-3">
               <Skeleton className="h-5 w-52" />
               <Skeleton className="h-4 w-72" />
             </div>
           ))}
         </div>
       ) : jobs.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 p-10 text-center">
-          <Briefcase className="mx-auto h-9 w-9 text-slate-500" />
-          <h2 className="mt-4 text-lg font-semibold text-white">
-            No hiring pipelines created yet
+        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center">
+          <Briefcase className="mx-auto h-8 w-8 text-slate-400" />
+          <h2 className="mt-4 font-display text-lg font-semibold text-slate-950">
+            No hiring pipelines yet
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
-            Publish your first job with Gemini AI Write Description to generate a
-            768-dim vector target and shareable candidate apply link.
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
+            Publish your first job to generate a semantic vector target and a
+            shareable candidate application link.
           </p>
           <Link
             href="/dashboard/jobs/new"
-            className="mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-indigo-500"
+            className="mt-6 inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
           >
             <Plus className="h-4 w-4" />
-            Create Your First Job
+            Create first job
           </Link>
         </div>
       ) : (
-        <div className="space-y-4">
-          <h2 className="text-base font-semibold text-white">
-            Your Hiring Pipelines ({jobs.length})
-          </h2>
-          {jobs.map((job) => (
-            <div
-              key={job.id}
-              className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/50 p-6 lg:flex-row lg:items-center"
-            >
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      job.is_active
-                        ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                        : "border border-slate-700 bg-slate-800 text-slate-400"
-                    }`}
-                  >
-                    {job.is_active ? "Active" : "Paused"}
-                  </span>
-                  <span className="text-xs text-slate-400">
-                    {job.location} · {job.experience_level}
-                  </span>
-                </div>
-                <h3 className="text-lg font-bold text-white">{job.title}</h3>
-                <p className="font-mono text-xs text-slate-400">
-                  {job.applicant_count} applicants · {job.qualified_count} passed
-                  70+ skill gate
-                </p>
-              </div>
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+          <div className="border-b border-slate-200 px-5 py-3.5">
+            <h2 className="text-sm font-semibold text-slate-950">
+              Hiring pipelines ({jobs.length})
+            </h2>
+          </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => void handleCopyApplyLink(job.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy Candidate Link
-                </button>
-                <Link
-                  href={`/jobs/${job.id}`}
-                  target="_blank"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700"
-                >
-                  Public Page
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => void handleToggleActive(job)}
-                  disabled={togglingId === job.id}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-60"
-                >
-                  <Power className="h-3.5 w-3.5" />
-                  {job.is_active ? "Pause" : "Activate"}
-                </button>
-                <Link
-                  href={`/dashboard/jobs/${job.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
-                >
-                  Leaderboard
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+          <div className="divide-y divide-slate-200">
+            {jobs.map((job) => (
+              <div
+                key={job.id}
+                className="flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-center"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span
+                      className={`font-medium ${
+                        job.is_active ? "text-emerald-700" : "text-slate-500"
+                      }`}
+                    >
+                      {job.is_active ? "Active" : "Paused"}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{job.location}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{job.experience_level}</span>
+                  </div>
+                  <h3 className="font-display text-base font-semibold text-slate-950">
+                    {job.title}
+                  </h3>
+                  <p className="font-mono tabular-nums text-xs text-slate-500">
+                    {job.applicant_count} applicants · {job.qualified_count}{" "}
+                    passed 70+ gate
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyApplyLink(job.id)}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy apply link
+                  </button>
+                  <Link
+                    href={`/jobs/${job.id}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  >
+                    Public page
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleActive(job)}
+                    disabled={togglingId === job.id}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <Power className="h-3.5 w-3.5" />
+                    {job.is_active ? "Pause" : "Activate"}
+                  </button>
+                  <Link
+                    href={`/dashboard/jobs/${job.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap"
+                  >
+                    Leaderboard
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
 

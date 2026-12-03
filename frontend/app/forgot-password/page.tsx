@@ -16,7 +16,7 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError(null);
     if (!isSupabaseConfigured()) {
-      setError("Configure Supabase keys in frontend/.env.local first.");
+      setError("Configure Supabase keys in your environment first.");
       return;
     }
 
@@ -43,30 +43,33 @@ export default function ForgotPasswordPage() {
     <div className="mx-auto max-w-md space-y-6 py-6">
       <Link
         href="/login"
-        className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to Sign In
+        Back to sign in
       </Link>
 
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8">
-        <h1 className="text-2xl font-bold text-white">Reset Password</h1>
-        <p className="mt-2 text-sm text-slate-400">
+      <div className="rounded-lg border border-slate-200 bg-white p-8">
+        <h1 className="font-display text-2xl font-bold text-slate-950">
+          Reset password
+        </h1>
+        <p className="mt-1.5 text-sm text-slate-600">
           Enter your employer email address to receive a password reset link.
         </p>
 
         {error && (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+          <div className="mt-4 flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
             <span>{error}</span>
           </div>
         )}
 
         {sent ? (
-          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+          <div className="mt-5 flex items-start gap-2.5 rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
             <span>
-              Reset instructions sent to <strong>{email}</strong>. Check your inbox.
+              Reset instructions sent to <strong>{email}</strong>. Check your
+              inbox.
             </span>
           </div>
         ) : (
@@ -75,8 +78,8 @@ export default function ForgotPasswordPage() {
             className="mt-5 space-y-4"
           >
             <div>
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                Work Email
+              <label className="block text-xs font-medium text-slate-700">
+                Work email
               </label>
               <input
                 type="email"
@@ -84,16 +87,16 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="founder@company.com"
-                className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60"
             >
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              Send Reset Link
+              Send reset link
             </button>
           </form>
         )}

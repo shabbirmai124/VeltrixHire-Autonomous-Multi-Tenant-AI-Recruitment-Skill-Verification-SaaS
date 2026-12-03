@@ -1,4 +1,4 @@
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Check } from "lucide-react";
 import type { ApplicationStage } from "@/lib/types";
 
 export function ScoreBadge({
@@ -10,14 +10,14 @@ export function ScoreBadge({
 }) {
   const tone =
     score >= 80
-      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
       : score >= 60
-      ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
-      : "border-rose-500/30 bg-rose-500/10 text-rose-300";
+      ? "border-amber-200 bg-amber-50 text-amber-800"
+      : "border-rose-200 bg-rose-50 text-rose-800";
 
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-xs font-semibold ${tone}`}
+      className={`inline-flex items-center rounded border px-2 py-0.5 font-mono tabular-nums text-xs font-medium ${tone}`}
     >
       {score.toFixed(1)}
       {suffix}
@@ -38,33 +38,33 @@ export function IntegrityBadge({
 
   if (flagged) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-xs font-medium text-rose-300">
-        <ShieldAlert className="h-3.5 w-3.5" />
-        Review Advised ({tabSwitches} tab, {pasteBursts} paste)
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 whitespace-nowrap">
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+        Review ({tabSwitches} tab, {pasteBursts} paste)
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-300">
-      <ShieldCheck className="h-3.5 w-3.5" />
-      High Integrity
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 whitespace-nowrap">
+      <Check className="h-3.5 w-3.5 shrink-0" />
+      Clean session
     </span>
   );
 }
 
 export function StageBadge({ stage }: { stage: ApplicationStage }) {
   const styles: Record<ApplicationStage, string> = {
-    Shortlisted: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-    Completed: "border-indigo-500/30 bg-indigo-500/10 text-indigo-300",
-    Testing: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-    Applied: "border-slate-700 bg-slate-800/80 text-slate-300",
-    Rejected: "border-rose-500/30 bg-rose-500/10 text-rose-300",
+    Shortlisted: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    Completed: "border-blue-200 bg-blue-50 text-blue-800",
+    Testing: "border-amber-200 bg-amber-50 text-amber-800",
+    Applied: "border-slate-200 bg-slate-100 text-slate-700",
+    Rejected: "border-rose-200 bg-rose-50 text-rose-800",
   };
 
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${styles[stage]}`}
+      className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${styles[stage]}`}
     >
       {stage}
     </span>

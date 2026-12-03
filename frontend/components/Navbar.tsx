@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Cpu } from "lucide-react";
 import { APP_NAME } from "@/lib/config";
 
 export function Navbar() {
@@ -12,18 +11,13 @@ export function Navbar() {
 
   if (isAssessment) {
     return (
-      <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
-              <Cpu className="h-4 w-4" />
-            </span>
-            <span className="text-sm font-semibold tracking-tight text-white">
-              {APP_NAME} · Skill Verification Session
-            </span>
-          </div>
-          <span className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1 font-mono text-xs text-slate-400">
-            Proctored Room
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-8 px-6 py-4">
+          <span className="font-display text-base font-semibold tracking-tight text-slate-950 whitespace-nowrap shrink-0">
+            {APP_NAME}
+          </span>
+          <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
+            Timed Technical Verification
           </span>
         </div>
       </header>
@@ -32,19 +26,17 @@ export function Navbar() {
 
   if (isCandidateJobPage) {
     return (
-      <header className="border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <Link href="/jobs" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
-              <Cpu className="h-5 w-5" />
-            </span>
-            <span className="text-lg font-semibold tracking-tight text-white">
-              {APP_NAME}
-            </span>
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-8 px-6 py-4">
+          <Link
+            href="/jobs"
+            className="font-display text-lg font-semibold tracking-tight text-slate-950 whitespace-nowrap shrink-0"
+          >
+            {APP_NAME}
           </Link>
           <Link
             href="/jobs"
-            className="text-sm font-medium text-slate-300 transition hover:text-white"
+            className="text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
           >
             All Open Roles
           </Link>
@@ -54,34 +46,58 @@ export function Navbar() {
   }
 
   return (
-    <header className="border-b border-slate-800/80 bg-slate-950/85 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
-            <Cpu className="h-5 w-5" />
-          </span>
-          <span className="text-lg font-semibold tracking-tight text-white">
-            {APP_NAME}
-          </span>
+    <header className="border-b border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-3.5">
+        <Link
+          href="/"
+          className="font-display text-lg font-semibold tracking-tight text-slate-950 whitespace-nowrap shrink-0"
+        >
+          {APP_NAME}
         </Link>
 
-        <nav className="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-300 sm:gap-5">
-          <Link href="/demo" className="transition hover:text-white">
+        <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+          <Link
+            href="/demo"
+            className={`transition-colors hover:text-slate-950 hover:underline underline-offset-4 whitespace-nowrap shrink-0 ${
+              pathname === "/demo" ? "text-slate-950 underline" : ""
+            }`}
+          >
             Live Demo
           </Link>
-          <Link href="/jobs" className="transition hover:text-white">
-            Open Jobs
-          </Link>
-          <Link href="/login" className="transition hover:text-white">
-            Employer Login
+          <Link
+            href="/jobs"
+            className={`transition-colors hover:text-slate-950 hover:underline underline-offset-4 whitespace-nowrap shrink-0 ${
+              pathname === "/jobs" ? "text-slate-950 underline" : ""
+            }`}
+          >
+            Open Roles
           </Link>
           <Link
+            href="/login"
+            className={`transition-colors hover:text-slate-950 hover:underline underline-offset-4 whitespace-nowrap shrink-0 ${
+              pathname === "/login" ? "text-slate-950 underline" : ""
+            }`}
+          >
+            Sign In
+          </Link>
+          <Link
+            href="/signup"
+            className={`transition-colors hover:text-slate-950 hover:underline underline-offset-4 whitespace-nowrap shrink-0 ${
+              pathname === "/signup" ? "text-slate-950 underline" : ""
+            }`}
+          >
+            Start Pilot
+          </Link>
+        </nav>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <Link
             href="/dashboard"
-            className="rounded-lg bg-indigo-600 px-3.5 py-2 text-white transition hover:bg-indigo-500"
+            className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0"
           >
             Workspace
           </Link>
-        </nav>
+        </div>
       </div>
     </header>
   );

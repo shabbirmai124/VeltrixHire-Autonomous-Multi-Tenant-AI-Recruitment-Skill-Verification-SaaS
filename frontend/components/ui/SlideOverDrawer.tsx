@@ -36,23 +36,27 @@ export function SlideOverDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/75 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/35 backdrop-blur-[2px]">
       <div className="flex-1" onClick={onClose} aria-hidden="true" />
       <aside
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex h-full w-full max-w-2xl flex-col border-l border-slate-800 bg-slate-950 shadow-2xl"
+        className="flex h-full w-full max-w-2xl flex-col border-l border-slate-200 bg-white shadow-xl"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-800 px-6 py-5">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
           <div>
-            <h2 className="text-lg font-semibold text-white">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-sm text-slate-400">{subtitle}</p>}
+            <h2 className="font-display text-lg font-semibold text-slate-950">
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>
+            )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-800 p-1.5 text-slate-400 transition hover:border-slate-700 hover:text-white"
+            className="rounded-md border border-slate-200 p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
             aria-label="Close panel"
           >
             <X className="h-4 w-4" />

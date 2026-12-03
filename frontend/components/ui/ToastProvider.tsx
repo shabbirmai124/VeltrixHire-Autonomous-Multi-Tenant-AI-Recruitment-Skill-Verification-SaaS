@@ -49,26 +49,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-lg backdrop-blur ${
+            className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border bg-white px-4 py-3 text-sm shadow-md ${
               toast.kind === "success"
-                ? "border-emerald-500/40 bg-slate-900/95 text-emerald-200"
+                ? "border-emerald-200 text-slate-900"
                 : toast.kind === "error"
-                ? "border-rose-500/40 bg-slate-900/95 text-rose-200"
-                : "border-slate-700 bg-slate-900/95 text-slate-200"
+                ? "border-rose-200 text-slate-900"
+                : "border-slate-200 text-slate-900"
             }`}
           >
             {toast.kind === "success" ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
             ) : toast.kind === "error" ? (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
             ) : (
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-400" />
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
             )}
             <span className="flex-1 leading-snug">{toast.message}</span>
             <button
               type="button"
               onClick={() => dismiss(toast.id)}
-              className="text-slate-400 hover:text-white"
+              className="text-slate-400 hover:text-slate-700"
               aria-label="Close notification"
             >
               <X className="h-4 w-4" />

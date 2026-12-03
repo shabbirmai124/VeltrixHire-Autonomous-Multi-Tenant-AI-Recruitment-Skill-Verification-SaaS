@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, AlertCircle } from "lucide-react";
+import { AlertCircle, ArrowLeft } from "lucide-react";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 import { APP_NAME, isSupabaseConfigured } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
@@ -9,38 +9,37 @@ import { createClient } from "@/lib/supabase/server";
 async function DashboardContent() {
   if (!isSupabaseConfigured()) {
     return (
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-8 space-y-4">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+      <div className="rounded-lg border border-slate-200 bg-white p-8 space-y-4">
+        <div className="flex items-center gap-2.5 text-amber-700">
           <AlertCircle className="h-5 w-5" />
+          <span className="text-xs font-medium">Authentication setup</span>
         </div>
-        <h1 className="text-2xl font-bold text-white">Welcome to {APP_NAME}</h1>
-        <p className="max-w-xl text-sm leading-relaxed text-slate-300">
+        <h1 className="font-display text-2xl font-bold text-slate-950">
+          Welcome to {APP_NAME}
+        </h1>
+        <p className="max-w-xl text-sm leading-relaxed text-slate-600">
           Add{" "}
-          <code className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-indigo-300">
+          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800">
             NEXT_PUBLIC_SUPABASE_URL
           </code>{" "}
           and{" "}
-          <code className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-indigo-300">
+          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800">
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
           </code>{" "}
-          in{" "}
-          <code className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-indigo-300">
-            frontend/.env.local
-          </code>{" "}
-          to sign in as an employer, or explore the read-only live demo immediately.
+          to sign in as an employer, or explore the seeded interactive demo immediately.
         </p>
         <div className="flex flex-wrap gap-3 pt-2">
           <Link
             href="/demo"
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
+            className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
           >
-            Open Interactive Demo
+            Open interactive demo
           </Link>
           <Link
             href="/signup"
-            className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+            className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            Preview Employer Sign-Up
+            Employer sign up
           </Link>
         </div>
       </div>
@@ -82,7 +81,7 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to overview
@@ -90,7 +89,7 @@ export default function DashboardPage() {
 
       <Suspense
         fallback={
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-8 text-sm text-slate-400">
+          <div className="rounded-lg border border-slate-200 bg-white p-8 text-sm text-slate-500">
             Loading employer workspace...
           </div>
         }

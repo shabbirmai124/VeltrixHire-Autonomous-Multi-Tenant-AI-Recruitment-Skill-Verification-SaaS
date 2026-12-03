@@ -2,15 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Download,
-  Eye,
-  Kanban,
-  ListOrdered,
-  Lock,
-  Users,
-} from "lucide-react";
+import { ArrowRight, Download, Kanban, ListOrdered } from "lucide-react";
 import { CandidateDrawer } from "@/components/CandidateDrawer";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import {
@@ -47,7 +39,7 @@ export default function DemoWorkspacePage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Start the FastAPI backend on port 8000 to load the live demo."
+            : "Could not load the interactive demo workspace."
         );
       });
 
@@ -61,12 +53,15 @@ export default function DemoWorkspacePage() {
 
   function handleExportDemoCsv() {
     if (!currentBoard) return;
-    const header = "Candidate,Email,Stage,Final Score,CV Match,Live Test,Tab Switches";
+    const header =
+      "Candidate,Email,Stage,Final Score,CV Match,Live Test,Tab Switches";
     const rows = currentBoard.candidates.map(
       (c) =>
         `"${c.candidate_name}","${c.candidate_email}","${c.stage}",${c.final_score},${c.match_score},${c.technical_score},${c.tab_switches}`
     );
-    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv" });
+    const blob = new Blob([[header, ...rows].join("\n")], {
+      type: "text/csv",
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -80,48 +75,40 @@ export default function DemoWorkspacePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-500/30 bg-indigo-950/25 p-5">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-300">
-            <Eye className="h-5 w-5" />
-          </span>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold text-white">
-                {workspace?.company_name ?? "Acme Cloud Systems"} — Interactive Demo
-              </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
-                <Lock className="h-3 w-3" />
-                Read-Only Mode
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-slate-300">
-              Pre-loaded with 2 tech roles and 10 AI-screened candidates. Switch
-              between Ranked Table and Kanban Pipeline or inspect any candidate drawer.
-            </p>
-          </div>
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6">
+        <div>
+          <p className="text-xs font-medium text-slate-500">
+            Interactive Workspace Preview · Read-only sample
+          </p>
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950">
+            {workspace?.company_name ?? "Acme Cloud Systems"}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Pre-loaded with 2 engineering roles and 10 screened applicants.
+            Select any candidate row to inspect their AI dossier and test transcript.
+          </p>
         </div>
 
         <Link
           href="/signup"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+          className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0"
         >
-          Create Real Workspace
+          Create workspace
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
 
       {error ? (
-        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 text-sm text-amber-200">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
           {error}
         </div>
       ) : !workspace || !currentBoard ? (
         <LeaderboardSkeleton />
       ) : (
         <>
-          {/* Role Switcher & View Toggle */}
+          {/* Role Switcher & View Controls */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap gap-2">
               {workspace.jobs.map((job) => {
                 const active = job.id === selectedJobId;
                 return (
@@ -129,14 +116,14 @@ export default function DemoWorkspacePage() {
                     key={job.id}
                     type="button"
                     onClick={() => setSelectedJobId(job.id)}
-                    className={`rounded-xl border px-4 py-2.5 text-left transition ${
+                    className={`rounded-md border px-3.5 py-2 text-left transition-colors ${
                       active
-                        ? "border-indigo-500 bg-indigo-500/15 text-white"
-                        : "border-slate-800 bg-slate-900/50 text-slate-300 hover:border-slate-700"
+                        ? "border-blue-700 bg-blue-50/70 text-slate-950"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
                     <p className="text-sm font-semibold">{job.title}</p>
-                    <p className="mt-0.5 text-xs text-slate-400">
+                    <p className="mt-0.5 font-mono tabular-nums text-xs text-slate-500">
                       {job.location} · {job.applicant_count} applicants
                     </p>
                   </button>
@@ -148,19 +135,19 @@ export default function DemoWorkspacePage() {
               <button
                 type="button"
                 onClick={handleExportDemoCsv}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export CSV
               </button>
-              <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1">
+              <div className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5">
                 <button
                   type="button"
                   onClick={() => setViewMode("table")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     viewMode === "table"
-                      ? "bg-indigo-600 text-white"
-                      : "text-slate-400 hover:text-white"
+                      ? "bg-white text-slate-950 shadow-xs"
+                      : "text-slate-600 hover:text-slate-950"
                   }`}
                 >
                   <ListOrdered className="h-3.5 w-3.5" />
@@ -169,10 +156,10 @@ export default function DemoWorkspacePage() {
                 <button
                   type="button"
                   onClick={() => setViewMode("kanban")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     viewMode === "kanban"
-                      ? "bg-indigo-600 text-white"
-                      : "text-slate-400 hover:text-white"
+                      ? "bg-white text-slate-950 shadow-xs"
+                      : "text-slate-600 hover:text-slate-950"
                   }`}
                 >
                   <Kanban className="h-3.5 w-3.5" />
@@ -182,28 +169,29 @@ export default function DemoWorkspacePage() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
-              <p className="text-xs text-slate-400">Total Applied</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-white">
+          {/* Summary Metrics */}
+          <div className="grid divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <div className="p-4">
+              <p className="text-xs text-slate-500">Total applied</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-slate-950">
                 {currentBoard.summary.total_applied}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
-              <p className="text-xs text-slate-400">Passed 70+ CV Gate</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-indigo-300">
+            <div className="p-4">
+              <p className="text-xs text-slate-500">Passed 70+ CV gate</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-blue-700">
                 {currentBoard.summary.passed_cv_gate}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
-              <p className="text-xs text-slate-400">Completed Verification</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-emerald-300">
+            <div className="p-4">
+              <p className="text-xs text-slate-500">Completed verification</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-emerald-700">
                 {currentBoard.summary.completed_verification}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
-              <p className="text-xs text-slate-400">Avg Composite Score</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-white">
+            <div className="p-4">
+              <p className="text-xs text-slate-500">Average composite</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-slate-950">
                 {currentBoard.summary.avg_final_score}
               </p>
             </div>
@@ -216,64 +204,63 @@ export default function DemoWorkspacePage() {
               onSelectCandidate={setSelectedCandidate}
             />
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/40">
-              <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <Users className="h-4 w-4 text-indigo-400" />
-                  Ranked Talent Leaderboard — {currentBoard.job_title}
-                </div>
-                <span className="text-xs text-slate-400">
-                  Click any row for AI report
+            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+                <p className="text-sm font-semibold text-slate-950">
+                  Ranked candidates · {currentBoard.job_title}
+                </p>
+                <span className="text-xs text-slate-500">
+                  Click any row to open dossier
                 </span>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-800 bg-slate-950/60 text-xs uppercase text-slate-400">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
                     <tr>
                       <th className="px-5 py-3">Candidate</th>
-                      <th className="px-4 py-3">Final Score</th>
-                      <th className="px-4 py-3">CV Match</th>
-                      <th className="px-4 py-3">Live Test</th>
+                      <th className="px-4 py-3 text-right">Final</th>
+                      <th className="px-4 py-3 text-right">Resume</th>
+                      <th className="px-4 py-3 text-right">Technical</th>
                       <th className="px-4 py-3">Integrity</th>
                       <th className="px-4 py-3">Stage</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-slate-200">
                     {currentBoard.candidates.map((cand) => (
                       <tr
                         key={cand.id}
                         onClick={() => setSelectedCandidate(cand)}
-                        className="cursor-pointer transition hover:bg-slate-800/40"
+                        className="cursor-pointer transition-colors hover:bg-slate-50"
                       >
-                        <td className="px-5 py-4">
-                          <p className="font-semibold text-white">
+                        <td className="px-5 py-3.5">
+                          <p className="font-medium text-slate-950">
                             {cand.candidate_name}
                           </p>
-                          <p className="text-xs text-slate-400">
+                          <p className="text-xs text-slate-500">
                             {cand.years_of_experience} yrs ·{" "}
                             {cand.extracted_skills.slice(0, 3).join(", ")}
                           </p>
                         </td>
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-3.5 text-right">
                           <ScoreBadge score={cand.final_score} />
                         </td>
-                        <td className="px-4 py-4 font-mono text-xs text-slate-300">
+                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-slate-600">
                           {cand.match_score.toFixed(1)}
                         </td>
-                        <td className="px-4 py-4 font-mono text-xs text-slate-300">
+                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-slate-600">
                           {cand.assessment_status === "graded"
                             ? cand.technical_score.toFixed(1)
                             : "—"}
                         </td>
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-3.5">
                           <IntegrityBadge
                             tabSwitches={cand.tab_switches}
                             pasteBursts={cand.paste_burst_count}
                             overtimeFlagged={cand.overtime_flagged}
                           />
                         </td>
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-3.5">
                           <StageBadge stage={cand.stage} />
                         </td>
                       </tr>

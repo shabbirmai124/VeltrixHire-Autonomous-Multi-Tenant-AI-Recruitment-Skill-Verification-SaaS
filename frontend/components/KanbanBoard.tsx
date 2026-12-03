@@ -50,7 +50,7 @@ export function KanbanBoard({
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-5">
+    <div className="grid gap-3 md:grid-cols-5">
       {STAGES.map((stage) => {
         const items = candidates.filter((c) => c.stage === stage);
         const isTarget = hoverStage === stage;
@@ -65,38 +65,38 @@ export function KanbanBoard({
             }}
             onDragLeave={() => setHoverStage(null)}
             onDrop={(e) => void handleDrop(e, stage)}
-            className={`flex min-h-[260px] flex-col rounded-2xl border p-3 transition ${
+            className={`flex min-h-[260px] flex-col rounded-lg border p-3 transition-colors ${
               isTarget
-                ? "border-indigo-500 bg-indigo-950/20"
-                : "border-slate-800 bg-slate-900/40"
+                ? "border-blue-700 bg-blue-50/40"
+                : "border-slate-200 bg-slate-100/70"
             }`}
           >
             <div className="mb-3 flex items-center justify-between px-1">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+              <span className="text-xs font-semibold text-slate-700">
                 {stage}
               </span>
-              <span className="rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
+              <span className="font-mono tabular-nums text-xs text-slate-500">
                 {items.length}
               </span>
             </div>
 
-            <div className="flex-1 space-y-2.5">
+            <div className="flex-1 space-y-2">
               {items.map((cand) => (
                 <div
                   key={cand.id}
                   draggable={!readOnly}
                   onDragStart={(e) => handleDragStart(e, cand.id)}
                   onClick={() => onSelectCandidate(cand)}
-                  className="cursor-pointer rounded-xl border border-slate-800 bg-slate-950/80 p-3 transition hover:border-indigo-500/50"
+                  className="cursor-pointer rounded-md border border-slate-200 bg-white p-3 transition-colors hover:border-blue-700"
                 >
-                  <p className="text-xs font-semibold text-white">
+                  <p className="text-xs font-semibold text-slate-950">
                     {cand.candidate_name}
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
                     {cand.years_of_experience} yrs ·{" "}
                     {cand.extracted_skills.slice(0, 2).join(", ")}
                   </p>
-                  <div className="mt-2 flex items-center justify-between">
+                  <div className="mt-2.5 flex items-center justify-between gap-2">
                     <ScoreBadge score={cand.final_score} suffix="" />
                     {!readOnly && onStageChange && (
                       <select
@@ -109,7 +109,7 @@ export function KanbanBoard({
                             e.target.value as ApplicationStage
                           )
                         }
-                        className="rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300"
+                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-700"
                       >
                         {STAGES.map((s) => (
                           <option key={s} value={s}>

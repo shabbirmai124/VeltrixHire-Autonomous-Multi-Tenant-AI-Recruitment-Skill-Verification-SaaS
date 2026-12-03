@@ -16,8 +16,6 @@ import {
   CheckCircle2,
   FileText,
   Loader2,
-  MapPin,
-  Sparkles,
   UploadCloud,
 } from "lucide-react";
 import { ScoreBadge } from "@/components/ui/ScoreBadge";
@@ -29,9 +27,9 @@ import type { ApplicationApplyResult, PublicJob } from "@/lib/types";
 const MAX_BYTES = 5 * 1024 * 1024;
 
 const PROCESSING_STEPS = [
-  "Uploading encrypted PDF to private storage...",
-  "Extracting career history via PyMuPDF...",
-  "Computing 768-dim semantic vector match & Gemini rubric...",
+  "Uploading resume to private encrypted storage...",
+  "Extracting career history and project evidence...",
+  "Computing semantic vector alignment and technical rubric...",
 ];
 
 function PublicJobApplyContent() {
@@ -77,11 +75,11 @@ function PublicJobApplyContent() {
   }, [jobId]);
 
   useEffect(() => {
-    if (!submitting) {
-      return;
-    }
+    if (!submitting) return;
     const timer = setInterval(() => {
-      setStepIndex((prev) => (prev < PROCESSING_STEPS.length - 1 ? prev + 1 : prev));
+      setStepIndex((prev) =>
+        prev < PROCESSING_STEPS.length - 1 ? prev + 1 : prev
+      );
     }, 1500);
     return () => clearInterval(timer);
   }, [submitting]);
@@ -118,7 +116,7 @@ function PublicJobApplyContent() {
     setSubmitError(null);
 
     if (!file) {
-      setSubmitError("Please upload your PDF resume.");
+      setSubmitError("Please upload your PDF or DOCX resume.");
       return;
     }
 
@@ -142,8 +140,8 @@ function PublicJobApplyContent() {
       setResult(response);
       pushToast(
         response.qualified_for_assessment
-          ? "Skill verification unlocked!"
-          : "Application received successfully.",
+          ? "Skill verification unlocked."
+          : "Application received.",
         "success"
       );
     } catch (err) {
@@ -161,7 +159,7 @@ function PublicJobApplyContent() {
   if (loadingJob) {
     return (
       <div className="mx-auto max-w-4xl space-y-6">
-        <Skeleton className="h-8 w-40" />
+        <Skeleton className="h-6 w-36" />
         <Skeleton className="h-44 w-full" />
         <Skeleton className="h-64 w-full" />
       </div>
@@ -170,17 +168,19 @@ function PublicJobApplyContent() {
 
   if (jobError || !job) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-slate-800 bg-slate-900/50 p-8 text-center">
-        <AlertCircle className="mx-auto h-10 w-10 text-amber-400" />
-        <h1 className="mt-4 text-xl font-bold text-white">Role Unavailable</h1>
-        <p className="mt-2 text-sm text-slate-400">
+      <div className="mx-auto max-w-xl rounded-lg border border-slate-200 bg-white p-8 text-center">
+        <AlertCircle className="mx-auto h-8 w-8 text-amber-600" />
+        <h1 className="mt-4 font-display text-xl font-semibold text-slate-950">
+          Role unavailable
+        </h1>
+        <p className="mt-2 text-sm text-slate-600">
           {jobError ?? "This role is no longer open."}
         </p>
         <Link
           href="/jobs"
-          className="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white"
+          className="mt-6 inline-flex items-center rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
         >
-          Browse Open Roles
+          Browse open roles
         </Link>
       </div>
     );
@@ -190,49 +190,49 @@ function PublicJobApplyContent() {
     <div className="mx-auto max-w-4xl space-y-8">
       <Link
         href="/jobs"
-        className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
       >
         <ArrowLeft className="h-4 w-4" />
-        All Open Roles
+        All open roles
       </Link>
 
       {/* Role Overview */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-7 sm:p-9">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-indigo-300">
-          <span>{job.company_name}</span>
-          <span>•</span>
+      <section className="rounded-lg border border-slate-200 bg-white p-7 sm:p-9">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
+          <span className="text-blue-700">{job.company_name}</span>
+          <span aria-hidden="true">·</span>
           <span>{job.department}</span>
-          <span>•</span>
+          <span aria-hidden="true">·</span>
           <span>{job.employment_type}</span>
+          <span aria-hidden="true">·</span>
+          <span>{job.location}</span>
         </div>
-        <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+
+        <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
           {job.title}
         </h1>
-        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-slate-400">
-          <span className="inline-flex items-center gap-1.5">
-            <MapPin className="h-4 w-4" />
-            {job.location}
-          </span>
+
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-slate-600">
           <span>Level: {job.experience_level}</span>
-          {job.salary_range && <span>Compensation: {job.salary_range}</span>}
+          {job.salary_range && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums text-slate-800">
+                {job.salary_range}
+              </span>
+            </>
+          )}
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-2">
-          {job.required_skills.map((skill) => (
-            <span
-              key={skill}
-              className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-200"
-            >
-              {skill}
-            </span>
-          ))}
-        </div>
+        <p className="mt-4 text-xs font-medium text-slate-600">
+          Required skills: {job.required_skills.join(" · ")}
+        </p>
 
-        <div className="mt-6 border-t border-slate-800 pt-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-            Role Description
+        <div className="mt-6 border-t border-slate-200 pt-6">
+          <h2 className="text-sm font-semibold text-slate-950">
+            Role description
           </h2>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
             {job.description}
           </p>
         </div>
@@ -240,107 +240,97 @@ function PublicJobApplyContent() {
 
       {/* Application Result or Upload Form */}
       {result ? (
-        <section
-          className={`rounded-2xl border p-8 ${
-            result.qualified_for_assessment
-              ? "border-emerald-500/40 bg-emerald-950/20"
-              : "border-slate-800 bg-slate-900/60"
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              {result.qualified_for_assessment ? (
-                <Sparkles className="h-7 w-7 text-emerald-400" />
-              ) : (
-                <CheckCircle2 className="h-7 w-7 text-indigo-400" />
-              )}
-              <div>
-                <h2 className="text-xl font-bold text-white">
-                  {result.qualified_for_assessment
-                    ? "Unlocked: Live Skill Verification"
-                    : "Application Received"}
-                </h2>
-                <p className="text-xs text-slate-300">
-                  Evaluated in {(result.ai_latency_ms / 1000).toFixed(1)}s via
-                  Gemini 2.5 Flash + pgvector
-                </p>
-              </div>
+        <section className="rounded-lg border border-slate-200 bg-white p-7 sm:p-9 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+            <div>
+              <h2 className="font-display text-xl font-bold text-slate-950">
+                {result.qualified_for_assessment
+                  ? "Unlocked: Live Technical Verification"
+                  : "Application Received"}
+              </h2>
+              <p className="mt-1 font-mono tabular-nums text-xs text-slate-500">
+                Evaluated in {(result.ai_latency_ms / 1000).toFixed(1)}s
+              </p>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400">Match Score:</span>
+              <span className="text-xs font-medium text-slate-500">
+                Match score:
+              </span>
               <ScoreBadge score={result.match_score} />
             </div>
           </div>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-              <p className="text-xs font-semibold text-emerald-300">
-                Matched Strengths
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div>
+              <p className="text-xs font-semibold text-emerald-700">
+                Matched strengths
               </p>
-              <ul className="mt-2 space-y-1.5 text-xs text-slate-300">
+              <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
                 {result.matched_strengths.map((s) => (
-                  <li key={s}>• {s}</li>
+                  <li key={s}>· {s}</li>
                 ))}
               </ul>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-              <p className="text-xs font-semibold text-amber-300">
-                Identified Skill Gaps
+            <div>
+              <p className="text-xs font-semibold text-amber-700">
+                Identified gaps
               </p>
-              <ul className="mt-2 space-y-1.5 text-xs text-slate-300">
+              <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
                 {result.missing_gaps.map((g) => (
-                  <li key={g}>• {g}</li>
+                  <li key={g}>· {g}</li>
                 ))}
               </ul>
             </div>
           </div>
 
           {result.qualified_for_assessment && result.assessment_url ? (
-            <div className="mt-6 rounded-xl border border-emerald-500/30 bg-slate-950/70 p-5 space-y-3">
-              <p className="text-sm text-slate-200">
-                Your profile cleared the 70+ skill alignment threshold! Complete your
+            <div className="border-t border-slate-200 pt-6 space-y-4">
+              <p className="text-sm leading-relaxed text-slate-700">
+                Your profile cleared the 70+ alignment threshold. Complete your
                 personalized <strong>12-minute technical verification</strong> (3
-                scenario questions tailored to your resume) to finalize your ranking.
+                scenarios tailored to your resume) to finalize your ranking.
               </p>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-4">
                 <Link
                   href={result.assessment_url}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500"
+                  className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap"
                 >
-                  Enter Skill Verification Lobby
+                  Enter verification room
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <span className="font-mono text-xs text-slate-400">
-                  Save link: {result.assessment_url}
+                <span className="font-mono text-xs text-slate-500">
+                  Direct link: {result.assessment_url}
                 </span>
               </div>
             </div>
           ) : (
-            <p className="mt-6 text-sm text-slate-300">
+            <p className="border-t border-slate-200 pt-5 text-sm text-slate-600">
               Thank you for applying, {result.candidate_name}. Your parsed profile
               has been saved to {job.company_name}&apos;s applicant pool for review.
             </p>
           )}
         </section>
       ) : (
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-7 sm:p-9">
-          <h2 className="text-xl font-bold text-white">Apply Now</h2>
-          <p className="mt-1 text-sm text-slate-400">
-            No account needed. Upload a text-selectable PDF or DOCX resume (max 5MB).
+        <section className="rounded-lg border border-slate-200 bg-white p-7 sm:p-9">
+          <h2 className="font-display text-xl font-semibold text-slate-950">
+            Apply for this role
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            No account required. Upload a text-selectable PDF or DOCX resume (max 5MB).
           </p>
 
           {submitError && (
-            <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <div className="mt-5 flex items-start gap-2.5 rounded-md border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
               <span>{submitError}</span>
             </div>
           )}
 
           {submitting ? (
-            <div className="mt-6 rounded-xl border border-indigo-500/30 bg-slate-950/70 p-6 space-y-3">
-              <p className="text-sm font-semibold text-white">
-                Running Autonomous AI Screening...
+            <div className="mt-6 border-t border-slate-200 pt-6 space-y-3">
+              <p className="text-sm font-semibold text-slate-950">
+                Evaluating your resume...
               </p>
               {PROCESSING_STEPS.map((label, idx) => {
                 const done = idx < stepIndex;
@@ -348,26 +338,31 @@ function PublicJobApplyContent() {
                 return (
                   <div
                     key={label}
-                    className="flex items-center gap-3 text-sm text-slate-300"
+                    className="flex items-center gap-3 text-sm text-slate-600"
                   >
                     {done ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                      <CheckCircle2 className="h-4 w-4 text-emerald-700" />
                     ) : current ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
+                      <Loader2 className="h-4 w-4 animate-spin text-blue-700" />
                     ) : (
-                      <span className="h-4 w-4 rounded-full border border-slate-700" />
+                      <span className="h-4 w-4 rounded-full border border-slate-300" />
                     )}
-                    <span className={done ? "text-emerald-300" : ""}>{label}</span>
+                    <span className={done ? "text-emerald-800 font-medium" : ""}>
+                      {label}
+                    </span>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">
+            <form
+              onSubmit={(e) => void handleSubmit(e)}
+              className="mt-6 space-y-5"
+            >
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                    Full Name
+                  <label className="block text-xs font-medium text-slate-700">
+                    Full name
                   </label>
                   <input
                     type="text"
@@ -375,12 +370,12 @@ function PublicJobApplyContent() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Arif Hasan"
-                    className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                    className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                    Email Address
+                  <label className="block text-xs font-medium text-slate-700">
+                    Email address
                   </label>
                   <input
                     type="email"
@@ -388,27 +383,27 @@ function PublicJobApplyContent() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="arif@example.com"
-                    className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                    className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                  GitHub or LinkedIn URL (Optional)
+                <label className="block text-xs font-medium text-slate-700">
+                  GitHub or LinkedIn URL (optional)
                 </label>
                 <input
                   type="url"
                   value={linkedinUrl}
                   onChange={(e) => setLinkedinUrl(e.target.value)}
                   placeholder="https://github.com/username"
-                  className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                  className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium uppercase tracking-wide text-slate-300">
-                  Resume PDF or DOCX (Max 5MB)
+                <label className="block text-xs font-medium text-slate-700">
+                  Resume PDF or DOCX (max 5MB)
                 </label>
                 <label
                   onDragOver={(e) => {
@@ -417,20 +412,22 @@ function PublicJobApplyContent() {
                   }}
                   onDragLeave={() => setDragActive(false)}
                   onDrop={handleDrop}
-                  className={`mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition ${
+                  className={`mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-6 text-center transition-colors ${
                     dragActive
-                      ? "border-indigo-500 bg-indigo-500/10"
-                      : "border-slate-700 bg-slate-950/60 hover:border-slate-600"
+                      ? "border-blue-700 bg-blue-50/50"
+                      : "border-slate-300 bg-slate-50 hover:border-slate-400"
                   }`}
                 >
                   <input
                     type="file"
                     accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                     className="hidden"
-                    onChange={(e) => handleSelectedFile(e.target.files?.[0] ?? null)}
+                    onChange={(e) =>
+                      handleSelectedFile(e.target.files?.[0] ?? null)
+                    }
                   />
                   {file ? (
-                    <div className="flex items-center gap-2.5 text-sm text-emerald-300">
+                    <div className="flex items-center gap-2.5 text-sm font-medium text-emerald-800">
                       <FileText className="h-5 w-5" />
                       <span>
                         {file.name} ({(file.size / 1024).toFixed(0)} KB)
@@ -438,9 +435,9 @@ function PublicJobApplyContent() {
                     </div>
                   ) : (
                     <>
-                      <UploadCloud className="h-8 w-8 text-indigo-400" />
-                      <p className="mt-2 text-sm font-medium text-slate-200">
-                        Drag &amp; drop your PDF or DOCX resume here, or click to browse
+                      <UploadCloud className="h-7 w-7 text-slate-400" />
+                      <p className="mt-2 text-sm font-medium text-slate-800">
+                        Drag and drop your PDF or DOCX resume, or click to browse
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
                         Text-selectable PDF or DOCX · Encrypted private storage
@@ -453,9 +450,9 @@ function PublicJobApplyContent() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center rounded-md bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
               >
-                Submit Application &amp; Run AI Screening
+                Submit application
               </button>
             </form>
           )}
@@ -479,4 +476,3 @@ export default function PublicJobApplyPage() {
     </Suspense>
   );
 }
-

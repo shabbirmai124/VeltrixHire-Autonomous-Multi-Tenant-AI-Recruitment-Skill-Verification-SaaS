@@ -30,7 +30,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
 
     if (!supabaseConfigured) {
       setErrorMessage(
-        "Supabase credentials are not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to frontend/.env.local."
+        "Supabase credentials are not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to your environment."
       );
       return;
     }
@@ -63,7 +63,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
         }
 
         setSuccessMessage(
-          "Account created! Check your email for the confirmation link, then sign in."
+          "Account created. Check your email for the confirmation link, then sign in."
         );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -89,38 +89,40 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/60 p-8">
-      <h1 className="text-2xl font-bold text-white">
-        {isSignup ? `Create Employer Account` : `Sign in to ${APP_NAME}`}
+    <div className="mx-auto w-full max-w-md rounded-lg border border-slate-200 bg-white p-8">
+      <h1 className="font-display text-2xl font-bold text-slate-950">
+        {isSignup ? "Create employer account" : `Sign in to ${APP_NAME}`}
       </h1>
-      <p className="mt-2 text-sm text-slate-400">
+      <p className="mt-1.5 text-sm text-slate-600">
         {isSignup
-          ? "Start your Free Pilot workspace and publish AI-screened roles."
-          : "Access your multi-tenant hiring pipeline and candidate leaderboard."}
+          ? "Start your Free Pilot workspace and publish skill-verified roles."
+          : "Access your hiring pipelines and ranked candidate leaderboards."}
       </p>
 
       {!supabaseConfigured && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-200">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+        <div className="mt-5 flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <span>
-            Supabase is not configured yet. Copy{" "}
-            <code className="font-mono">frontend/.env.local.example</code> to{" "}
-            <code className="font-mono">frontend/.env.local</code> with your
-            Supabase URL and publishable key to enable live sign-up and login.
+            Supabase is not configured in this environment. You can still inspect
+            the full{" "}
+            <Link href="/demo" className="font-medium underline">
+              interactive demo workspace
+            </Link>{" "}
+            without signing in.
           </span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs leading-relaxed text-rose-200">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+        <div className="mt-5 flex items-start gap-2.5 rounded-md border border-rose-200 bg-rose-50 p-3.5 text-xs leading-relaxed text-rose-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {successMessage && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs leading-relaxed text-emerald-200">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+        <div className="mt-5 flex items-start gap-2.5 rounded-md border border-emerald-200 bg-emerald-50 p-3.5 text-xs leading-relaxed text-emerald-900">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
           <span>{successMessage}</span>
         </div>
       )}
@@ -130,9 +132,9 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           <div>
             <label
               htmlFor="companyName"
-              className="block text-xs font-medium uppercase tracking-wide text-slate-300"
+              className="block text-xs font-medium text-slate-700"
             >
-              Company Name
+              Company name
             </label>
             <input
               id="companyName"
@@ -141,7 +143,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
               placeholder="Acme Labs"
-              className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
             />
           </div>
         )}
@@ -149,9 +151,9 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
         <div>
           <label
             htmlFor="email"
-            className="block text-xs font-medium uppercase tracking-wide text-slate-300"
+            className="block text-xs font-medium text-slate-700"
           >
-            Work Email
+            Work email
           </label>
           <input
             id="email"
@@ -161,14 +163,14 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="founder@company.com"
-            className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+            className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="password"
-            className="block text-xs font-medium uppercase tracking-wide text-slate-300"
+            className="block text-xs font-medium text-slate-700"
           >
             Password
           </label>
@@ -181,28 +183,28 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Minimum 6 characters"
-            className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+            className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
           />
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          {isSignup ? "Create Employer Account" : "Sign In"}
+          {isSignup ? "Create employer account" : "Sign in"}
         </button>
       </form>
 
-      <div className="mt-6 space-y-2 text-center text-sm text-slate-400">
+      <div className="mt-6 space-y-2 border-t border-slate-200 pt-5 text-center text-sm text-slate-600">
         <p>
           {isSignup
             ? "Already have an employer account? "
-            : "New to VeltrixHire? "}
+            : `New to ${APP_NAME}? `}
           <Link
             href={isSignup ? "/login" : "/signup"}
-            className="font-medium text-indigo-400 hover:text-indigo-300"
+            className="font-medium text-blue-700 hover:underline underline-offset-4"
           >
             {isSignup ? "Sign in" : "Create an account"}
           </Link>
@@ -211,7 +213,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           <p>
             <Link
               href="/forgot-password"
-              className="text-xs text-slate-400 hover:text-indigo-300"
+              className="text-xs text-slate-500 hover:text-slate-900 hover:underline underline-offset-4"
             >
               Forgot your password?
             </Link>
