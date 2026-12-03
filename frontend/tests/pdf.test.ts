@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { evaluateResume } from "@/lib/server/ai";
 import {
   extractResumeDocument,
   MAX_RESUME_BYTES,
@@ -87,6 +88,30 @@ describe("resume ingestion and document validation", () => {
     assert.ok(extracted.rawText.includes("FastAPI"));
   });
 
+  it("extracts hex-encoded PDF text via ToUnicode CMap and preserves lines", () => {
+    const cmap =
+      "beginbfchar\n<0001> <0053>\n<0002> <0068>\n<0003> <0061>\n<0004> <0062>\n<0005> <0069>\n<0006> <0072>\nendbfchar";
+    const line1Hex = "0001000200030004000400050006"; // Shabbir
+    const asciiHex = Buffer.from(
+      "Used GitHub for 4 years building TypeScript and Next.js personal projects",
+      "utf8"
+    )
+      .toString("hex")
+      .toUpperCase();
+
+    const hexPdf = Buffer.from(
+      `%PDF-1.4\nstream\n${cmap}\nendstream\nstream\nBT <${line1Hex}> Tj T* <${asciiHex}> Tj ET\nendstream\n%%EOF`
+    );
+    const extracted = extractResumeDocument(
+      "shabbir.pdf",
+      "application/pdf",
+      hexPdf
+    );
+    assert.ok(extracted.rawText.includes("Shabbir"));
+    assert.ok(extracted.rawText.includes("Used GitHub for 4 years"));
+    assert.ok(extracted.rawText.includes("\n"));
+  });
+
   it("extracts readable paragraphs from DOCX archives", () => {
     const xml =
       "<w:document><w:body><w:p><w:r><w:t>Tariqul Islam — Senior Distributed Systems Engineer with TypeScript, Next.js, PostgreSQL, Redis, Docker, and Kubernetes production experience.</w:t></w:r></w:p></w:body></w:document>";
@@ -123,6 +148,34 @@ describe("resume ingestion and document validation", () => {
           zipBomb
         ),
       (err: unknown) => err instanceof ResumeValidationError
+    );
+  });
+
+  it("does not fabricate work experience years when CV only mentions GitHub duration", async () => {
+    const res = await evaluateResume({
+      resumeText: [
+        "Shabbir Mia",
+        "shabbir@example.com",
+        "B.Sc in Computer Science",
+        "Used GitHub for 4 years for open-source learning projects.",
+        "Skills: GitHub, HTML, CSS, JavaScript",
+      ].join("\n"),
+      jobTitle: "Full-Stack Next.js Product Engineer",
+      jobDescription: "Build Next.js and TypeScript web applications.",
+      requiredSkills: ["TypeScript", "Next.js", "React"],
+    });
+
+    assert.equal(res.data.years_of_experience, 0);
+    assert.ok(
+      res.data.matched_strengths.some((s) => s.includes("4 years of GitHub")),
+      `Expected GitHub strength note, got: ${JSON.stringify(res.data.matched_strengths)}`
+    );
+    assert.ok(
+      !res.data.matched_strengths.some((s) => s.includes("3+ years")),
+      "Must never fabricate 3+ years of experience"
+    );
+    assert.ok(
+      res.data.missing_gaps.some((g) => g.includes("No formal industry work experience"))
     );
   });
 });
