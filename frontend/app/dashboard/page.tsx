@@ -9,21 +9,21 @@ import { createClient } from "@/lib/supabase/server";
 async function DashboardContent() {
   if (!isSupabaseConfigured()) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-8 space-y-4">
+      <div className="space-y-4 rounded-lg border border-hairline bg-surface p-8">
         <div className="flex items-center gap-2.5 text-amber-700">
           <AlertCircle className="h-5 w-5" />
           <span className="text-xs font-medium">Authentication setup</span>
         </div>
-        <h1 className="font-display text-2xl font-bold text-slate-950">
+        <h1 className="font-display text-2xl font-bold text-ink">
           Welcome to {APP_NAME}
         </h1>
-        <p className="max-w-xl text-sm leading-relaxed text-slate-600">
+        <p className="max-w-xl text-sm leading-relaxed text-ink-secondary">
           Add{" "}
-          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800">
+          <code className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs text-ink">
             NEXT_PUBLIC_SUPABASE_URL
           </code>{" "}
           and{" "}
-          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800">
+          <code className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs text-ink">
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
           </code>{" "}
           to sign in as an employer, or explore the seeded interactive demo immediately.
@@ -31,13 +31,13 @@ async function DashboardContent() {
         <div className="flex flex-wrap gap-3 pt-2">
           <Link
             href="/demo"
-            className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
+            className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-hover"
           >
             Open interactive demo
           </Link>
           <Link
             href="/signup"
-            className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-hairline-strong bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
           >
             Employer sign up
           </Link>
@@ -81,7 +81,7 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to overview
@@ -89,7 +89,7 @@ export default function DashboardPage() {
 
       <Suspense
         fallback={
-          <div className="rounded-lg border border-slate-200 bg-white p-8 text-sm text-slate-500">
+          <div className="rounded-lg border border-hairline bg-surface p-8 text-sm text-ink-muted">
             Loading employer workspace...
           </div>
         }

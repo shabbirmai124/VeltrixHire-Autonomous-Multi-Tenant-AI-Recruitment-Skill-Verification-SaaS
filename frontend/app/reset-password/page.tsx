@@ -39,11 +39,11 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="mx-auto max-w-md py-6">
-      <div className="rounded-lg border border-slate-200 bg-white p-8">
-        <h1 className="font-display text-2xl font-bold text-slate-950">
+      <div className="rounded-lg border border-hairline bg-surface p-8">
+        <h1 className="font-display text-2xl font-bold text-ink">
           Choose new password
         </h1>
-        <p className="mt-1.5 text-sm text-slate-600">
+        <p className="mt-1.5 text-sm text-ink-secondary">
           Set a new password (minimum 6 characters) for your employer workspace.
         </p>
 
@@ -59,7 +59,7 @@ export default function ResetPasswordPage() {
           className="mt-5 space-y-4"
         >
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium text-ink-secondary">
               New password
             </label>
             <input
@@ -68,13 +68,13 @@ export default function ResetPasswordPage() {
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
+              className="mt-1.5 w-full rounded-md border border-hairline-strong bg-surface px-3.5 py-2 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-md bg-brand px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             Update password

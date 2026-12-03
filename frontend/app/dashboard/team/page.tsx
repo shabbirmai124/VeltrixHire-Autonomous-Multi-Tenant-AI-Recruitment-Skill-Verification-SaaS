@@ -129,17 +129,17 @@ export default function TeamSettingsPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <Link
         href="/dashboard"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to workspace
       </Link>
 
-      <div className="border-b border-slate-200 pb-5">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+      <div className="border-b border-hairline pb-5">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           Team access &amp; scheduling
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-ink-secondary">
           Invite recruiters or technical reviewers and configure automatic
           interview calendar booking for candidates scoring &ge; 80.
         </p>
@@ -152,23 +152,23 @@ export default function TeamSettingsPage() {
           Sign in as an employer to view and manage workspace settings.
         </div>
       ) : (
-        <div className="grid divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white md:grid-cols-2 md:divide-x md:divide-y-0">
+        <div className="grid divide-y divide-hairline rounded-lg border border-hairline bg-surface md:grid-cols-2 md:divide-x md:divide-y-0">
           {/* Workspace & Auto-Scheduling Settings */}
           <form
             onSubmit={(e) => void handleSaveSettings(e)}
-            className="p-6 space-y-4"
+            className="space-y-4 p-6"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h2 className="text-sm font-semibold text-slate-950">
+            <div className="flex items-center justify-between border-b border-hairline pb-3">
+              <h2 className="text-sm font-semibold text-ink">
                 Workspace &amp; scheduling
               </h2>
-              <span className="font-mono text-xs text-slate-500">
+              <span className="font-mono text-xs text-ink-muted">
                 Role: {settings.role}
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label className="block text-xs font-medium text-ink-secondary">
                 Company name
               </label>
               <input
@@ -176,12 +176,12 @@ export default function TeamSettingsPage() {
                 disabled={!isOwner}
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none disabled:bg-slate-50 disabled:opacity-70"
+                className="mt-1 w-full rounded-md border border-hairline-strong bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none disabled:bg-surface-subtle disabled:opacity-70"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label className="block text-xs font-medium text-ink-secondary">
                 Default auto-booking calendar URL
               </label>
               <input
@@ -190,9 +190,9 @@ export default function TeamSettingsPage() {
                 value={calendlyUrl}
                 onChange={(e) => setCalendlyUrl(e.target.value)}
                 placeholder="https://calendly.com/your-team/final-round"
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none disabled:bg-slate-50 disabled:opacity-70"
+                className="mt-1 w-full rounded-md border border-hairline-strong bg-surface px-3 py-2 text-sm text-ink placeholder-ink-muted focus:border-brand focus:outline-none disabled:bg-surface-subtle disabled:opacity-70"
               />
-              <p className="mt-1.5 text-xs text-slate-500">
+              <p className="mt-1.5 text-xs text-ink-muted">
                 Candidates reaching a final composite score &ge; 80 receive this
                 booking link automatically after grading.
               </p>
@@ -202,7 +202,7 @@ export default function TeamSettingsPage() {
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
               >
                 {savingSettings && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -213,15 +213,15 @@ export default function TeamSettingsPage() {
           </form>
 
           {/* Team Roster */}
-          <div className="p-6 space-y-4">
-            <h2 className="border-b border-slate-200 pb-3 text-sm font-semibold text-slate-950">
+          <div className="space-y-4 p-6">
+            <h2 className="border-b border-hairline pb-3 text-sm font-semibold text-ink">
               Team members
             </h2>
 
             {isOwner && (
               <form
                 onSubmit={(e) => void handleInvite(e)}
-                className="space-y-2.5 border-b border-slate-200 pb-4"
+                className="space-y-2.5 border-b border-hairline pb-4"
               >
                 <div className="grid gap-2 sm:grid-cols-[1fr_130px]">
                   <input
@@ -230,14 +230,14 @@ export default function TeamSettingsPage() {
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
                     placeholder="teammate@company.com"
-                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
+                    className="rounded-md border border-hairline-strong bg-surface px-3 py-2 text-xs text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
                   />
                   <select
                     value={inviteRole}
                     onChange={(e) =>
                       setInviteRole(e.target.value as "recruiter" | "reviewer")
                     }
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-blue-700 focus:outline-none"
+                    className="rounded-md border border-hairline-strong bg-surface px-2.5 py-2 text-xs text-ink focus:border-brand focus:outline-none"
                   >
                     <option value="reviewer">Reviewer</option>
                     <option value="recruiter">Recruiter</option>
@@ -246,7 +246,7 @@ export default function TeamSettingsPage() {
                 <button
                   type="submit"
                   disabled={inviting}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-60"
                 >
                   {inviting ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -258,13 +258,13 @@ export default function TeamSettingsPage() {
               </form>
             )}
 
-            <div className="divide-y divide-slate-200 text-xs">
+            <div className="divide-y divide-hairline text-xs">
               <div className="flex items-center justify-between py-2.5">
                 <div>
-                  <p className="font-medium text-slate-950">{settings.email}</p>
-                  <p className="text-slate-500">Workspace owner</p>
+                  <p className="font-medium text-ink">{settings.email}</p>
+                  <p className="text-ink-muted">Workspace owner</p>
                 </div>
-                <span className="font-mono text-slate-600">owner</span>
+                <span className="font-mono text-ink-secondary">owner</span>
               </div>
 
               {members.map((m) => (
@@ -273,8 +273,8 @@ export default function TeamSettingsPage() {
                   className="flex items-center justify-between py-2.5"
                 >
                   <div>
-                    <p className="font-medium text-slate-950">{m.email}</p>
-                    <p className="text-slate-500">
+                    <p className="font-medium text-ink">{m.email}</p>
+                    <p className="text-ink-muted">
                       {m.role} · {m.status}
                     </p>
                   </div>
@@ -282,7 +282,7 @@ export default function TeamSettingsPage() {
                     <button
                       type="button"
                       onClick={() => void handleRemoveMember(m.id)}
-                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-700"
+                      className="rounded p-1 text-ink-muted transition-colors hover:bg-surface-subtle hover:text-rose-700"
                       aria-label={`Remove ${m.email}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />

@@ -89,11 +89,11 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-lg border border-slate-200 bg-white p-8">
-      <h1 className="font-display text-2xl font-bold text-slate-950">
+    <div className="mx-auto w-full max-w-md rounded-lg border border-hairline bg-surface p-8">
+      <h1 className="font-display text-2xl font-bold text-ink">
         {isSignup ? "Create employer account" : `Sign in to ${APP_NAME}`}
       </h1>
-      <p className="mt-1.5 text-sm text-slate-600">
+      <p className="mt-1.5 text-sm text-ink-secondary">
         {isSignup
           ? "Start your Free Pilot workspace and publish skill-verified roles."
           : "Access your hiring pipelines and ranked candidate leaderboards."}
@@ -132,7 +132,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           <div>
             <label
               htmlFor="companyName"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-ink-secondary"
             >
               Company name
             </label>
@@ -143,7 +143,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
               placeholder="Acme Labs"
-              className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
+              className="mt-1.5 w-full rounded-md border border-hairline-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
             />
           </div>
         )}
@@ -151,7 +151,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
         <div>
           <label
             htmlFor="email"
-            className="block text-xs font-medium text-slate-700"
+            className="block text-xs font-medium text-ink-secondary"
           >
             Work email
           </label>
@@ -163,14 +163,14 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="founder@company.com"
-            className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
+            className="mt-1.5 w-full rounded-md border border-hairline-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
           />
         </div>
 
         <div>
           <label
             htmlFor="password"
-            className="block text-xs font-medium text-slate-700"
+            className="block text-xs font-medium text-ink-secondary"
           >
             Password
           </label>
@@ -183,28 +183,28 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Minimum 6 characters"
-            className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
+            className="mt-1.5 w-full rounded-md border border-hairline-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
           />
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-brand px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
           {isSignup ? "Create employer account" : "Sign in"}
         </button>
       </form>
 
-      <div className="mt-6 space-y-2 border-t border-slate-200 pt-5 text-center text-sm text-slate-600">
+      <div className="mt-6 space-y-2 border-t border-hairline pt-5 text-center text-sm text-ink-secondary">
         <p>
           {isSignup
             ? "Already have an employer account? "
             : `New to ${APP_NAME}? `}
           <Link
             href={isSignup ? "/login" : "/signup"}
-            className="font-medium text-blue-700 hover:underline underline-offset-4"
+            className="font-medium text-brand hover:underline underline-offset-4"
           >
             {isSignup ? "Sign in" : "Create an account"}
           </Link>
@@ -213,7 +213,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           <p>
             <Link
               href="/forgot-password"
-              className="text-xs text-slate-500 hover:text-slate-900 hover:underline underline-offset-4"
+              className="text-xs text-ink-muted hover:text-ink hover:underline underline-offset-4"
             >
               Forgot your password?
             </Link>

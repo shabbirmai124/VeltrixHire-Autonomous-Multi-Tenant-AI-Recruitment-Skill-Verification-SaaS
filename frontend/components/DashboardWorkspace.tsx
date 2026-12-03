@@ -137,12 +137,12 @@ export function DashboardWorkspace({
   return (
     <div className="space-y-6">
       {/* Workspace Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-6">
         <div>
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-ink-muted">
             {companyName} · Signed in as {userEmail}
           </p>
-          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             {APP_NAME} Workspace
           </h1>
         </div>
@@ -150,28 +150,28 @@ export function DashboardWorkspace({
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/dashboard/analytics"
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap shrink-0"
           >
-            <BarChart3 className="h-3.5 w-3.5 text-slate-500" />
+            <BarChart3 className="h-3.5 w-3.5 text-ink-muted" />
             Analytics
           </Link>
           <Link
             href="/dashboard/team"
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap shrink-0"
           >
-            <Users className="h-3.5 w-3.5 text-slate-500" />
+            <Users className="h-3.5 w-3.5 text-ink-muted" />
             Team
           </Link>
           <Link
             href="/dashboard/billing"
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap shrink-0"
           >
-            <CreditCard className="h-3.5 w-3.5 text-slate-500" />
+            <CreditCard className="h-3.5 w-3.5 text-ink-muted" />
             {isPro ? "Veltrix Pro" : "Billing"}
           </Link>
           <Link
             href="/dashboard/jobs/new"
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
             Create job
@@ -181,13 +181,13 @@ export function DashboardWorkspace({
       </div>
 
       {/* Plan Quota Strip */}
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
+      <div className="rounded-lg border border-hairline bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-slate-500">
+            <p className="text-xs font-medium text-ink-muted">
               {isPro ? "Veltrix Pro Plan" : "Free Pilot Quota"}
             </p>
-            <p className="mt-1 font-mono tabular-nums text-sm font-medium text-slate-900">
+            <p className="mt-1 font-mono tabular-nums text-sm font-medium text-ink">
               {isPro
                 ? `Unlimited jobs & screenings (${screeningsUsed} completed)`
                 : `${screeningsUsed} of ${maxScreenings} automated screenings used · ${
@@ -198,17 +198,17 @@ export function DashboardWorkspace({
           {!isPro && (
             <Link
               href="/dashboard/billing"
-              className="text-xs font-medium text-blue-700 hover:underline underline-offset-4 whitespace-nowrap"
+              className="text-xs font-medium text-brand hover:underline underline-offset-4 whitespace-nowrap"
             >
               Upgrade to unlimited
             </Link>
           )}
         </div>
         {!isPro && (
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded bg-slate-100">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded bg-surface-subtle">
             <div
               className={`h-full transition-all ${
-                quotaPct >= 85 ? "bg-amber-600" : "bg-blue-700"
+                quotaPct >= 85 ? "bg-amber-600" : "bg-brand"
               }`}
               style={{ width: `${quotaPct}%` }}
             />
@@ -218,51 +218,51 @@ export function DashboardWorkspace({
 
       {/* Job Pipelines */}
       {loading ? (
-        <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <div className="divide-y divide-hairline rounded-lg border border-hairline bg-surface">
           {[1, 2].map((i) => (
-            <div key={i} className="p-6 space-y-3">
+            <div key={i} className="space-y-3 p-6">
               <Skeleton className="h-5 w-52" />
               <Skeleton className="h-4 w-72" />
             </div>
           ))}
         </div>
       ) : jobs.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center">
-          <Briefcase className="mx-auto h-8 w-8 text-slate-400" />
-          <h2 className="mt-4 font-display text-lg font-semibold text-slate-950">
+        <div className="rounded-lg border border-dashed border-hairline-strong bg-surface p-12 text-center">
+          <Briefcase className="mx-auto h-8 w-8 text-ink-muted" />
+          <h2 className="mt-4 font-display text-lg font-semibold text-ink">
             No hiring pipelines yet
           </h2>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-secondary">
             Publish your first job to generate a semantic vector target and a
             shareable candidate application link.
           </p>
           <Link
             href="/dashboard/jobs/new"
-            className="mt-6 inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
+            className="mt-6 inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
           >
             <Plus className="h-4 w-4" />
             Create first job
           </Link>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 px-5 py-3.5">
-            <h2 className="text-sm font-semibold text-slate-950">
+        <div className="overflow-hidden rounded-lg border border-hairline bg-surface">
+          <div className="border-b border-hairline px-5 py-3.5">
+            <h2 className="text-sm font-semibold text-ink">
               Hiring pipelines ({jobs.length})
             </h2>
           </div>
 
-          <div className="divide-y divide-slate-200">
+          <div className="divide-y divide-hairline">
             {jobs.map((job) => (
               <div
                 key={job.id}
                 className="flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-center"
               >
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                     <span
                       className={`font-medium ${
-                        job.is_active ? "text-emerald-700" : "text-slate-500"
+                        job.is_active ? "text-emerald-700" : "text-ink-muted"
                       }`}
                     >
                       {job.is_active ? "Active" : "Paused"}
@@ -272,10 +272,10 @@ export function DashboardWorkspace({
                     <span aria-hidden="true">·</span>
                     <span>{job.experience_level}</span>
                   </div>
-                  <h3 className="font-display text-base font-semibold text-slate-950">
+                  <h3 className="font-display text-base font-semibold text-ink">
                     {job.title}
                   </h3>
-                  <p className="font-mono tabular-nums text-xs text-slate-500">
+                  <p className="font-mono tabular-nums text-xs text-ink-muted">
                     {job.applicant_count} applicants · {job.qualified_count}{" "}
                     passed 70+ gate
                   </p>
@@ -285,7 +285,7 @@ export function DashboardWorkspace({
                   <button
                     type="button"
                     onClick={() => void handleCopyApplyLink(job.id)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     Copy apply link
@@ -293,7 +293,7 @@ export function DashboardWorkspace({
                   <Link
                     href={`/jobs/${job.id}`}
                     target="_blank"
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
                   >
                     Public page
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -302,14 +302,14 @@ export function DashboardWorkspace({
                     type="button"
                     onClick={() => void handleToggleActive(job)}
                     disabled={togglingId === job.id}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-60 whitespace-nowrap"
                   >
                     <Power className="h-3.5 w-3.5" />
                     {job.is_active ? "Pause" : "Activate"}
                   </button>
                   <Link
                     href={`/dashboard/jobs/${job.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap"
                   >
                     Leaderboard
                     <ArrowRight className="h-3.5 w-3.5" />

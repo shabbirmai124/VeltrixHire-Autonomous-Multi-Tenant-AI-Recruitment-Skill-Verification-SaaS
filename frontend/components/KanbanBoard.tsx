@@ -67,15 +67,15 @@ export function KanbanBoard({
             onDrop={(e) => void handleDrop(e, stage)}
             className={`flex min-h-[260px] flex-col rounded-lg border p-3 transition-colors ${
               isTarget
-                ? "border-blue-700 bg-blue-50/40"
-                : "border-slate-200 bg-slate-100/70"
+                ? "border-brand bg-brand-tint/60"
+                : "border-hairline bg-surface-subtle/80"
             }`}
           >
             <div className="mb-3 flex items-center justify-between px-1">
-              <span className="text-xs font-semibold text-slate-700">
+              <span className="text-xs font-semibold text-ink-secondary">
                 {stage}
               </span>
-              <span className="font-mono tabular-nums text-xs text-slate-500">
+              <span className="font-mono tabular-nums text-xs text-ink-muted">
                 {items.length}
               </span>
             </div>
@@ -87,12 +87,12 @@ export function KanbanBoard({
                   draggable={!readOnly}
                   onDragStart={(e) => handleDragStart(e, cand.id)}
                   onClick={() => onSelectCandidate(cand)}
-                  className="cursor-pointer rounded-md border border-slate-200 bg-white p-3 transition-colors hover:border-blue-700"
+                  className="cursor-pointer rounded-md border border-hairline bg-surface p-3 transition-colors hover:border-brand"
                 >
-                  <p className="text-xs font-semibold text-slate-950">
+                  <p className="text-xs font-semibold text-ink">
                     {cand.candidate_name}
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                  <p className="mt-0.5 truncate text-[11px] text-ink-muted">
                     {cand.years_of_experience} yrs ·{" "}
                     {cand.extracted_skills.slice(0, 2).join(", ")}
                   </p>
@@ -109,7 +109,7 @@ export function KanbanBoard({
                             e.target.value as ApplicationStage
                           )
                         }
-                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-700"
+                        className="rounded border border-hairline bg-surface-subtle px-1.5 py-0.5 text-[11px] text-ink-secondary focus:border-brand focus:outline-none"
                       >
                         {STAGES.map((s) => (
                           <option key={s} value={s}>

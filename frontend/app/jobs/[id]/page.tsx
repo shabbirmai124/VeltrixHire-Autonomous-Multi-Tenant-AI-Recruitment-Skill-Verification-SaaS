@@ -168,17 +168,17 @@ function PublicJobApplyContent() {
 
   if (jobError || !job) {
     return (
-      <div className="mx-auto max-w-xl rounded-lg border border-slate-200 bg-white p-8 text-center">
+      <div className="mx-auto max-w-xl rounded-lg border border-hairline bg-surface p-8 text-center">
         <AlertCircle className="mx-auto h-8 w-8 text-amber-600" />
-        <h1 className="mt-4 font-display text-xl font-semibold text-slate-950">
+        <h1 className="mt-4 font-display text-xl font-semibold text-ink">
           Role unavailable
         </h1>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-ink-secondary">
           {jobError ?? "This role is no longer open."}
         </p>
         <Link
           href="/jobs"
-          className="mt-6 inline-flex items-center rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
+          className="mt-6 inline-flex items-center rounded-md bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
         >
           Browse open roles
         </Link>
@@ -190,16 +190,16 @@ function PublicJobApplyContent() {
     <div className="mx-auto max-w-4xl space-y-8">
       <Link
         href="/jobs"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         All open roles
       </Link>
 
       {/* Role Overview */}
-      <section className="rounded-lg border border-slate-200 bg-white p-7 sm:p-9">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
-          <span className="text-blue-700">{job.company_name}</span>
+      <section className="rounded-lg border border-hairline bg-surface p-7 sm:p-9">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-ink-muted">
+          <span className="text-brand">{job.company_name}</span>
           <span aria-hidden="true">·</span>
           <span>{job.department}</span>
           <span aria-hidden="true">·</span>
@@ -208,31 +208,29 @@ function PublicJobApplyContent() {
           <span>{job.location}</span>
         </div>
 
-        <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+        <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           {job.title}
         </h1>
 
-        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-slate-600">
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-ink-secondary">
           <span>Level: {job.experience_level}</span>
           {job.salary_range && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums text-slate-800">
+              <span className="font-mono tabular-nums text-ink">
                 {job.salary_range}
               </span>
             </>
           )}
         </div>
 
-        <p className="mt-4 text-xs font-medium text-slate-600">
+        <p className="mt-4 text-xs font-medium text-ink-secondary">
           Required skills: {job.required_skills.join(" · ")}
         </p>
 
-        <div className="mt-6 border-t border-slate-200 pt-6">
-          <h2 className="text-sm font-semibold text-slate-950">
-            Role description
-          </h2>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
+        <div className="mt-6 border-t border-hairline pt-6">
+          <h2 className="text-sm font-semibold text-ink">Role description</h2>
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink-secondary">
             {job.description}
           </p>
         </div>
@@ -240,21 +238,21 @@ function PublicJobApplyContent() {
 
       {/* Application Result or Upload Form */}
       {result ? (
-        <section className="rounded-lg border border-slate-200 bg-white p-7 sm:p-9 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <section className="space-y-6 rounded-lg border border-hairline bg-surface p-7 sm:p-9">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-5">
             <div>
-              <h2 className="font-display text-xl font-bold text-slate-950">
+              <h2 className="font-display text-xl font-bold text-ink">
                 {result.qualified_for_assessment
                   ? "Unlocked: Live Technical Verification"
                   : "Application Received"}
               </h2>
-              <p className="mt-1 font-mono tabular-nums text-xs text-slate-500">
+              <p className="mt-1 font-mono tabular-nums text-xs text-ink-muted">
                 Evaluated in {(result.ai_latency_ms / 1000).toFixed(1)}s
               </p>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-ink-muted">
                 Match score:
               </span>
               <ScoreBadge score={result.match_score} />
@@ -266,7 +264,7 @@ function PublicJobApplyContent() {
               <p className="text-xs font-semibold text-emerald-700">
                 Matched strengths
               </p>
-              <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
+              <ul className="mt-2 space-y-1.5 text-sm text-ink-secondary">
                 {result.matched_strengths.map((s) => (
                   <li key={s}>· {s}</li>
                 ))}
@@ -276,7 +274,7 @@ function PublicJobApplyContent() {
               <p className="text-xs font-semibold text-amber-700">
                 Identified gaps
               </p>
-              <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
+              <ul className="mt-2 space-y-1.5 text-sm text-ink-secondary">
                 {result.missing_gaps.map((g) => (
                   <li key={g}>· {g}</li>
                 ))}
@@ -285,38 +283,41 @@ function PublicJobApplyContent() {
           </div>
 
           {result.qualified_for_assessment && result.assessment_url ? (
-            <div className="border-t border-slate-200 pt-6 space-y-4">
-              <p className="text-sm leading-relaxed text-slate-700">
+            <div className="space-y-4 border-t border-hairline pt-6">
+              <p className="text-sm leading-relaxed text-ink-secondary">
                 Your profile cleared the 70+ alignment threshold. Complete your
-                personalized <strong>12-minute technical verification</strong> (3
-                scenarios tailored to your resume) to finalize your ranking.
+                personalized{" "}
+                <strong className="text-ink">
+                  12-minute technical verification
+                </strong>{" "}
+                (3 scenarios tailored to your resume) to finalize your ranking.
               </p>
               <div className="flex flex-wrap items-center gap-4">
                 <Link
                   href={result.assessment_url}
-                  className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap"
+                  className="inline-flex items-center gap-2 rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap"
                 >
                   Enter verification room
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <span className="font-mono text-xs text-slate-500">
+                <span className="font-mono text-xs text-ink-muted">
                   Direct link: {result.assessment_url}
                 </span>
               </div>
             </div>
           ) : (
-            <p className="border-t border-slate-200 pt-5 text-sm text-slate-600">
+            <p className="border-t border-hairline pt-5 text-sm text-ink-secondary">
               Thank you for applying, {result.candidate_name}. Your parsed profile
               has been saved to {job.company_name}&apos;s applicant pool for review.
             </p>
           )}
         </section>
       ) : (
-        <section className="rounded-lg border border-slate-200 bg-white p-7 sm:p-9">
-          <h2 className="font-display text-xl font-semibold text-slate-950">
+        <section className="rounded-lg border border-hairline bg-surface p-7 sm:p-9">
+          <h2 className="font-display text-xl font-semibold text-ink">
             Apply for this role
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-ink-secondary">
             No account required. Upload a text-selectable PDF or DOCX resume (max 5MB).
           </p>
 
@@ -328,8 +329,8 @@ function PublicJobApplyContent() {
           )}
 
           {submitting ? (
-            <div className="mt-6 border-t border-slate-200 pt-6 space-y-3">
-              <p className="text-sm font-semibold text-slate-950">
+            <div className="mt-6 space-y-3 border-t border-hairline pt-6">
+              <p className="text-sm font-semibold text-ink">
                 Evaluating your resume...
               </p>
               {PROCESSING_STEPS.map((label, idx) => {
@@ -338,16 +339,16 @@ function PublicJobApplyContent() {
                 return (
                   <div
                     key={label}
-                    className="flex items-center gap-3 text-sm text-slate-600"
+                    className="flex items-center gap-3 text-sm text-ink-secondary"
                   >
                     {done ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-700" />
                     ) : current ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-blue-700" />
+                      <Loader2 className="h-4 w-4 animate-spin text-brand" />
                     ) : (
-                      <span className="h-4 w-4 rounded-full border border-slate-300" />
+                      <span className="h-4 w-4 rounded-full border border-hairline-strong" />
                     )}
-                    <span className={done ? "text-emerald-800 font-medium" : ""}>
+                    <span className={done ? "font-medium text-emerald-800" : ""}>
                       {label}
                     </span>
                   </div>
@@ -361,7 +362,7 @@ function PublicJobApplyContent() {
             >
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-medium text-ink-secondary">
                     Full name
                   </label>
                   <input
@@ -370,11 +371,11 @@ function PublicJobApplyContent() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Arif Hasan"
-                    className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
+                    className="mt-1.5 w-full rounded-md border border-hairline-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-medium text-ink-secondary">
                     Email address
                   </label>
                   <input
@@ -383,13 +384,13 @@ function PublicJobApplyContent() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="arif@example.com"
-                    className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
+                    className="mt-1.5 w-full rounded-md border border-hairline-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <label className="block text-xs font-medium text-ink-secondary">
                   GitHub or LinkedIn URL (optional)
                 </label>
                 <input
@@ -397,12 +398,12 @@ function PublicJobApplyContent() {
                   value={linkedinUrl}
                   onChange={(e) => setLinkedinUrl(e.target.value)}
                   placeholder="https://github.com/username"
-                  className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
+                  className="mt-1.5 w-full rounded-md border border-hairline-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <label className="block text-xs font-medium text-ink-secondary">
                   Resume PDF or DOCX (max 5MB)
                 </label>
                 <label
@@ -414,8 +415,8 @@ function PublicJobApplyContent() {
                   onDrop={handleDrop}
                   className={`mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed p-6 text-center transition-colors ${
                     dragActive
-                      ? "border-blue-700 bg-blue-50/50"
-                      : "border-slate-300 bg-slate-50 hover:border-slate-400"
+                      ? "border-brand bg-brand-tint/60"
+                      : "border-hairline-strong bg-surface-subtle/60 hover:border-ink-muted"
                   }`}
                 >
                   <input
@@ -435,11 +436,11 @@ function PublicJobApplyContent() {
                     </div>
                   ) : (
                     <>
-                      <UploadCloud className="h-7 w-7 text-slate-400" />
-                      <p className="mt-2 text-sm font-medium text-slate-800">
+                      <UploadCloud className="h-7 w-7 text-ink-muted" />
+                      <p className="mt-2 text-sm font-medium text-ink">
                         Drag and drop your PDF or DOCX resume, or click to browse
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-ink-muted">
                         Text-selectable PDF or DOCX · Encrypted private storage
                       </p>
                     </>
@@ -450,7 +451,7 @@ function PublicJobApplyContent() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex w-full items-center justify-center rounded-md bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
               >
                 Submit application
               </button>

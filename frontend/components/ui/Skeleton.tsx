@@ -1,7 +1,7 @@
 export function Skeleton({ className = "" }: { className?: string }) {
   return (
     <div
-      className={`animate-pulse rounded bg-slate-200/80 ${className}`}
+      className={`animate-pulse rounded bg-hairline/90 ${className}`}
       aria-hidden="true"
     />
   );
@@ -10,7 +10,7 @@ export function Skeleton({ className = "" }: { className?: string }) {
 export function LeaderboardSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid border border-slate-200 bg-white sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 rounded-lg">
+      <div className="grid divide-y divide-hairline rounded-lg border border-hairline bg-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
         {[1, 2, 3, 4].map((idx) => (
           <div key={idx} className="p-5">
             <Skeleton className="h-3 w-24" />
@@ -18,7 +18,7 @@ export function LeaderboardSkeleton() {
           </div>
         ))}
       </div>
-      <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-200">
+      <div className="divide-y divide-hairline rounded-lg border border-hairline bg-surface">
         {[1, 2, 3, 4, 5].map((row) => (
           <div
             key={row}

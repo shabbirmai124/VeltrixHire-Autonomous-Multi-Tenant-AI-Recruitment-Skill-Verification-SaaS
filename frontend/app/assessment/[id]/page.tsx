@@ -322,28 +322,28 @@ function AssessmentRoomContent() {
     const bookingUrl = submitResult?.auto_booking_url ?? null;
 
     return (
-      <div className="mx-auto max-w-2xl rounded-lg border border-slate-200 bg-white p-8 space-y-6">
-        <div className="flex items-start gap-3 border-b border-slate-200 pb-5">
+      <div className="mx-auto max-w-2xl space-y-6 rounded-lg border border-hairline bg-surface p-8">
+        <div className="flex items-start gap-3 border-b border-hairline pb-5">
           <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
           <div>
-            <h1 className="font-display text-2xl font-bold text-slate-950">
+            <h1 className="font-display text-2xl font-bold text-ink">
               Technical verification complete
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-ink-secondary">
               {lobby.job_title} · {lobby.company_name}
             </p>
           </div>
         </div>
 
-        <dl className="grid divide-y divide-slate-200 border-b border-slate-200 pb-6 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+        <dl className="grid divide-y divide-hairline border-b border-hairline pb-6 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
           <div className="py-3 sm:pr-6">
-            <dt className="text-xs text-slate-500">Live technical score (60%)</dt>
+            <dt className="text-xs text-ink-muted">Live technical score (60%)</dt>
             <dd className="mt-2">
               <ScoreBadge score={techScore} />
             </dd>
           </div>
           <div className="py-3 sm:pl-6">
-            <dt className="text-xs text-slate-500">Final composite score</dt>
+            <dt className="text-xs text-ink-muted">Final composite score</dt>
             <dd className="mt-2">
               <ScoreBadge score={finalScore} />
             </dd>
@@ -351,11 +351,11 @@ function AssessmentRoomContent() {
         </dl>
 
         {bookingUrl && (
-          <div className="border-b border-slate-200 pb-6 space-y-3">
-            <p className="text-sm font-semibold text-slate-950">
+          <div className="space-y-3 border-b border-hairline pb-6">
+            <p className="text-sm font-semibold text-ink">
               Fast-track interview unlocked (Score &ge; 80)
             </p>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-ink-secondary">
               Your score qualifies for immediate scheduling on {lobby.company_name}
               &apos;s engineering calendar.
             </p>
@@ -363,7 +363,7 @@ function AssessmentRoomContent() {
               href={bookingUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-800"
+              className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
             >
               <Calendar className="h-4 w-4" />
               Book final interview slot
@@ -371,7 +371,7 @@ function AssessmentRoomContent() {
           </div>
         )}
 
-        <p className="text-sm leading-relaxed text-slate-600">
+        <p className="text-sm leading-relaxed text-ink-secondary">
           Your written solutions and rubric critique have been delivered to{" "}
           {lobby.company_name}&apos;s hiring leaderboard.
         </p>
@@ -381,17 +381,17 @@ function AssessmentRoomContent() {
 
   if (lobby.status === "pending") {
     return (
-      <div className="mx-auto max-w-2xl rounded-lg border border-slate-200 bg-white p-8 space-y-6">
-        <div className="border-b border-slate-200 pb-5">
-          <p className="text-xs font-medium text-blue-700">
+      <div className="mx-auto max-w-2xl space-y-6 rounded-lg border border-hairline bg-surface p-8">
+        <div className="border-b border-hairline pb-5">
+          <p className="text-xs font-medium text-brand">
             Skill verification lobby
           </p>
-          <h1 className="mt-1.5 font-display text-2xl font-bold text-slate-950">
+          <h1 className="mt-1.5 font-display text-2xl font-bold text-ink">
             Welcome, {lobby.candidate_name}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Role: <strong className="text-slate-900">{lobby.job_title}</strong>{" "}
-            · {lobby.company_name}
+          <p className="mt-1 text-sm text-ink-secondary">
+            Role: <strong className="text-ink">{lobby.job_title}</strong> ·{" "}
+            {lobby.company_name}
           </p>
         </div>
 
@@ -403,12 +403,12 @@ function AssessmentRoomContent() {
           </span>
         </div>
 
-        <div className="space-y-2.5 text-sm text-slate-700">
-          <p className="font-semibold text-slate-950">Session rules</p>
-          <ul className="space-y-2 text-sm text-slate-600">
+        <div className="space-y-2.5 text-sm text-ink-secondary">
+          <p className="font-semibold text-ink">Session rules</p>
+          <ul className="space-y-2 text-sm text-ink-secondary">
             <li>
-              1. You have <strong>12 minutes</strong> to answer 3 engineering
-              scenarios tailored to your resume.
+              1. You have <strong className="text-ink">12 minutes</strong> to
+              answer 3 engineering scenarios tailored to your resume.
             </li>
             <li>
               2. The countdown is server-synced; refreshing the browser does not
@@ -429,7 +429,7 @@ function AssessmentRoomContent() {
           type="button"
           onClick={() => void handleStart()}
           disabled={starting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
         >
           {starting && <Loader2 className="h-4 w-4 animate-spin" />}
           Begin 12-minute verification
@@ -441,12 +441,10 @@ function AssessmentRoomContent() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       {/* Sticky Proctored Bar */}
-      <div className="sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white/95 px-5 py-3 shadow-sm backdrop-blur">
+      <div className="sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface/95 px-5 py-3 shadow-sm backdrop-blur">
         <div>
-          <p className="text-sm font-semibold text-slate-950">
-            {lobby.job_title}
-          </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-sm font-semibold text-ink">{lobby.job_title}</p>
+          <p className="text-xs text-ink-muted">
             {lobby.candidate_name} · {lobby.company_name}
           </p>
         </div>
@@ -468,7 +466,7 @@ function AssessmentRoomContent() {
             className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1 font-mono tabular-nums text-sm font-semibold ${
               remainingSeconds <= 120
                 ? "border-rose-200 bg-rose-50 text-rose-800"
-                : "border-slate-200 bg-slate-50 text-slate-950"
+                : "border-hairline bg-surface-subtle text-ink"
             }`}
           >
             <Clock className="h-3.5 w-3.5" />
@@ -487,13 +485,13 @@ function AssessmentRoomContent() {
         </div>
       )}
 
-      <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+      <div className="divide-y divide-hairline rounded-lg border border-hairline bg-surface">
         {questions.map((q) => (
-          <div key={q.id} className="p-6 space-y-3">
-            <p className="font-mono tabular-nums text-xs font-medium text-blue-700">
+          <div key={q.id} className="space-y-3 p-6">
+            <p className="font-mono tabular-nums text-xs font-medium text-brand">
               Scenario {q.id} of {questions.length}
             </p>
-            <p className="text-sm font-medium leading-relaxed text-slate-950">
+            <p className="text-sm font-medium leading-relaxed text-ink">
               {q.question}
             </p>
             <textarea
@@ -504,17 +502,17 @@ function AssessmentRoomContent() {
                 setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
               }
               placeholder="Write your debugging steps, failure-mode tradeoffs, or concise implementation..."
-              className="w-full rounded-md border border-slate-300 bg-slate-50/40 p-3.5 font-mono text-xs leading-relaxed text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
+              className="w-full rounded-md border border-hairline-strong bg-surface-subtle/40 p-3.5 font-mono text-xs leading-relaxed text-ink placeholder-ink-muted focus:border-brand focus:bg-surface focus:outline-none"
             />
           </div>
         ))}
       </div>
 
-      {/* Interactive Code Sandbox (Dark editor block inside light sheet) */}
-      <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-3">
+      {/* Interactive Code Sandbox (Midnight Navy editor block inside light sheet) */}
+      <div className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-            <Terminal className="h-4 w-4 text-slate-600" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <Terminal className="h-4 w-4 text-ink-secondary" />
             Code scratchpad (optional)
           </div>
           <div className="flex items-center gap-2">
@@ -523,7 +521,7 @@ function AssessmentRoomContent() {
               onChange={(e) =>
                 setSandboxLang(e.target.value as "python" | "typescript")
               }
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-blue-700 focus:outline-none"
+              className="rounded-md border border-hairline-strong bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
             >
               <option value="python">Python 3.12</option>
               <option value="typescript">TypeScript</option>
@@ -532,7 +530,7 @@ function AssessmentRoomContent() {
               type="button"
               onClick={() => void handleRunSandbox()}
               disabled={runningCode}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-60"
             >
               {runningCode ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -548,7 +546,7 @@ function AssessmentRoomContent() {
           rows={5}
           value={sandboxCode}
           onChange={(e) => setSandboxCode(e.target.value)}
-          className="w-full rounded-md border border-slate-800 bg-slate-900 p-3.5 font-mono text-xs leading-relaxed text-slate-100 focus:border-blue-600 focus:outline-none"
+          className="w-full rounded-md border border-navy-elevated bg-navy p-3.5 font-mono text-xs leading-relaxed text-ink-inverse focus:border-brand focus:outline-none"
         />
 
         {sandboxRes && (
@@ -573,7 +571,7 @@ function AssessmentRoomContent() {
         type="button"
         onClick={() => void submitAssessment(false)}
         disabled={submitting}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
       >
         {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
         Submit answers for review

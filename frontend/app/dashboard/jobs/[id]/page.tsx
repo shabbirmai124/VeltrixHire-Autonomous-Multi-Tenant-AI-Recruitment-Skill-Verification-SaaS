@@ -197,7 +197,7 @@ function EmployerJobLeaderboardContent() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to workspace
@@ -207,7 +207,7 @@ function EmployerJobLeaderboardContent() {
           <button
             type="button"
             onClick={() => void handleExportCsv()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
@@ -215,7 +215,7 @@ function EmployerJobLeaderboardContent() {
           <button
             type="button"
             onClick={() => void handleCopyApplyLink()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap"
           >
             <Copy className="h-3.5 w-3.5" />
             Copy apply link
@@ -223,7 +223,7 @@ function EmployerJobLeaderboardContent() {
           <Link
             href={`/jobs/${jobId}`}
             target="_blank"
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap"
           >
             Public page
             <ExternalLink className="h-3.5 w-3.5" />
@@ -239,24 +239,24 @@ function EmployerJobLeaderboardContent() {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-5">
             <div>
-              <p className="text-xs font-medium text-blue-700">
+              <p className="text-xs font-medium text-brand">
                 {board.company_name}
               </p>
-              <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950">
+              <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink">
                 {board.job_title}
               </h1>
             </div>
 
-            <div className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5">
+            <div className="inline-flex rounded-md border border-hairline bg-surface-subtle p-0.5">
               <button
                 type="button"
                 onClick={() => setViewMode("table")}
                 className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   viewMode === "table"
-                    ? "bg-white text-slate-950 shadow-xs"
-                    : "text-slate-600 hover:text-slate-950"
+                    ? "bg-surface text-ink shadow-xs"
+                    : "text-ink-secondary hover:text-ink"
                 }`}
               >
                 <ListOrdered className="h-3.5 w-3.5" />
@@ -267,8 +267,8 @@ function EmployerJobLeaderboardContent() {
                 onClick={() => setViewMode("kanban")}
                 className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   viewMode === "kanban"
-                    ? "bg-white text-slate-950 shadow-xs"
-                    : "text-slate-600 hover:text-slate-950"
+                    ? "bg-surface text-ink shadow-xs"
+                    : "text-ink-secondary hover:text-ink"
                 }`}
               >
                 <Kanban className="h-3.5 w-3.5" />
@@ -277,28 +277,28 @@ function EmployerJobLeaderboardContent() {
             </div>
           </div>
 
-          <div className="grid divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="grid divide-y divide-hairline rounded-lg border border-hairline bg-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
             <div className="p-4">
-              <p className="text-xs text-slate-500">Total applied</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-slate-950">
+              <p className="text-xs text-ink-muted">Total applied</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink">
                 {board.summary.total_applied}
               </p>
             </div>
             <div className="p-4">
-              <p className="text-xs text-slate-500">Passed 70+ CV gate</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-blue-700">
+              <p className="text-xs text-ink-muted">Passed 70+ CV gate</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-brand">
                 {board.summary.passed_cv_gate}
               </p>
             </div>
             <div className="p-4">
-              <p className="text-xs text-slate-500">Completed verification</p>
+              <p className="text-xs text-ink-muted">Completed verification</p>
               <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-emerald-700">
                 {board.summary.completed_verification}
               </p>
             </div>
             <div className="p-4">
-              <p className="text-xs text-slate-500">Average composite</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-slate-950">
+              <p className="text-xs text-ink-muted">Average composite</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink">
                 {board.summary.avg_final_score}
               </p>
             </div>
@@ -308,21 +308,21 @@ function EmployerJobLeaderboardContent() {
           {board.candidates.length > 0 && (
             <form
               onSubmit={(e) => void handleSemanticSearch(e)}
-              className="flex flex-wrap items-center gap-2.5 rounded-lg border border-slate-200 bg-white p-3"
+              className="flex flex-wrap items-center gap-2.5 rounded-lg border border-hairline bg-surface p-3"
             >
-              <div className="relative flex-1 min-w-[240px]">
-                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <div className="relative min-w-[240px] flex-1">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-ink-muted" />
                 <input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Semantic search (e.g., distributed systems, Redis idempotency, pgvector)..."
-                  className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-xs text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
+                  className="w-full rounded-md border border-hairline bg-surface-subtle/70 py-1.5 pl-9 pr-3 text-xs text-ink placeholder-ink-muted focus:border-brand focus:bg-surface focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 disabled={searching}
-                className="rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap"
+                className="rounded-md bg-brand px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60 whitespace-nowrap"
               >
                 {searching ? "Ranking..." : "Semantic rank"}
               </button>
@@ -333,7 +333,7 @@ function EmployerJobLeaderboardContent() {
                     setSemanticMatches(null);
                     setSearchQuery("");
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-600 hover:text-slate-950"
+                  className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2.5 py-2 text-xs text-ink-secondary hover:text-ink"
                 >
                   <X className="h-3.5 w-3.5" />
                   Clear
@@ -343,19 +343,19 @@ function EmployerJobLeaderboardContent() {
           )}
 
           {board.candidates.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center">
-              <Users className="mx-auto h-8 w-8 text-slate-400" />
-              <h2 className="mt-4 font-display text-lg font-semibold text-slate-950">
+            <div className="rounded-lg border border-dashed border-hairline-strong bg-surface p-12 text-center">
+              <Users className="mx-auto h-8 w-8 text-ink-muted" />
+              <h2 className="mt-4 font-display text-lg font-semibold text-ink">
                 Share your job link to receive verified candidates
               </h2>
-              <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
+              <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-secondary">
                 Uploaded resumes are parsed, ranked semantically, and gated into a
                 12-minute technical verification.
               </p>
               <button
                 type="button"
                 onClick={() => void handleCopyApplyLink()}
-                className="mt-6 inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
+                className="mt-6 inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
               >
                 <Copy className="h-4 w-4" />
                 Copy public apply link
@@ -368,10 +368,10 @@ function EmployerJobLeaderboardContent() {
               onStageChange={handleStageChange}
             />
           ) : (
-            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div className="overflow-hidden rounded-lg border border-hairline bg-surface">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                  <thead className="border-b border-hairline bg-surface-subtle/70 text-xs font-medium text-ink-muted">
                     <tr>
                       <th className="px-5 py-3">Candidate</th>
                       {semanticMatches && (
@@ -384,34 +384,34 @@ function EmployerJobLeaderboardContent() {
                       <th className="px-4 py-3">Stage</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-hairline">
                     {displayedCandidates.map((cand) => (
                       <tr
                         key={cand.id}
                         onClick={() => setSelectedCandidate(cand)}
-                        className="cursor-pointer transition-colors hover:bg-slate-50"
+                        className="cursor-pointer transition-colors hover:bg-surface-subtle/60"
                       >
                         <td className="px-5 py-3.5">
-                          <p className="font-medium text-slate-950">
+                          <p className="font-medium text-ink">
                             {cand.candidate_name}
                           </p>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-ink-muted">
                             {cand.years_of_experience} yrs ·{" "}
                             {cand.extracted_skills.slice(0, 3).join(", ")}
                           </p>
                         </td>
                         {semanticMatches && (
-                          <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-blue-700">
+                          <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-brand">
                             {(semanticMatches[cand.id] ?? 0).toFixed(1)}%
                           </td>
                         )}
                         <td className="px-4 py-3.5 text-right">
                           <ScoreBadge score={cand.final_score} />
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-slate-600">
+                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-ink-secondary">
                           {cand.match_score.toFixed(1)}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-slate-600">
+                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-ink-secondary">
                           {cand.assessment_status === "graded"
                             ? cand.technical_score.toFixed(1)
                             : "—"}
