@@ -12,6 +12,30 @@ export class ApiError extends Error {
   }
 }
 
+const LOCAL_TOKEN_KEY = "veltrix_local_token";
+
+export function getStoredLocalToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(LOCAL_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredLocalToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.sessionStorage.setItem(LOCAL_TOKEN_KEY, token);
+    } else {
+      window.sessionStorage.removeItem(LOCAL_TOKEN_KEY);
+    }
+  } catch {
+    // ignore storage restriction
+  }
+}
+
 async function getAccessToken(): Promise<string | null> {
   if (!isSupabaseConfigured()) {
     return null;
@@ -34,12 +58,19 @@ export async function apiRequest<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  if (auth && isSupabaseConfigured()) {
-    const token = await getAccessToken();
-    if (!token) {
-      throw new ApiError(401, "Your employer session has expired. Please sign in again.");
+  if (auth) {
+    if (isSupabaseConfigured()) {
+      const token = await getAccessToken();
+      if (!token) {
+        throw new ApiError(401, "Your employer session has expired. Please sign in again.");
+      }
+      headers.set("Authorization", `Bearer ${token}`);
+    } else {
+      const localToken = getStoredLocalToken();
+      if (localToken && !headers.has("Authorization")) {
+        headers.set("Authorization", `Bearer ${localToken}`);
+      }
     }
-    headers.set("Authorization", `Bearer ${token}`);
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -77,6 +108,11 @@ export async function downloadAuthenticatedCsv(
       throw new ApiError(401, "Please sign in again to export CSV.");
     }
     headers.set("Authorization", `Bearer ${token}`);
+  } else {
+    const localToken = getStoredLocalToken();
+    if (localToken) {
+      headers.set("Authorization", `Bearer ${localToken}`);
+    }
   }
   const response = await fetch(`${API_BASE_URL}${path}`, {
     credentials: "include",

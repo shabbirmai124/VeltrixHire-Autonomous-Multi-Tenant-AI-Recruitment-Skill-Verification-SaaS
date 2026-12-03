@@ -18,11 +18,32 @@ import { getSupabaseAdminClient } from "@/lib/server/supabase-backend";
 const COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 function isHttpsRequest(req: NextRequest): boolean {
-  const protoHeader = (req.headers.get("x-forwarded-proto") ?? "")
-    .split(",")[0]
-    .trim()
-    .toLowerCase();
-  return req.nextUrl.protocol === "https:" || protoHeader === "https";
+  const protoHeader = (req.headers.get("x-forwarded-proto") ?? "").toLowerCase();
+  const origin = (req.headers.get("origin") ?? "").toLowerCase();
+  const referer = (req.headers.get("referer") ?? "").toLowerCase();
+  const host = (
+    req.headers.get("x-forwarded-host") ??
+    req.headers.get("host") ??
+    ""
+  ).toLowerCase();
+
+  return (
+    req.nextUrl.protocol === "https:" ||
+    protoHeader.includes("https") ||
+    origin.startsWith("https://") ||
+    referer.startsWith("https://") ||
+    host.endsWith(".run.app")
+  );
+}
+
+function isLoopbackHost(host: string): boolean {
+  const hostname = host.split(":")[0]?.toLowerCase() ?? "";
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "0.0.0.0" ||
+    hostname === "[::1]"
+  );
 }
 
 function attachSessionCookie(req: NextRequest, res: NextResponse, token: string) {
@@ -40,26 +61,38 @@ function attachSessionCookie(req: NextRequest, res: NextResponse, token: string)
 function assertLocalAuthCsrf(req: NextRequest): NextResponse | null {
   const xRequestedWith = (req.headers.get("x-requested-with") ?? "").toLowerCase();
   const origin = req.headers.get("origin");
-  const expectedHost = (
-    req.headers.get("x-forwarded-host") ??
-    req.headers.get("host") ??
-    ""
-  )
+  const forwardedHost = (req.headers.get("x-forwarded-host") ?? "")
     .split(",")[0]
     .trim()
     .toLowerCase();
+  const rawHost = (req.headers.get("host") ?? "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const expectedHost = forwardedHost || rawHost;
 
   let originMatches = false;
   if (origin) {
     try {
-      const originHost = new URL(origin).host.toLowerCase();
-      if (expectedHost && originHost !== expectedHost) {
+      const parsedOrigin = new URL(origin);
+      if (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") {
         return NextResponse.json(
-          { detail: "Cross-origin authentication request rejected." },
+          { detail: "Invalid Origin protocol." },
           { status: 403 }
         );
       }
+      const originHost = parsedOrigin.host.toLowerCase();
       originMatches = Boolean(expectedHost && originHost === expectedHost);
+
+      if (!originMatches) {
+        const proxyRewroteToLoopback = isLoopbackHost(expectedHost);
+        if (!proxyRewroteToLoopback || xRequestedWith !== "xmlhttprequest") {
+          return NextResponse.json(
+            { detail: "Cross-origin authentication request rejected." },
+            { status: 403 }
+          );
+        }
+      }
     } catch {
       return NextResponse.json(
         { detail: "Invalid Origin header." },
@@ -81,10 +114,17 @@ export async function GET(req: NextRequest) {
   if (getSupabaseAdminClient()) {
     return NextResponse.json({ authenticated: false, mode: "supabase" });
   }
-  const token = extractCookieValue(
-    req.headers.get("cookie"),
-    LOCAL_SESSION_COOKIE
-  );
+  const authHeader = req.headers.get("authorization");
+  let token: string | null = null;
+  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
+    token = authHeader.slice(7).trim();
+  }
+  if (!token) {
+    token = extractCookieValue(
+      req.headers.get("cookie"),
+      LOCAL_SESSION_COOKIE
+    );
+  }
   const payload = verifyLocalSessionToken(token);
   if (!payload) {
     return NextResponse.json({ authenticated: false, mode: "local" });
@@ -169,6 +209,7 @@ export async function POST(req: NextRequest) {
     });
     const res = NextResponse.json({
       ok: true,
+      token,
       employer: {
         id: demoAccount.employer_id,
         email: demoAccount.email,
@@ -239,6 +280,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json(
       {
         ok: true,
+        token,
         employer: {
           id: employerId,
           email,
@@ -274,6 +316,7 @@ export async function POST(req: NextRequest) {
 
     const res = NextResponse.json({
       ok: true,
+      token,
       employer: {
         id: account.employer_id,
         email: account.email,

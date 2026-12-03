@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, Loader2 } from "lucide-react";
+import { setStoredLocalToken } from "@/lib/api";
 import { isSupabaseConfigured } from "@/lib/config";
 import { createClient } from "@/lib/supabase/client";
 
@@ -17,6 +18,7 @@ export function SignOutButton() {
         const supabase = createClient();
         await supabase.auth.signOut();
       } else {
+        setStoredLocalToken(null);
         await fetch("/api/auth/local", {
           method: "POST",
           credentials: "include",

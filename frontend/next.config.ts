@@ -5,6 +5,15 @@ const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
+  allowedDevOrigins: [
+    "**.run.app",
+    "**.googleusercontent.com",
+    "**.cloudworkstations.dev",
+    "aistudio.google.com",
+    "**.aistudio.google.com",
+    "127.0.0.1",
+    "localhost",
+  ],
   turbopack: {
     rules: {
       "*.css": {

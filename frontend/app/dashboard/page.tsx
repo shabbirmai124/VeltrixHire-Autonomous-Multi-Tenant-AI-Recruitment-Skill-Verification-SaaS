@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
-import { WorkspaceAuthNotice } from "@/components/ui/WorkspaceAuthNotice";
+import { LocalDashboardGate } from "@/components/LocalDashboardGate";
 import { isSupabaseConfigured } from "@/lib/config";
 import {
   LOCAL_SESSION_COOKIE,
@@ -19,9 +19,7 @@ async function DashboardContent() {
     const session = verifyLocalSessionToken(token);
 
     if (!session) {
-      return (
-        <WorkspaceAuthNotice message="Sign in with your local employer account or launch the seeded Acme Cloud Systems workspace from the Sign In page." />
-      );
+      return <LocalDashboardGate />;
     }
 
     return (

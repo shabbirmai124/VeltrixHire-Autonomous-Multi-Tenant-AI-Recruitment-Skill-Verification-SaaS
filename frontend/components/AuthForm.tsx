@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { setStoredLocalToken } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import { APP_NAME } from "@/lib/config";
 
@@ -39,12 +40,16 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
       });
       const payload = (await response.json().catch(() => ({}))) as {
         detail?: string;
+        token?: string;
       };
       if (!response.ok) {
         setErrorMessage(
           payload.detail ?? "Could not launch demo workspace session."
         );
         return;
+      }
+      if (payload.token) {
+        setStoredLocalToken(payload.token);
       }
       router.push("/dashboard");
       router.refresh();
@@ -83,10 +88,14 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
         });
         const payload = (await response.json().catch(() => ({}))) as {
           detail?: string;
+          token?: string;
         };
         if (!response.ok) {
           setErrorMessage(payload.detail ?? "Authentication request failed.");
           return;
+        }
+        if (payload.token) {
+          setStoredLocalToken(payload.token);
         }
         router.push("/dashboard");
         router.refresh();
@@ -174,7 +183,10 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
       )}
 
       {errorMessage && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-md border border-rose-200 bg-rose-50 p-3.5 text-xs leading-relaxed text-rose-900">
+        <div
+          role="alert"
+          className="mt-5 flex items-start gap-2.5 rounded-md border border-rose-200 bg-rose-50 p-3.5 text-xs leading-relaxed text-rose-900"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
           <span>{errorMessage}</span>
         </div>
