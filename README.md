@@ -152,7 +152,7 @@ VeltrixHire/
 ### 1. Cloud Setup (Supabase + Gemini)
 1. Create a Supabase project, open **SQL Editor**, and run [`supabase/schema.sql`](./supabase/schema.sql).
 2. Copy your Project URL, Publishable/Anon Key, and Service Role Key (**Project Settings → API**).
-3. Create a Gemini API key at [Google AI Studio](https://aistudio.google.com/).
+3. Create a Gemini API key .
 
 ### 2. Backend (`/backend`)
 ```bash
