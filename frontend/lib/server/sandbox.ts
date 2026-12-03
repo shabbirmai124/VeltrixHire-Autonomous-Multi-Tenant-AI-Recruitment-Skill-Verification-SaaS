@@ -16,17 +16,56 @@ function checkDelimiters(code: string): string | null {
   const closing: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
   let inSingle = false;
   let inDouble = false;
+  let inTripleSingle = false;
+  let inTripleDouble = false;
+  let inLineComment = false;
+  let inBlockComment = false;
   let line = 1;
 
   for (let i = 0; i < code.length; i += 1) {
     const ch = code[i];
     const prev = i > 0 ? code[i - 1] : "";
+    const pair2 = code.slice(i, i + 2);
+    const triple = code.slice(i, i + 3);
+
     if (ch === "\n") {
       line += 1;
       inSingle = false;
       inDouble = false;
+      inLineComment = false;
       continue;
     }
+    if (inBlockComment) {
+      if (pair2 === "*/") {
+        inBlockComment = false;
+        i += 1;
+      }
+      continue;
+    }
+    if (inLineComment) continue;
+
+    if (!inSingle && !inDouble && !inTripleDouble && triple === "'''" && prev !== "\\") {
+      inTripleSingle = !inTripleSingle;
+      i += 2;
+      continue;
+    }
+    if (!inSingle && !inDouble && !inTripleSingle && triple === '"""' && prev !== "\\") {
+      inTripleDouble = !inTripleDouble;
+      i += 2;
+      continue;
+    }
+    if (inTripleSingle || inTripleDouble) continue;
+
+    if (!inSingle && !inDouble && pair2 === "/*") {
+      inBlockComment = true;
+      i += 1;
+      continue;
+    }
+    if (!inSingle && !inDouble && (ch === "#" || pair2 === "//")) {
+      inLineComment = true;
+      continue;
+    }
+
     if (ch === "'" && !inDouble && prev !== "\\") {
       inSingle = !inSingle;
       continue;
@@ -64,16 +103,33 @@ function analyzePythonSyntax(code: string): {
   }
 
   const lines = code.split(/\r?\n/);
+  let inDocstring: "'''" | '"""' | null = null;
   for (let idx = 0; idx < lines.length; idx += 1) {
-    const trimmed = lines[idx].trim();
+    const rawLine = lines[idx];
+    if (inDocstring) {
+      if (rawLine.includes(inDocstring)) {
+        inDocstring = null;
+      }
+      continue;
+    }
+    const trimmed = rawLine.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
+    if (trimmed.startsWith('"""') && !trimmed.slice(3).includes('"""')) {
+      inDocstring = '"""';
+      continue;
+    }
+    if (trimmed.startsWith("'''") && !trimmed.slice(3).includes("'''")) {
+      inDocstring = "'''";
+      continue;
+    }
+    const withoutComment = trimmed.replace(/\s+#.*$/, "").trim();
     if (
       /^(def|async\s+def|class|if|elif|else|for|while|try|except|finally|with)\b/.test(
-        trimmed
+        withoutComment
       ) &&
-      !trimmed.endsWith(":") &&
-      !trimmed.endsWith("\\") &&
-      !trimmed.includes("(") // multi-line signature allowed
+      !withoutComment.endsWith(":") &&
+      !withoutComment.endsWith("\\") &&
+      !withoutComment.includes("(") // multi-line signature allowed
     ) {
       return {
         valid: false,
@@ -169,6 +225,7 @@ export async function executeCandidateCode(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ templateID: "code-interpreter-v1" }),
+        signal: AbortSignal.timeout(10_000),
       });
       if (createRes.ok) {
         const sb = (await createRes.json()) as {
@@ -183,10 +240,12 @@ export async function executeCandidateCode(
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ code: cleaned, language: "python" }),
+            signal: AbortSignal.timeout(10_000),
           });
           await fetch(`https://api.e2b.dev/sandboxes/${sandboxId}`, {
             method: "DELETE",
             headers: { "X-API-Key": e2bKey },
+            signal: AbortSignal.timeout(5_000),
           }).catch(() => undefined);
 
           if (execRes.ok) {

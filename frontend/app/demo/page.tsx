@@ -13,6 +13,7 @@ import {
 import { LeaderboardSkeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiRequest } from "@/lib/api";
+import { escapeCsvCell } from "@/lib/url";
 import type { DemoWorkspace, LeaderboardCandidate } from "@/lib/types";
 
 export default function DemoWorkspacePage() {
@@ -55,9 +56,16 @@ export default function DemoWorkspacePage() {
     if (!currentBoard) return;
     const header =
       "Candidate,Email,Stage,Final Score,CV Match,Live Test,Tab Switches";
-    const rows = currentBoard.candidates.map(
-      (c) =>
-        `"${c.candidate_name}","${c.candidate_email}","${c.stage}",${c.final_score},${c.match_score},${c.technical_score},${c.tab_switches}`
+    const rows = currentBoard.candidates.map((c) =>
+      [
+        escapeCsvCell(c.candidate_name),
+        escapeCsvCell(c.candidate_email),
+        escapeCsvCell(c.stage),
+        c.final_score,
+        c.match_score,
+        c.technical_score,
+        c.tab_switches,
+      ].join(",")
     );
     const blob = new Blob([[header, ...rows].join("\n")], {
       type: "text/csv",
@@ -84,8 +92,13 @@ export default function DemoWorkspacePage() {
             {workspace?.company_name ?? "Acme Cloud Systems"}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Pre-loaded with 2 engineering roles and 10 screened applicants.
-            Select any candidate row to inspect their AI dossier and test transcript.
+            Pre-loaded with {workspace ? workspace.jobs.length : 3} engineering
+            roles and{" "}
+            {workspace
+              ? workspace.jobs.reduce((acc, j) => acc + j.applicant_count, 0)
+              : 14}{" "}
+            screened applicants. Select any candidate row to inspect their AI
+            dossier and test transcript.
           </p>
         </div>
 

@@ -11,10 +11,11 @@ import {
   ExternalLink,
   Plus,
   Power,
+  Settings,
   Users,
 } from "lucide-react";
 import { JobBuilderModal } from "@/components/JobBuilderModal";
-import { SignOutButton } from "@/components/SignOutButton";
+import { JobEditDrawer } from "@/components/JobEditDrawer";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { UpgradeModal } from "@/components/UpgradeModal";
@@ -38,6 +39,7 @@ export function DashboardWorkspace({
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
   const [builderOpen, setBuilderOpen] = useState(false);
+  const [editingJob, setEditingJob] = useState<EmployerJob | null>(null);
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
@@ -186,7 +188,6 @@ export function DashboardWorkspace({
             <Plus className="h-3.5 w-3.5" />
             Create job
           </Link>
-          <SignOutButton />
         </div>
       </div>
 
@@ -310,6 +311,14 @@ export function DashboardWorkspace({
                   </Link>
                   <button
                     type="button"
+                    onClick={() => setEditingJob(job)}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                  >
+                    <Settings className="h-3.5 w-3.5" />
+                    Configure
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void handleToggleActive(job)}
                     disabled={togglingId === job.id}
                     className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
@@ -339,6 +348,22 @@ export function DashboardWorkspace({
           void loadWorkspace();
         }}
         onPlanLimit={(reason) => setUpgradeReason(reason)}
+      />
+
+      <JobEditDrawer
+        job={editingJob}
+        onClose={() => setEditingJob(null)}
+        onUpdated={(updated) => {
+          setJobs((prev) =>
+            prev.map((item) => (item.id === updated.id ? updated : item))
+          );
+          setEditingJob(null);
+        }}
+        onDeleted={(jobId) => {
+          setJobs((prev) => prev.filter((item) => item.id !== jobId));
+          setEditingJob(null);
+          void loadWorkspace();
+        }}
       />
 
       <UpgradeModal

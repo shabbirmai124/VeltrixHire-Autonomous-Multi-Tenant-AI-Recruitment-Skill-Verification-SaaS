@@ -1,6 +1,7 @@
 import { inflateRawSync, inflateSync } from "node:zlib";
 
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
+export const MAX_DECOMPRESSED_BYTES = 10 * 1024 * 1024;
 export const MIN_READABLE_CHARS = 80;
 
 const PDF_MIMES = new Set([
@@ -88,10 +89,14 @@ function extractPdfText(buf: Buffer): string {
 
     let decoded = "";
     try {
-      decoded = inflateSync(streamBytes).toString("latin1");
+      decoded = inflateSync(streamBytes, {
+        maxOutputLength: MAX_DECOMPRESSED_BYTES,
+      }).toString("latin1");
     } catch {
       try {
-        decoded = inflateRawSync(streamBytes).toString("latin1");
+        decoded = inflateRawSync(streamBytes, {
+          maxOutputLength: MAX_DECOMPRESSED_BYTES,
+        }).toString("latin1");
       } catch {
         decoded = streamBytes.toString("latin1");
       }
@@ -127,6 +132,22 @@ function extractPdfText(buf: Buffer): string {
   return chunks.join("\n").replace(/\s+/g, " ").trim();
 }
 
+function safeInflateZipEntry(slice: Buffer, method: number): Buffer | null {
+  if (method === 0) {
+    return slice.length <= MAX_DECOMPRESSED_BYTES ? slice : null;
+  }
+  if (method === 8) {
+    try {
+      return inflateRawSync(slice, {
+        maxOutputLength: MAX_DECOMPRESSED_BYTES,
+      });
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 function extractZipEntry(buf: Buffer, targetPath: string): Buffer | null {
   // Scan local file headers (PK\x03\x04)
   let offset = 0;
@@ -140,15 +161,20 @@ function extractZipEntry(buf: Buffer, targetPath: string): Buffer | null {
     const extraLen = buf.readUInt16LE(offset + 28);
     const nameStart = offset + 30;
     const dataStart = nameStart + fileNameLen + extraLen;
+    if (nameStart + fileNameLen > buf.length || dataStart > buf.length) {
+      break;
+    }
     const fileName = buf.toString("utf8", nameStart, nameStart + fileNameLen);
 
     if (fileName === targetPath && compressedSize > 0) {
+      if (dataStart + compressedSize > buf.length) {
+        return null;
+      }
       const slice = buf.subarray(dataStart, dataStart + compressedSize);
-      if (compressionMethod === 0) return slice;
-      if (compressionMethod === 8) return inflateRawSync(slice);
+      return safeInflateZipEntry(slice, compressionMethod);
     }
 
-    if (compressedSize === 0) {
+    if (compressedSize === 0 || dataStart + compressedSize > buf.length) {
       // Fallback: search central directory if data descriptor used
       break;
     }
@@ -168,6 +194,7 @@ function extractZipEntry(buf: Buffer, targetPath: string): Buffer | null {
 
   const cdOffset = buf.readUInt32LE(eocdOffset + 16);
   const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+  if (cdOffset >= buf.length) return null;
   let ptr = cdOffset;
 
   for (let i = 0; i < totalEntries && ptr + 46 <= buf.length; i += 1) {
@@ -178,15 +205,17 @@ function extractZipEntry(buf: Buffer, targetPath: string): Buffer | null {
     const extraLen = buf.readUInt16LE(ptr + 30);
     const commentLen = buf.readUInt16LE(ptr + 32);
     const localHeaderOffset = buf.readUInt32LE(ptr + 42);
+    if (ptr + 46 + nameLen > buf.length) break;
     const name = buf.toString("utf8", ptr + 46, ptr + 46 + nameLen);
 
     if (name === targetPath) {
+      if (localHeaderOffset + 30 > buf.length) return null;
       const lNameLen = buf.readUInt16LE(localHeaderOffset + 26);
       const lExtraLen = buf.readUInt16LE(localHeaderOffset + 28);
       const dStart = localHeaderOffset + 30 + lNameLen + lExtraLen;
+      if (dStart + compSize > buf.length) return null;
       const slice = buf.subarray(dStart, dStart + compSize);
-      if (method === 0) return slice;
-      if (method === 8) return inflateRawSync(slice);
+      return safeInflateZipEntry(slice, method);
     }
     ptr += 46 + nameLen + extraLen + commentLen;
   }

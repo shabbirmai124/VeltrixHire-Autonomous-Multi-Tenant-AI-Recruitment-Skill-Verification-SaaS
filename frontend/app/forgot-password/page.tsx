@@ -16,7 +16,9 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError(null);
     if (!isSupabaseConfigured()) {
-      setError("Configure Supabase keys in your environment first.");
+      setError(
+        "Email password recovery requires Supabase Auth configuration. In local preview mode, sign up or use the seeded Demo Workspace on the Sign In page."
+      );
       return;
     }
 
@@ -34,6 +36,10 @@ export default function ForgotPasswordPage() {
         return;
       }
       setSent(true);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not send reset link."
+      );
     } finally {
       setLoading(false);
     }

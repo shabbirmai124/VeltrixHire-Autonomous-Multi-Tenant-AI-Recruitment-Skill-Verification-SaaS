@@ -6,6 +6,7 @@ import { ArrowLeft, Check, ExternalLink, Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ApiError, apiRequest } from "@/lib/api";
+import { sanitizeExternalUrl } from "@/lib/url";
 import type { BillingStatus, UpgradeRequestResult } from "@/lib/types";
 
 export default function BillingPage() {
@@ -155,26 +156,29 @@ export default function BillingPage() {
             </ul>
           </div>
 
-          {billing?.stripe_payment_link ? (
-            <a
-              href={billing.stripe_payment_link}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800"
-            >
-              Checkout via Stripe ($49/mo)
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          ) : (
-            <p className="rounded-md border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-              Configure{" "}
-              <code className="font-mono text-slate-900">
-                STRIPE_PAYMENT_LINK
-              </code>{" "}
-              in your environment to enable direct Stripe checkout, or submit a
-              local activation request on the right.
-            </p>
-          )}
+          {(() => {
+            const safeStripeUrl = sanitizeExternalUrl(billing?.stripe_payment_link);
+            return safeStripeUrl ? (
+              <a
+                href={safeStripeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800"
+              >
+                Checkout via Stripe ($49/mo)
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            ) : (
+              <p className="rounded-md border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+                Configure{" "}
+                <code className="font-mono text-slate-900">
+                  STRIPE_PAYMENT_LINK
+                </code>{" "}
+                in your environment to enable direct Stripe checkout, or submit a
+                local activation request on the right.
+              </p>
+            );
+          })()}
         </div>
 
         {/* Bangladesh Local Onboarding */}

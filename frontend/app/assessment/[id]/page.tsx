@@ -24,6 +24,7 @@ import { ScoreBadge } from "@/components/ui/ScoreBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ApiError, apiRequest } from "@/lib/api";
+import { sanitizeExternalUrl } from "@/lib/url";
 import type {
   AssessmentLobbyData,
   AssessmentStartData,
@@ -100,6 +101,27 @@ function AssessmentRoomContent() {
         pasteBurstsRef.current = data.paste_burst_count;
         limitSecondsRef.current = data.time_limit_seconds;
         setRemainingSeconds(data.remaining_seconds);
+        if (
+          data.sandbox_language === "python" ||
+          data.sandbox_language === "typescript"
+        ) {
+          setSandboxLang(data.sandbox_language);
+        }
+        if (data.sandbox_code) {
+          setSandboxCode(data.sandbox_code);
+        }
+        if (data.sandbox_output) {
+          setSandboxRes({
+            language:
+              data.sandbox_language === "typescript" ? "typescript" : "python",
+            execution_mode: "restored",
+            syntax_valid: true,
+            stdout: data.sandbox_output,
+            stderr: "",
+            exit_code: 0,
+            defined_symbols: [],
+          });
+        }
         if (data.status === "in_progress" && data.assessment_started_at) {
           startedAtRef.current = new Date(
             data.assessment_started_at
@@ -314,11 +336,18 @@ function AssessmentRoomContent() {
     );
   }
 
+  const durationMinutes = Math.max(
+    1,
+    Math.round((lobby.time_limit_seconds || 720) / 60)
+  );
+
   if (submitResult || lobby.status === "graded") {
     const finalScore = submitResult?.final_score ?? lobby.final_score ?? 0;
     const techScore =
       submitResult?.technical_score ?? lobby.technical_score ?? 0;
-    const bookingUrl = submitResult?.auto_booking_url ?? null;
+    const safeBookingUrl = sanitizeExternalUrl(
+      submitResult?.auto_booking_url ?? null
+    );
 
     return (
       <div className="mx-auto max-w-2xl rounded-lg border border-slate-200 bg-white p-8 space-y-6">
@@ -349,7 +378,7 @@ function AssessmentRoomContent() {
           </div>
         </dl>
 
-        {bookingUrl && (
+        {safeBookingUrl && (
           <div className="border-b border-slate-200 pb-6 space-y-3">
             <p className="text-sm font-semibold text-slate-950">
               Fast-track interview unlocked (Score &ge; 80)
@@ -359,9 +388,9 @@ function AssessmentRoomContent() {
               &apos;s engineering calendar.
             </p>
             <a
-              href={bookingUrl}
+              href={safeBookingUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-800"
             >
               <Calendar className="h-4 w-4" />
@@ -397,8 +426,8 @@ function AssessmentRoomContent() {
         <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 sm:hidden">
           <Laptop className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <span>
-            We recommend completing this 12-minute check on a desktop or laptop
-            keyboard.
+            We recommend completing this {durationMinutes}-minute check on a
+            desktop or laptop keyboard.
           </span>
         </div>
 
@@ -406,8 +435,9 @@ function AssessmentRoomContent() {
           <p className="font-semibold text-slate-950">Session rules</p>
           <ul className="space-y-2 text-sm text-slate-600">
             <li>
-              1. You have <strong>12 minutes</strong> to answer 3 engineering
-              scenarios tailored to your resume.
+              1. You have <strong>{durationMinutes} minutes</strong> to answer{" "}
+              {Math.max(3, questions.length || 3)} engineering scenarios tailored
+              to your resume.
             </li>
             <li>
               2. The countdown is server-synced; refreshing the browser does not
@@ -431,7 +461,7 @@ function AssessmentRoomContent() {
           className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
         >
           {starting && <Loader2 className="h-4 w-4 animate-spin" />}
-          Begin 12-minute verification
+          Begin {durationMinutes}-minute verification
         </button>
       </div>
     );

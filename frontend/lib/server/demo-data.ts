@@ -10,6 +10,9 @@ export const DEMO_COMPANY_NAME = "Acme Cloud Systems";
 export const DEMO_EMPLOYER_ID = "00000000-0000-4000-8000-000000000001";
 export const DEMO_JOB_BACKEND_ID = "11111111-1111-4111-8111-111111111101";
 export const DEMO_JOB_FULLSTACK_ID = "11111111-1111-4111-8111-111111111102";
+export const DEMO_JOB_DISTRIBUTED_ID = "11111111-1111-4111-8111-111111111103";
+export const DEMO_PENDING_ASSESSMENT_ID =
+  "22222222-2222-4222-8222-222222222211";
 
 function ts(hoursAgo: number): string {
   return new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
@@ -712,6 +715,263 @@ export function buildDemoWorkspace(): DemoWorkspace {
     },
   ];
 
+  const distributedCandidates: LeaderboardCandidate[] = [
+    {
+      id: DEMO_PENDING_ASSESSMENT_ID,
+      candidate_name: "Ananya Sen",
+      candidate_email: "ananya.sen@example.dev",
+      linkedin_github_url: "https://github.com/ananya-dist",
+      years_of_experience: 6.0,
+      strongest_project:
+        "Designed Raft-backed distributed job scheduler processing 40k tasks/sec with bounded backpressure.",
+      education: "M.Tech Distributed Systems, IIT Bombay",
+      extracted_skills: [
+        "Go",
+        "Kubernetes",
+        "Kafka",
+        "PostgreSQL",
+        "Raft",
+        "gRPC",
+      ],
+      semantic_similarity: 85.0,
+      rubric_score: 86.5,
+      match_score: 86.0,
+      technical_score: 0.0,
+      final_score: 34.4,
+      matched_strengths: [
+        "Production Raft consensus and fault-tolerant scheduler architecture",
+        "Deep Go concurrency and gRPC streaming telemetry design",
+        "Multi-region Kafka consumer backpressure mitigation",
+      ],
+      missing_gaps: [
+        "Live technical verification awaiting candidate start",
+      ],
+      ai_reasoning_summary:
+        "Cleared the 70-point CV gate at 86.0; candidate invited to complete the timed 12-minute systems assessment.",
+      ai_latency_ms: 2050,
+      stage: "Testing",
+      has_resume_pdf: false,
+      assessment_status: "pending",
+      tab_switches: 0,
+      paste_burst_count: 0,
+      overtime_flagged: false,
+      time_taken_seconds: null,
+      grading_feedback: null,
+      question_evaluations: [],
+      created_at: ts(5),
+    },
+    {
+      id: "22222222-2222-4222-8222-222222222212",
+      candidate_name: "Devon Brooks",
+      candidate_email: "devon.brooks@example.dev",
+      linkedin_github_url: "https://github.com/dbrooks-cloud",
+      years_of_experience: 7.0,
+      strongest_project:
+        "Built multi-region Kubernetes service mesh control plane and WAL-backed rate limiter.",
+      education: "B.S. Computer Engineering, University of Waterloo",
+      extracted_skills: [
+        "Go",
+        "Kubernetes",
+        "Terraform",
+        "PostgreSQL",
+        "Prometheus",
+        "gRPC",
+      ],
+      semantic_similarity: 89.5,
+      rubric_score: 91.0,
+      match_score: 90.4,
+      technical_score: 91.0,
+      final_score: 90.8,
+      matched_strengths: [
+        "Multi-region failover and split-brain prevention patterns",
+        "Production Kubernetes operator and observability experience",
+        "High-throughput token bucket rate limiting across clusters",
+      ],
+      missing_gaps: [
+        "Limited Rust/eBPF kernel tracing exposure",
+      ],
+      ai_reasoning_summary:
+        "Principal-caliber distributed systems engineer; zero proctoring warnings and crisp failure-mode explanations.",
+      ai_latency_ms: 2190,
+      stage: "Shortlisted",
+      has_resume_pdf: false,
+      assessment_status: "graded",
+      tab_switches: 0,
+      paste_burst_count: 0,
+      overtime_flagged: false,
+      time_taken_seconds: 590,
+      grading_feedback:
+        "Clear quorum sizing, fencing token, and graceful degradation analysis.",
+      question_evaluations: [
+        {
+          question_id: 1,
+          question:
+            "How do fencing tokens prevent split-brain writes when a distributed lock lease expires mid-GC pause?",
+          answer:
+            "Issue strictly monotonic epoch tokens from the lock service and reject storage writes carrying a stale token version.",
+          score: 93.0,
+          critique: "Exact fencing-token correctness guarantee.",
+        },
+        {
+          question_id: 2,
+          question:
+            "How do you handle cascading retries when a downstream shard returns 503 under load?",
+          answer:
+            "Apply exponential backoff with full jitter, enforce per-caller token-bucket retry budgets, and trip circuit breakers early.",
+          score: 90.0,
+          critique: "Covered retry amplification, jitter, and retry budgets.",
+        },
+        {
+          question_id: 3,
+          question:
+            "What tradeoffs exist between write-ahead logging and asynchronous batch replication?",
+          answer:
+            "WAL guarantees crash durability at fsync latency cost; async replication favors throughput at the risk of RPO > 0 window.",
+          score: 90.0,
+          critique: "Balanced durability vs latency analysis.",
+        },
+      ],
+      created_at: ts(14),
+    },
+    {
+      id: "22222222-2222-4222-8222-222222222213",
+      candidate_name: "Priya Nair",
+      candidate_email: "priya.nair@example.dev",
+      linkedin_github_url: "https://linkedin.com/in/priya-nair-sys",
+      years_of_experience: 5.0,
+      strongest_project:
+        "Implemented partitioned Kafka telemetry ingestion pipeline on AWS EKS.",
+      education: "B.E. Computer Science, BITS Pilani",
+      extracted_skills: [
+        "Go",
+        "Kafka",
+        "Kubernetes",
+        "AWS",
+        "Redis",
+        "PostgreSQL",
+      ],
+      semantic_similarity: 84.0,
+      rubric_score: 85.0,
+      match_score: 84.7,
+      technical_score: 86.0,
+      final_score: 85.5,
+      matched_strengths: [
+        "Kafka partition rebalancing and consumer-lag alerting",
+        "Kubernetes HPA and pod disruption budget configuration",
+        "PostgreSQL partitioning and connection pooling",
+      ],
+      missing_gaps: [
+        "Less direct consensus protocol implementation history",
+      ],
+      ai_reasoning_summary:
+        "Strong cloud infrastructure background with reliable answers and clean integrity record.",
+      ai_latency_ms: 2290,
+      stage: "Completed",
+      has_resume_pdf: false,
+      assessment_status: "graded",
+      tab_switches: 0,
+      paste_burst_count: 0,
+      overtime_flagged: false,
+      time_taken_seconds: 635,
+      grading_feedback:
+        "Pragmatic operational understanding of Kafka consumer lag and EKS scaling.",
+      question_evaluations: [
+        {
+          question_id: 1,
+          question:
+            "How do you prevent head-of-line blocking in a partitioned Kafka consumer group?",
+          answer:
+            "Route poison messages to a dead-letter topic after bounded retries and decouple slow external calls into async worker pools.",
+          score: 87.0,
+          critique: "Solid DLQ and partition throughput insight.",
+        },
+        {
+          question_id: 2,
+          question:
+            "Explain why readiness probes and liveness probes should inspect different dependencies.",
+          answer:
+            "Readiness gates traffic when downstream dependencies degrade; liveness restarts only truly wedged processes to avoid restart storms.",
+          score: 86.0,
+          critique: "Prevented cascading Pod restart failure mode.",
+        },
+        {
+          question_id: 3,
+          question:
+            "How do you mitigate thundering herds when a Redis shard restarts cold?",
+          answer:
+            "Use singleflight request coalescing, randomized TTL jitter, and stale-while-revalidate fallbacks.",
+          score: 85.0,
+          critique: "Covered singleflight and TTL jitter.",
+        },
+      ],
+      created_at: ts(10),
+    },
+    {
+      id: "22222222-2222-4222-8222-222222222214",
+      candidate_name: "Lucas Meyer",
+      candidate_email: "lucas.meyer@example.dev",
+      linkedin_github_url: "https://github.com/lmeyer-ops",
+      years_of_experience: 4.0,
+      strongest_project:
+        "Automated CI/CD Terraform modules for single-region cloud workloads.",
+      education: "B.Sc. Informatics, TU Munich",
+      extracted_skills: ["Terraform", "Docker", "Linux", "Go", "Bash"],
+      semantic_similarity: 73.0,
+      rubric_score: 74.0,
+      match_score: 73.7,
+      technical_score: 64.0,
+      final_score: 67.9,
+      matched_strengths: [
+        "Terraform state management and CI pipeline hygiene",
+        "Linux networking fundamentals",
+      ],
+      missing_gaps: [
+        "Shallow consensus and multi-region failover depth",
+        "Exceeded 12-minute window by 45 seconds",
+      ],
+      ai_reasoning_summary:
+        "Solid DevOps background, but overtime flag and surface-level distributed consensus answers leave score below top tier.",
+      ai_latency_ms: 2410,
+      stage: "Completed",
+      has_resume_pdf: false,
+      assessment_status: "graded",
+      tab_switches: 2,
+      paste_burst_count: 1,
+      overtime_flagged: true,
+      time_taken_seconds: 765,
+      grading_feedback:
+        "DevOps automation is solid; distributed locking tradeoffs and overtime/paste flags require manual review.",
+      question_evaluations: [
+        {
+          question_id: 1,
+          question:
+            "How do you maintain quorum during a zone outage across 3 availability zones?",
+          answer:
+            "Place 3 or 5 replicas across distinct AZs so a majority remains reachable during one zone loss.",
+          score: 70.0,
+          critique: "Correct quorum basics; omitted read/write consistency tuning.",
+        },
+        {
+          question_id: 2,
+          question:
+            "Describe how backpressure propagates across gRPC streaming pipelines.",
+          answer:
+            "HTTP/2 flow control windows pause sender frames when receiver buffers fill.",
+          score: 62.0,
+          critique: "Accurate transport point but missed application-layer shedding.",
+        },
+        {
+          question_id: 3,
+          question: "How do you safely drain a stateful Kubernetes node?",
+          answer: "Use PodDisruptionBudgets and kubectl drain with grace periods.",
+          score: 60.0,
+          critique: "Brief; missed preStop hooks and connection draining.",
+        },
+      ],
+      created_at: ts(6),
+    },
+  ];
+
   const jobs: EmployerJob[] = [
     {
       id: DEMO_JOB_BACKEND_ID,
@@ -734,6 +994,8 @@ export function buildDemoWorkspace(): DemoWorkspace {
         "Gemini API",
         "Docker",
       ],
+      pass_threshold: 70,
+      assessment_minutes: 12,
       is_active: true,
       applicant_count: backendCandidates.length,
       qualified_count: 5,
@@ -760,10 +1022,40 @@ export function buildDemoWorkspace(): DemoWorkspace {
         "Supabase",
         "REST APIs",
       ],
+      pass_threshold: 70,
+      assessment_minutes: 12,
       is_active: true,
       applicant_count: fullstackCandidates.length,
       qualified_count: 3,
       created_at: ts(36),
+    },
+    {
+      id: DEMO_JOB_DISTRIBUTED_ID,
+      employer_id: DEMO_EMPLOYER_ID,
+      company_name: DEMO_COMPANY_NAME,
+      title: "Staff Distributed Systems & Cloud Engineer",
+      department: "Core Infrastructure",
+      experience_level: "Staff / Principal",
+      location: "Remote (EU / US / APAC)",
+      salary_range: "$135k - $175k / yr",
+      employment_type: "Full-time",
+      calendly_url: null,
+      description:
+        "Architect multi-region distributed queues, Kubernetes control-plane operators, and deterministic rate-limiting gateways with strict SLOs and failure-mode observability.",
+      required_skills: [
+        "Go",
+        "Kubernetes",
+        "Kafka",
+        "PostgreSQL",
+        "gRPC",
+        "Terraform",
+      ],
+      pass_threshold: 70,
+      assessment_minutes: 12,
+      is_active: true,
+      applicant_count: distributedCandidates.length,
+      qualified_count: 4,
+      created_at: ts(30),
     },
   ];
 
@@ -781,6 +1073,13 @@ export function buildDemoWorkspace(): DemoWorkspace {
       company_name: DEMO_COMPANY_NAME,
       summary: makeSummary(fullstackCandidates),
       candidates: fullstackCandidates,
+    },
+    [DEMO_JOB_DISTRIBUTED_ID]: {
+      job_id: DEMO_JOB_DISTRIBUTED_ID,
+      job_title: "Staff Distributed Systems & Cloud Engineer",
+      company_name: DEMO_COMPANY_NAME,
+      summary: makeSummary(distributedCandidates),
+      candidates: distributedCandidates,
     },
   };
 

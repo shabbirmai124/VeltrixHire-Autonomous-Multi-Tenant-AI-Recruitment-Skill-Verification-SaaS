@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/ToastProvider";
+import { isSupabaseConfigured } from "@/lib/config";
 import { createClient } from "@/lib/supabase/client";
 
 export default function ResetPasswordPage() {
@@ -16,6 +17,12 @@ export default function ResetPasswordPage() {
   async function handleUpdatePassword(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    if (!isSupabaseConfigured()) {
+      setError(
+        "Password reset links require Supabase Auth configuration. Return to Sign In for local workspace access."
+      );
+      return;
+    }
     setLoading(true);
     try {
       const supabase = createClient();

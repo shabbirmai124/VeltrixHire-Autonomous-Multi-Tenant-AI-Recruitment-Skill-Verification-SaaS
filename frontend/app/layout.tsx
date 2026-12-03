@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DM_Sans, IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
-import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
+import { PageShell } from "@/components/PageShell";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { APP_NAME } from "@/lib/config";
 import "./globals.css";
@@ -46,10 +46,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           >
             <Navbar />
           </Suspense>
-          <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
-            {children}
-          </main>
-          <Footer />
+          <Suspense
+            fallback={
+              <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+                {children}
+              </main>
+            }
+          >
+            <PageShell>{children}</PageShell>
+          </Suspense>
         </ToastProvider>
       </body>
     </html>

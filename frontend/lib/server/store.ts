@@ -1,15 +1,33 @@
-import { buildDemoWorkspace } from "@/lib/server/demo-data";
+import crypto from "node:crypto";
+import { buildDemoWorkspace, DEMO_EMPLOYER_ID } from "@/lib/server/demo-data";
 import type { TechnicalQuestionInternal } from "@/lib/server/ai";
 import { deterministicEmbedding } from "@/lib/server/vector";
 import type {
   AITraceItem,
   ApplicationNote,
   ApplicationStage,
+  AuditLogItem,
   EmployerJob,
   LeaderboardCandidate,
   TeamMember,
   UpgradeRequestResult,
 } from "@/lib/types";
+
+export const DEMO_ACCOUNT_EMAIL = "demo@acmecloud.dev";
+export const DEMO_ACCOUNT_PASSWORD =
+  process.env.DEMO_ACCOUNT_PASSWORD?.trim() ||
+  crypto.randomBytes(16).toString("hex");
+
+export interface LocalEmployerAccount {
+  id: string;
+  employer_id: string;
+  email: string;
+  company_name: string;
+  role: "owner" | "recruiter" | "reviewer";
+  password_salt: string;
+  password_hash: string;
+  created_at: string;
+}
 
 export interface StoredJob extends EmployerJob {
   job_embedding: number[];
@@ -77,6 +95,7 @@ export interface StoredEmployer {
 
 export interface VeltrixMemoryStore {
   employers: Map<string, StoredEmployer>;
+  accounts: Map<string, LocalEmployerAccount>;
   jobs: Map<string, StoredJob>;
   applications: Map<string, StoredApplication>;
   assessments: Map<string, StoredAssessment>;
@@ -84,29 +103,87 @@ export interface VeltrixMemoryStore {
   traces: AITraceItem[];
   teamMembers: Map<string, TeamMember[]>;
   billingRequests: UpgradeRequestResult[];
+  auditLogs: AuditLogItem[];
 }
 
 declare global {
   var __veltrixMemoryStore: VeltrixMemoryStore | undefined;
 }
 
+function hashDemoPassword(password: string): { salt: string; hash: string } {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return { salt, hash };
+}
+
+function seedPendingQuestions(jobTitle: string): TechnicalQuestionInternal[] {
+  return [
+    {
+      id: 1,
+      question: `In a high-throughput ${jobTitle} service, how do you enforce backpressure and bounded queues without dropping critical state?`,
+      expected_concepts: [
+        "bounded queue",
+        "429 Retry-After",
+        "circuit breaker",
+        "durability",
+      ],
+    },
+    {
+      id: 2,
+      question:
+        "How do you design idempotency keys and database constraints so concurrent client retries never trigger duplicate side effects?",
+      expected_concepts: [
+        "idempotency key",
+        "unique index",
+        "transaction",
+        "retry",
+      ],
+    },
+    {
+      id: 3,
+      question:
+        "Describe how WAL durability, vector HNSW tuning, and defense-in-depth multi-tenant isolation fit together in production.",
+      expected_concepts: ["WAL", "pgvector", "HNSW", "RLS"],
+    },
+  ];
+}
+
 function seedMemoryStore(): VeltrixMemoryStore {
   const demo = buildDemoWorkspace();
   const employers = new Map<string, StoredEmployer>();
+  const accounts = new Map<string, LocalEmployerAccount>();
   const jobs = new Map<string, StoredJob>();
   const applications = new Map<string, StoredApplication>();
   const assessments = new Map<string, StoredAssessment>();
   const notes = new Map<string, ApplicationNote[]>();
   const teamMembers = new Map<string, TeamMember[]>();
+  const auditLogs: AuditLogItem[] = [];
+
+  const demoCreds = hashDemoPassword(DEMO_ACCOUNT_PASSWORD);
+  accounts.set(DEMO_ACCOUNT_EMAIL, {
+    id: DEMO_EMPLOYER_ID,
+    employer_id: DEMO_EMPLOYER_ID,
+    email: DEMO_ACCOUNT_EMAIL,
+    company_name: demo.company_name,
+    role: "owner",
+    password_salt: demoCreds.salt,
+    password_hash: demoCreds.hash,
+    created_at: new Date(Date.now() - 48 * 3600 * 1000).toISOString(),
+  });
+
+  const totalSeededApplicants = demo.jobs.reduce(
+    (acc, j) => acc + j.applicant_count,
+    0
+  );
 
   for (const job of demo.jobs) {
     employers.set(job.employer_id, {
       id: job.employer_id,
       company_name: job.company_name,
-      email: "talent@acmecloud.dev",
+      email: DEMO_ACCOUNT_EMAIL,
       plan_tier: "pro_monthly",
       max_screenings: 9999,
-      screenings_used: 10,
+      screenings_used: totalSeededApplicants,
       calendly_url: "https://calendly.com/acme-cloud/engineering-final",
     });
 
@@ -115,6 +192,8 @@ function seedMemoryStore(): VeltrixMemoryStore {
     )}\n${job.description}`;
     jobs.set(job.id, {
       ...job,
+      pass_threshold: job.pass_threshold ?? 70,
+      assessment_minutes: job.assessment_minutes ?? 12,
       job_embedding: deterministicEmbedding(embedInput),
     });
 
@@ -150,7 +229,28 @@ function seedMemoryStore(): VeltrixMemoryStore {
           created_at: c.created_at,
         });
 
-        if (c.assessment_status) {
+        const limitSecs = (job.assessment_minutes ?? 12) * 60;
+        if (c.assessment_status === "pending") {
+          assessments.set(c.id, {
+            application_id: c.id,
+            questions: seedPendingQuestions(job.title),
+            answers: [],
+            question_evaluations: [],
+            sandbox_language: "python",
+            sandbox_code: null,
+            sandbox_output: null,
+            assessment_started_at: null,
+            submitted_at: null,
+            time_limit_seconds: limitSecs,
+            time_taken_seconds: null,
+            tab_switches: 0,
+            paste_burst_count: 0,
+            overtime_flagged: false,
+            technical_score: 0,
+            grading_feedback: null,
+            status: "pending",
+          });
+        } else if (c.assessment_status) {
           assessments.set(c.id, {
             application_id: c.id,
             questions: c.question_evaluations.map((q) => ({
@@ -172,7 +272,7 @@ function seedMemoryStore(): VeltrixMemoryStore {
             sandbox_output: null,
             assessment_started_at: c.created_at,
             submitted_at: c.created_at,
-            time_limit_seconds: 720,
+            time_limit_seconds: limitSecs,
             time_taken_seconds: c.time_taken_seconds,
             tab_switches: c.tab_switches,
             paste_burst_count: c.paste_burst_count,
@@ -186,8 +286,45 @@ function seedMemoryStore(): VeltrixMemoryStore {
     }
   }
 
+  auditLogs.push(
+    {
+      id: "44444444-4444-4444-8444-444444444401",
+      employer_id: DEMO_EMPLOYER_ID,
+      actor_email: DEMO_ACCOUNT_EMAIL,
+      actor_role: "owner",
+      action: "job.created",
+      entity_type: "job",
+      entity_id: demo.jobs[0]?.id ?? null,
+      summary: "Published Senior Backend & AI Engineer role pipeline",
+      created_at: new Date(Date.now() - 47 * 3600 * 1000).toISOString(),
+    },
+    {
+      id: "44444444-4444-4444-8444-444444444402",
+      employer_id: DEMO_EMPLOYER_ID,
+      actor_email: DEMO_ACCOUNT_EMAIL,
+      actor_role: "owner",
+      action: "candidate.stage_changed",
+      entity_type: "application",
+      entity_id: "22222222-2222-4222-8222-222222222201",
+      summary: "Shortlisted Arif Hasan after 94.0 composite score verification",
+      created_at: new Date(Date.now() - 20 * 3600 * 1000).toISOString(),
+    },
+    {
+      id: "44444444-4444-4444-8444-444444444403",
+      employer_id: DEMO_EMPLOYER_ID,
+      actor_email: DEMO_ACCOUNT_EMAIL,
+      actor_role: "owner",
+      action: "workspace.settings_updated",
+      entity_type: "workspace",
+      entity_id: DEMO_EMPLOYER_ID,
+      summary: "Configured auto-booking calendar link for scores >= 80",
+      created_at: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
+    }
+  );
+
   return {
     employers,
+    accounts,
     jobs,
     applications,
     assessments,
@@ -195,6 +332,7 @@ function seedMemoryStore(): VeltrixMemoryStore {
     traces: [],
     teamMembers,
     billingRequests: [],
+    auditLogs,
   };
 }
 
@@ -202,6 +340,11 @@ export function getMemoryStore(): VeltrixMemoryStore {
   if (!globalThis.__veltrixMemoryStore) {
     globalThis.__veltrixMemoryStore = seedMemoryStore();
   }
+  return globalThis.__veltrixMemoryStore;
+}
+
+export function resetMemoryStore(): VeltrixMemoryStore {
+  globalThis.__veltrixMemoryStore = seedMemoryStore();
   return globalThis.__veltrixMemoryStore;
 }
 

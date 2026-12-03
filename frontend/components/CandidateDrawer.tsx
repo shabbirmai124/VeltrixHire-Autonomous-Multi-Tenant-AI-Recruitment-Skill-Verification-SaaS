@@ -18,6 +18,7 @@ import {
 import { SlideOverDrawer } from "@/components/ui/SlideOverDrawer";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ApiError, apiRequest } from "@/lib/api";
+import { sanitizeExternalUrl } from "@/lib/url";
 import type {
   ApplicationNote,
   ApplicationStage,
@@ -46,8 +47,14 @@ export function CandidateDrawer({
   const [updatingStage, setUpdatingStage] = useState<ApplicationStage | null>(
     null
   );
-  const [notes, setNotes] = useState<ApplicationNote[]>([]);
-  const [noteInput, setNoteInput] = useState("");
+  const [notesState, setNotesState] = useState<{
+    candidateId: string | null;
+    items: ApplicationNote[];
+  }>({ candidateId: null, items: [] });
+  const [noteDraft, setNoteDraft] = useState<{
+    candidateId: string | null;
+    text: string;
+  }>({ candidateId: null, text: "" });
   const [savingNote, setSavingNote] = useState(false);
 
   const candidateId = candidate?.id ?? null;
@@ -61,9 +68,15 @@ export function CandidateDrawer({
       auth: true,
     })
       .then((rows) => {
-        if (active) setNotes(rows);
+        if (active) {
+          setNotesState({ candidateId, items: rows });
+        }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) {
+          setNotesState({ candidateId, items: [] });
+        }
+      });
 
     return () => {
       active = false;
@@ -73,6 +86,10 @@ export function CandidateDrawer({
   if (!candidate) {
     return null;
   }
+
+  const notes = notesState.candidateId === candidate.id ? notesState.items : [];
+  const noteInput = noteDraft.candidateId === candidate.id ? noteDraft.text : "";
+  const safeProfileUrl = sanitizeExternalUrl(candidate.linkedin_github_url);
 
   async function handleDownload() {
     if (!onDownloadResume || !candidate) return;
@@ -107,8 +124,12 @@ export function CandidateDrawer({
           body: JSON.stringify({ note: noteInput.trim() }),
         }
       );
-      setNotes((prev) => [created, ...prev]);
-      setNoteInput("");
+      setNotesState((prev) => ({
+        candidateId: candidate.id,
+        items:
+          prev.candidateId === candidate.id ? [created, ...prev.items] : [created],
+      }));
+      setNoteDraft({ candidateId: candidate.id, text: "" });
       pushToast("Team review note saved.", "success");
     } catch (err) {
       pushToast(
@@ -191,11 +212,11 @@ export function CandidateDrawer({
               </button>
             )}
 
-            {candidate.linkedin_github_url && (
+            {safeProfileUrl && (
               <a
-                href={candidate.linkedin_github_url}
+                href={safeProfileUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 Profile
@@ -353,7 +374,9 @@ export function CandidateDrawer({
             >
               <input
                 value={noteInput}
-                onChange={(e) => setNoteInput(e.target.value)}
+                onChange={(e) =>
+                  setNoteDraft({ candidateId: candidate.id, text: e.target.value })
+                }
                 placeholder="Add reviewer note for your hiring team..."
                 className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
               />

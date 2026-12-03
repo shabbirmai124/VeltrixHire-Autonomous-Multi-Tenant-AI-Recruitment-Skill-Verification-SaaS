@@ -23,20 +23,76 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
 
   const isSignup = mode === "signup";
 
+  async function handleDemoWorkspaceLogin() {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setLoading(true);
+    try {
+      const response = await fetch("/api/auth/local", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+        body: JSON.stringify({ action: "demo" }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        detail?: string;
+      };
+      if (!response.ok) {
+        setErrorMessage(
+          payload.detail ?? "Could not launch demo workspace session."
+        );
+        return;
+      }
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Could not launch demo workspace session."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (!supabaseConfigured) {
-      setErrorMessage(
-        "Supabase credentials are not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to your environment."
-      );
-      return;
-    }
-
     setLoading(true);
     try {
+      if (!supabaseConfigured) {
+        const response = await fetch("/api/auth/local", {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          body: JSON.stringify({
+            action: isSignup ? "signup" : "login",
+            email: email.trim(),
+            password,
+            companyName: companyName.trim() || undefined,
+          }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          detail?: string;
+        };
+        if (!response.ok) {
+          setErrorMessage(payload.detail ?? "Authentication request failed.");
+          return;
+        }
+        router.push("/dashboard");
+        router.refresh();
+        return;
+      }
+
       const supabase = createClient();
 
       if (isSignup) {
@@ -100,16 +156,20 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
       </p>
 
       {!supabaseConfigured && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-          <span>
-            Supabase is not configured in this environment. You can still inspect
-            the full{" "}
-            <Link href="/demo" className="font-medium underline">
-              interactive demo workspace
-            </Link>{" "}
-            without signing in.
-          </span>
+        <div className="mt-5 space-y-3 rounded-md border border-blue-200 bg-blue-50/70 p-3.5 text-xs leading-relaxed text-slate-800">
+          <p>
+            Local workspace authentication is active (HTTP-only signed session).
+            Create an employer account below or launch the seeded Acme Cloud
+            Systems workspace immediately.
+          </p>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void handleDemoWorkspaceLogin()}
+            className="inline-flex w-full items-center justify-center rounded-md border border-blue-700 bg-white px-3 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-50 disabled:opacity-60"
+          >
+            Enter Seeded Demo Workspace (Acme Cloud Systems)
+          </button>
         </div>
       )}
 

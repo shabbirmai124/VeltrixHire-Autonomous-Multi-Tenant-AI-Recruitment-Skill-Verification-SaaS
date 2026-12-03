@@ -24,6 +24,8 @@ export interface EmployerJob {
   calendly_url: string | null;
   description: string;
   required_skills: string[];
+  pass_threshold?: number;
+  assessment_minutes?: number;
   is_active: boolean;
   applicant_count: number;
   qualified_count: number;
@@ -41,6 +43,8 @@ export interface PublicJob {
   employment_type: string;
   description: string;
   required_skills: string[];
+  pass_threshold?: number;
+  assessment_minutes?: number;
   is_active: boolean;
   created_at: string;
 }
@@ -98,6 +102,11 @@ export interface LeaderboardCandidate {
   created_at: string;
 }
 
+export interface TalentPoolCandidate extends LeaderboardCandidate {
+  job_id: string;
+  job_title: string;
+}
+
 export interface LeaderboardSummary {
   total_applied: number;
   passed_cv_gate: number;
@@ -131,6 +140,9 @@ export interface AssessmentLobbyData {
   tab_switches: number;
   paste_burst_count: number;
   questions: SanitizedQuestion[];
+  sandbox_language?: string | null;
+  sandbox_code?: string | null;
+  sandbox_output?: string | null;
   technical_score: number | null;
   final_score: number | null;
 }
@@ -204,6 +216,18 @@ export interface ApplicationNote {
   created_at: string;
 }
 
+export interface AuditLogItem {
+  id: string;
+  employer_id: string;
+  actor_email: string;
+  actor_role: string;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  summary: string;
+  created_at: string;
+}
+
 export interface AITraceItem {
   id: string;
   operation: string;
@@ -222,6 +246,15 @@ export interface ScoreBucket {
   count: number;
 }
 
+export interface AnalyticsJobBreakdown {
+  job_id: string;
+  title: string;
+  applicant_count: number;
+  qualified_count: number;
+  shortlisted_count: number;
+  avg_final_score: number;
+}
+
 export interface AnalyticsOverview {
   total_jobs: number;
   active_jobs: number;
@@ -235,7 +268,10 @@ export interface AnalyticsOverview {
   avg_ai_latency_ms: number;
   total_ai_tokens: number;
   total_estimated_cost_usd: number;
+  clean_sessions_count?: number;
+  flagged_sessions_count?: number;
   score_distribution: ScoreBucket[];
+  job_breakdown?: AnalyticsJobBreakdown[];
   recent_traces: AITraceItem[];
   langfuse_enabled: boolean;
   e2b_enabled: boolean;

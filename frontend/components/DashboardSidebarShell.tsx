@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -102,7 +102,7 @@ function getBreadcrumbs(pathname: string): Array<{ label: string; href: string }
   return crumbs;
 }
 
-export function DashboardSidebarShell({ children }: { children: ReactNode }) {
+function DashboardSidebarShellInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -262,5 +262,21 @@ export function DashboardSidebarShell({ children }: { children: ReactNode }) {
         </div>
       </div>
     </div>
+  );
+}
+
+export function DashboardSidebarShell({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen w-full bg-canvas">
+          <div className="mx-auto w-full max-w-6xl px-4 py-7 sm:px-8">
+            {children}
+          </div>
+        </div>
+      }
+    >
+      <DashboardSidebarShellInner>{children}</DashboardSidebarShellInner>
+    </Suspense>
   );
 }

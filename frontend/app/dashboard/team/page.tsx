@@ -107,6 +107,29 @@ export default function TeamSettingsPage() {
     }
   }
 
+  async function handleUpdateMemberRole(
+    id: string,
+    role: "recruiter" | "reviewer"
+  ) {
+    try {
+      const updated = await apiRequest<TeamMember>(
+        `/api/v1/team/members/${id}`,
+        {
+          method: "PATCH",
+          auth: true,
+          body: JSON.stringify({ role }),
+        }
+      );
+      setMembers((prev) => prev.map((m) => (m.id === id ? updated : m)));
+      pushToast(`Updated ${updated.email} to ${updated.role}.`, "success");
+    } catch (err) {
+      pushToast(
+        err instanceof ApiError ? err.detail : "Could not update member role.",
+        "error"
+      );
+    }
+  }
+
   async function handleRemoveMember(id: string) {
     try {
       await apiRequest(`/api/v1/team/members/${id}`, {
@@ -270,23 +293,39 @@ export default function TeamSettingsPage() {
               {members.map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between py-2.5"
+                  className="flex items-center justify-between gap-2 py-2.5"
                 >
-                  <div>
-                    <p className="font-medium text-slate-950">{m.email}</p>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-950">{m.email}</p>
                     <p className="text-slate-500">
                       {m.role} · {m.status}
                     </p>
                   </div>
                   {isOwner && (
-                    <button
-                      type="button"
-                      onClick={() => void handleRemoveMember(m.id)}
-                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-700"
-                      aria-label={`Remove ${m.email}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <select
+                        value={m.role === "recruiter" ? "recruiter" : "reviewer"}
+                        aria-label={`Role for ${m.email}`}
+                        onChange={(e) =>
+                          void handleUpdateMemberRole(
+                            m.id,
+                            e.target.value as "recruiter" | "reviewer"
+                          )
+                        }
+                        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-blue-700 focus:outline-none"
+                      >
+                        <option value="reviewer">Reviewer</option>
+                        <option value="recruiter">Recruiter</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => void handleRemoveMember(m.id)}
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-700"
+                        aria-label={`Remove ${m.email}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}

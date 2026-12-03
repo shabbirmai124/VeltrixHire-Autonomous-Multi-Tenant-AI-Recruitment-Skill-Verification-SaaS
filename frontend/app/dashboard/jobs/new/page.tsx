@@ -23,6 +23,8 @@ export default function CreateJobPage() {
   const [skillsInput, setSkillsInput] = useState("");
   const [roughBullets, setRoughBullets] = useState("");
   const [description, setDescription] = useState("");
+  const [passThreshold, setPassThreshold] = useState(70);
+  const [assessmentMinutes, setAssessmentMinutes] = useState(12);
 
   const [polishing, setPolishing] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -97,6 +99,8 @@ export default function CreateJobPage() {
           calendly_url: calendlyUrl.trim() || null,
           description: description.trim(),
           required_skills: skills,
+          pass_threshold: passThreshold,
+          assessment_minutes: assessmentMinutes,
         }),
       });
       pushToast("Role published with semantic vector target.", "success");
@@ -243,6 +247,51 @@ export default function CreateJobPage() {
               placeholder="https://calendly.com/your-team/technical-interview"
               className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
             />
+          </div>
+
+          <div className="grid gap-4 rounded-md border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
+            <div>
+              <div className="flex items-center justify-between text-xs font-medium text-slate-700">
+                <label htmlFor="new-pass-threshold">Resume pass gate</label>
+                <span className="font-mono tabular-nums font-semibold text-slate-950">
+                  {passThreshold} / 100
+                </span>
+              </div>
+              <input
+                id="new-pass-threshold"
+                type="range"
+                min={50}
+                max={90}
+                step={5}
+                value={passThreshold}
+                onChange={(e) => setPassThreshold(Number(e.target.value))}
+                className="mt-2 w-full accent-blue-700"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Minimum hybrid alignment score required to unlock assessment.
+              </p>
+            </div>
+            <div>
+              <div className="flex items-center justify-between text-xs font-medium text-slate-700">
+                <label htmlFor="new-assess-minutes">Verification window</label>
+                <span className="font-mono tabular-nums font-semibold text-slate-950">
+                  {assessmentMinutes} min
+                </span>
+              </div>
+              <input
+                id="new-assess-minutes"
+                type="range"
+                min={5}
+                max={30}
+                step={1}
+                value={assessmentMinutes}
+                onChange={(e) => setAssessmentMinutes(Number(e.target.value))}
+                className="mt-2 w-full accent-blue-700"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Server-enforced countdown timer for candidates.
+              </p>
+            </div>
           </div>
 
           {/* Description Drafter */}

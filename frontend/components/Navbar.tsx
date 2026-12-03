@@ -6,8 +6,13 @@ import { APP_NAME } from "@/lib/config";
 
 export function Navbar() {
   const pathname = usePathname();
+  const isDashboard = pathname.startsWith("/dashboard");
   const isAssessment = pathname.startsWith("/assessment");
   const isCandidateJobPage = pathname.startsWith("/jobs/");
+
+  if (isDashboard) {
+    return null;
+  }
 
   if (isAssessment) {
     return (

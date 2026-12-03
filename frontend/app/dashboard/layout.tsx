@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
+import { DashboardSidebarShell } from "@/components/DashboardSidebarShell";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  return <div className="space-y-6">{children}</div>;
+  return <DashboardSidebarShell>{children}</DashboardSidebarShell>;
 }

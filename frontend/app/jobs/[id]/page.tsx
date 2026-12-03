@@ -22,6 +22,7 @@ import { ScoreBadge } from "@/components/ui/ScoreBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ApiError, apiRequest } from "@/lib/api";
+import { sanitizeExternalUrl } from "@/lib/url";
 import type { ApplicationApplyResult, PublicJob } from "@/lib/types";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -46,6 +47,7 @@ function PublicJobApplyContent() {
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [consentAccepted, setConsentAccepted] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
@@ -120,6 +122,21 @@ function PublicJobApplyContent() {
       return;
     }
 
+    if (!consentAccepted) {
+      setSubmitError(
+        "Please acknowledge the AI-assisted screening notice and Privacy Policy before submitting."
+      );
+      return;
+    }
+
+    const trimmedProfileUrl = linkedinUrl.trim();
+    if (trimmedProfileUrl && !sanitizeExternalUrl(trimmedProfileUrl)) {
+      setSubmitError(
+        "Profile URL must be a valid http:// or https:// web address."
+      );
+      return;
+    }
+
     setStepIndex(0);
     setSubmitting(true);
     try {
@@ -127,7 +144,7 @@ function PublicJobApplyContent() {
       formData.append("file", file);
       formData.append("candidate_name", fullName.trim());
       formData.append("candidate_email", email.trim());
-      formData.append("linkedin_github_url", linkedinUrl.trim());
+      formData.append("linkedin_github_url", trimmedProfileUrl);
 
       const response = await apiRequest<ApplicationApplyResult>(
         `/api/v1/jobs/${jobId}/apply`,
@@ -287,9 +304,12 @@ function PublicJobApplyContent() {
           {result.qualified_for_assessment && result.assessment_url ? (
             <div className="border-t border-slate-200 pt-6 space-y-4">
               <p className="text-sm leading-relaxed text-slate-700">
-                Your profile cleared the 70+ alignment threshold. Complete your
-                personalized <strong>12-minute technical verification</strong> (3
-                scenarios tailored to your resume) to finalize your ranking.
+                Your profile cleared the {job.pass_threshold ?? 70}+ alignment
+                threshold. Complete your personalized{" "}
+                <strong>
+                  {job.assessment_minutes ?? 12}-minute technical verification
+                </strong>{" "}
+                (3 scenarios tailored to your resume) to finalize your ranking.
               </p>
               <div className="flex flex-wrap items-center gap-4">
                 <Link
@@ -444,6 +464,43 @@ function PublicJobApplyContent() {
                       </p>
                     </>
                   )}
+                </label>
+              </div>
+
+              <div className="rounded-md border border-slate-200 bg-slate-50/80 p-3.5">
+                <label className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={consentAccepted}
+                    onChange={(e) => setConsentAccepted(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-700"
+                  />
+                  <span>
+                    I consent to {job.company_name} evaluating my resume and
+                    optional{" "}
+                    <strong>
+                      {job.assessment_minutes ?? 12}-minute technical
+                      verification
+                    </strong>{" "}
+                    (which logs tab-focus changes and large text pastes for
+                    integrity verification, with final hiring decisions reviewed
+                    by humans) under the{" "}
+                    <Link
+                      href="/privacy"
+                      className="font-medium text-blue-700 underline underline-offset-2"
+                    >
+                      Privacy Policy
+                    </Link>{" "}
+                    and{" "}
+                    <Link
+                      href="/terms"
+                      className="font-medium text-blue-700 underline underline-offset-2"
+                    >
+                      Terms of Service
+                    </Link>
+                    .
+                  </span>
                 </label>
               </div>
 

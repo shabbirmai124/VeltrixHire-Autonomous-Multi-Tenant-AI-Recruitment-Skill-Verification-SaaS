@@ -55,4 +55,18 @@ describe("code sandbox syntax verification", () => {
       (err: unknown) => err instanceof SandboxValidationError
     );
   });
+
+  it("ignores unmatched delimiters in comments and multiline Python docstrings", async () => {
+    const pyRes = await executeCandidateCode(
+      "python",
+      'def normalize(s: str) -> str:\n    """\n    Normalize payload: ensure unmatched ( [ { in docstring\n    and line ending with colon if missed: do not trip syntax\n    """\n    # comment with unmatched )\n    return s.strip()'
+    );
+    assert.equal(pyRes.syntax_valid, true);
+
+    const tsRes = await executeCandidateCode(
+      "typescript",
+      "// unmatched [ and (\nexport function ping(): string {\n  /* unmatched } */\n  return 'ok';\n}"
+    );
+    assert.equal(tsRes.syntax_valid, true);
+  });
 });

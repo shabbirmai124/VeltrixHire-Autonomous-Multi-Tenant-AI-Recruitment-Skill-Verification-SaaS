@@ -4,6 +4,21 @@
   --font-display: var(--font-plus-jakarta);
   --font-sans: var(--font-dm-sans);
   --font-mono: var(--font-ibm-plex-mono);
+
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f1f5f9;
+  --color-ink: #0f172a;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748b;
+  --color-ink-inverse: #f8fafc;
+  --color-ink-inverse-muted: #94a3b8;
+  --color-hairline: #e2e8f0;
+  --color-hairline-strong: #cbd5e1;
+  --color-brand: #1d4ed8;
+  --color-brand-hover: #1e40af;
+  --color-brand-tint: #eff6ff;
+  --color-navy: #0a2540;
 }
 
 :root {

@@ -99,4 +99,30 @@ describe("resume ingestion and document validation", () => {
     assert.equal(extracted.fileExt, "docx");
     assert.ok(extracted.rawText.includes("Distributed Systems"));
   });
+
+  it("caps ZIP/DOCX decompression to prevent decompression bombs", async () => {
+    const zlib = await import("node:zlib");
+    const hugeZeros = Buffer.alloc(11 * 1024 * 1024, 0x41);
+    const deflated = zlib.deflateRawSync(hugeZeros);
+    const fileName = Buffer.from("word/document.xml", "utf8");
+    const localHeader = Buffer.alloc(30 + fileName.length);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(8, 8); // deflate
+    localHeader.writeUInt32LE(deflated.length, 18);
+    localHeader.writeUInt32LE(hugeZeros.length, 22);
+    localHeader.writeUInt16LE(fileName.length, 26);
+    fileName.copy(localHeader, 30);
+
+    const zipBomb = Buffer.concat([localHeader, deflated]);
+    assert.throws(
+      () =>
+        extractResumeDocument(
+          "bomb.docx",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          zipBomb
+        ),
+      (err: unknown) => err instanceof ResumeValidationError
+    );
+  });
 });

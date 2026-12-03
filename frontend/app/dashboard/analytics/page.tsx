@@ -117,29 +117,69 @@ export default function AnalyticsPage() {
             </div>
           </div>
 
-          {/* Score Distribution */}
-          <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
-            <h2 className="text-sm font-semibold text-slate-950">
-              Composite score distribution
-            </h2>
-            <div className="space-y-3">
-              {data.score_distribution.map((bucket) => {
-                const pct = Math.round((bucket.count / maxBucket) * 100);
-                return (
-                  <div key={bucket.label} className="space-y-1">
-                    <div className="flex justify-between font-mono tabular-nums text-xs text-slate-600">
-                      <span>{bucket.label} pts</span>
-                      <span>{bucket.count} candidates</span>
+          {/* Score Distribution & Integrity Summary */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+              <h2 className="text-sm font-semibold text-slate-950">
+                Composite score distribution
+              </h2>
+              <div className="space-y-3">
+                {data.score_distribution.map((bucket) => {
+                  const pct = Math.round((bucket.count / maxBucket) * 100);
+                  return (
+                    <div key={bucket.label} className="space-y-1">
+                      <div className="flex justify-between font-mono tabular-nums text-xs text-slate-600">
+                        <span>{bucket.label} pts</span>
+                        <span>{bucket.count} candidates</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded bg-slate-100">
+                        <div
+                          className="h-full rounded bg-blue-700 transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded bg-slate-100">
-                      <div
-                        className="h-full rounded bg-blue-700 transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+              <h2 className="text-sm font-semibold text-slate-950">
+                Integrity &amp; role conversion funnel
+              </h2>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-md border border-emerald-200 bg-emerald-50/60 p-3">
+                  <p className="text-emerald-800">Clean verified sessions</p>
+                  <p className="mt-1 font-mono tabular-nums text-xl font-semibold text-emerald-900">
+                    {data.clean_sessions_count ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-md border border-amber-200 bg-amber-50/60 p-3">
+                  <p className="text-amber-800">Flagged integrity events</p>
+                  <p className="mt-1 font-mono tabular-nums text-xl font-semibold text-amber-900">
+                    {data.flagged_sessions_count ?? 0}
+                  </p>
+                </div>
+              </div>
+              {data.job_breakdown && data.job_breakdown.length > 0 && (
+                <div className="divide-y divide-slate-200 border-t border-slate-200 pt-2 text-xs">
+                  {data.job_breakdown.map((jb) => (
+                    <div
+                      key={jb.job_id}
+                      className="flex items-center justify-between gap-3 py-2"
+                    >
+                      <span className="truncate font-medium text-slate-900">
+                        {jb.title}
+                      </span>
+                      <span className="shrink-0 font-mono tabular-nums text-slate-600">
+                        {jb.applicant_count} applied · {jb.shortlisted_count}{" "}
+                        shortlisted · {jb.avg_final_score} avg
+                      </span>
                     </div>
-                  </div>
-                );
-              })}
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

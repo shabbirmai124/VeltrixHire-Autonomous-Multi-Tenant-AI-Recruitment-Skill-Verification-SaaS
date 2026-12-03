@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Copy,
@@ -11,10 +11,12 @@ import {
   Kanban,
   ListOrdered,
   Search,
+  Settings,
   Users,
   X,
 } from "lucide-react";
 import { CandidateDrawer } from "@/components/CandidateDrawer";
+import { JobEditDrawer } from "@/components/JobEditDrawer";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import {
   IntegrityBadge,
@@ -24,8 +26,10 @@ import {
 import { LeaderboardSkeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ApiError, apiRequest, downloadAuthenticatedCsv } from "@/lib/api";
+import { sanitizeExternalUrl } from "@/lib/url";
 import type {
   ApplicationStage,
+  EmployerJob,
   LeaderboardCandidate,
   LeaderboardData,
   SemanticSearchMatch,
@@ -34,10 +38,12 @@ import type {
 
 function EmployerJobLeaderboardContent() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const jobId = params.id;
   const { pushToast } = useToast();
 
   const [board, setBoard] = useState<LeaderboardData | null>(null);
+  const [editingJob, setEditingJob] = useState<EmployerJob | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
@@ -138,12 +144,42 @@ function EmployerJobLeaderboardContent() {
         `/api/v1/applications/${candidateId}/resume-url`,
         { auth: true }
       );
-      window.open(res.signed_url, "_blank", "noopener,noreferrer");
+      const safeUrl = sanitizeExternalUrl(res.signed_url);
+      if (!safeUrl) {
+        pushToast("Invalid or unsafe signed resume URL.", "error");
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = safeUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
     } catch (err) {
       pushToast(
         err instanceof ApiError
           ? err.detail
           : "Could not create signed download link.",
+        "error"
+      );
+    }
+  }
+
+  async function handleOpenEditDrawer() {
+    try {
+      const jobs = await apiRequest<EmployerJob[]>("/api/v1/jobs", {
+        auth: true,
+      });
+      const matched = jobs.find((j) => j.id === jobId) ?? null;
+      if (!matched) {
+        pushToast("Could not locate job details to configure.", "error");
+        return;
+      }
+      setEditingJob(matched);
+    } catch (err) {
+      pushToast(
+        err instanceof ApiError ? err.detail : "Could not load job settings.",
         "error"
       );
     }
@@ -204,6 +240,14 @@ function EmployerJobLeaderboardContent() {
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleOpenEditDrawer()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+          >
+            <Settings className="h-3.5 w-3.5" />
+            Configure role
+          </button>
           <button
             type="button"
             onClick={() => void handleExportCsv()}
@@ -440,6 +484,21 @@ function EmployerJobLeaderboardContent() {
             onClose={() => setSelectedCandidate(null)}
             onDownloadResume={handleDownloadResume}
             onStageChange={handleStageChange}
+          />
+
+          <JobEditDrawer
+            job={editingJob}
+            onClose={() => setEditingJob(null)}
+            onUpdated={(updated) => {
+              setBoard((prev) =>
+                prev ? { ...prev, job_title: updated.title } : prev
+              );
+              setEditingJob(null);
+            }}
+            onDeleted={() => {
+              router.push("/dashboard");
+              router.refresh();
+            }}
           />
         </>
       )}
