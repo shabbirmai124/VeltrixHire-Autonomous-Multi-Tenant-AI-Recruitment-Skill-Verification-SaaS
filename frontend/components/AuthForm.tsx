@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
@@ -15,19 +15,25 @@ interface AuthFormProps {
 
 export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
   const router = useRouter();
+  const inFlightRef = useRef(false);
   const [companyName, setCompanyName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const isSignup = mode === "signup";
 
   async function handleDemoWorkspaceLogin() {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setErrorMessage(null);
+    setErrorStatus(null);
     setSuccessMessage(null);
     setLoading(true);
+    let navigating = false;
     try {
       const response = await fetch("/api/auth/local", {
         method: "POST",
@@ -43,6 +49,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
         token?: string;
       };
       if (!response.ok) {
+        setErrorStatus(response.status);
         setErrorMessage(
           payload.detail ?? "Could not launch demo workspace session."
         );
@@ -51,6 +58,8 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
       if (payload.token) {
         setStoredLocalToken(payload.token);
       }
+      navigating = true;
+      setSuccessMessage("Demo session ready — opening workspace...");
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
@@ -60,16 +69,23 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           : "Could not launch demo workspace session."
       );
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        inFlightRef.current = false;
+        setLoading(false);
+      }
     }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setErrorMessage(null);
+    setErrorStatus(null);
     setSuccessMessage(null);
 
     setLoading(true);
+    let navigating = false;
     try {
       if (!supabaseConfigured) {
         const response = await fetch("/api/auth/local", {
@@ -91,12 +107,19 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           token?: string;
         };
         if (!response.ok) {
+          setErrorStatus(response.status);
           setErrorMessage(payload.detail ?? "Authentication request failed.");
           return;
         }
         if (payload.token) {
           setStoredLocalToken(payload.token);
         }
+        navigating = true;
+        setSuccessMessage(
+          isSignup
+            ? "Account created — opening your workspace..."
+            : "Signed in — opening your workspace..."
+        );
         router.push("/dashboard");
         router.refresh();
         return;
@@ -122,6 +145,8 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
         }
 
         if (data.session) {
+          navigating = true;
+          setSuccessMessage("Account created — opening your workspace...");
           router.push("/dashboard");
           router.refresh();
           return;
@@ -141,6 +166,8 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           return;
         }
 
+        navigating = true;
+        setSuccessMessage("Signed in — opening your workspace...");
         router.push("/dashboard");
         router.refresh();
       }
@@ -149,7 +176,10 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
         err instanceof Error ? err.message : "Authentication request failed."
       );
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        inFlightRef.current = false;
+        setLoading(false);
+      }
     }
   }
 
@@ -164,12 +194,12 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           : "Access your hiring pipelines and ranked candidate leaderboards."}
       </p>
 
-      {!supabaseConfigured && (
+      {!supabaseConfigured && !isSignup && (
         <div className="mt-5 space-y-3 rounded-md border border-blue-200 bg-blue-50/70 p-3.5 text-xs leading-relaxed text-slate-800">
           <p>
             Local workspace authentication is active (HTTP-only signed session).
-            Create an employer account below or launch the seeded Acme Cloud
-            Systems workspace immediately.
+            Sign in below or launch the seeded Acme Cloud Systems demo workspace
+            immediately.
           </p>
           <button
             type="button"
@@ -188,7 +218,17 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           className="mt-5 flex items-start gap-2.5 rounded-md border border-rose-200 bg-rose-50 p-3.5 text-xs leading-relaxed text-rose-900"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
-          <span>{errorMessage}</span>
+          <div className="space-y-1">
+            <p>{errorMessage}</p>
+            {isSignup && errorStatus === 409 && (
+              <Link
+                href="/login"
+                className="inline-block font-semibold text-rose-800 underline underline-offset-4 hover:text-rose-950"
+              >
+                Go to Sign in →
+              </Link>
+            )}
+          </div>
         </div>
       )}
 
