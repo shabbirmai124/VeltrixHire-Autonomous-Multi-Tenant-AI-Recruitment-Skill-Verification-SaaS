@@ -1,0 +1,1 @@
+"""VeltrixHire FastAPI backend package."""
