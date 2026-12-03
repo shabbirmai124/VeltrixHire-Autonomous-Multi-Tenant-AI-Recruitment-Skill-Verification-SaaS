@@ -24,8 +24,6 @@ export interface EmployerJob {
   calendly_url: string | null;
   description: string;
   required_skills: string[];
-  pass_threshold?: number;
-  assessment_minutes?: number;
   is_active: boolean;
   applicant_count: number;
   qualified_count: number;
@@ -43,8 +41,6 @@ export interface PublicJob {
   employment_type: string;
   description: string;
   required_skills: string[];
-  pass_threshold?: number;
-  assessment_minutes?: number;
   is_active: boolean;
   created_at: string;
 }
@@ -102,12 +98,6 @@ export interface LeaderboardCandidate {
   created_at: string;
 }
 
-export interface TalentPoolCandidate extends LeaderboardCandidate {
-  job_id: string;
-  job_title: string;
-  department: string;
-}
-
 export interface LeaderboardSummary {
   total_applied: number;
   passed_cv_gate: number;
@@ -143,9 +133,6 @@ export interface AssessmentLobbyData {
   questions: SanitizedQuestion[];
   technical_score: number | null;
   final_score: number | null;
-  sandbox_language?: string | null;
-  sandbox_code?: string | null;
-  sandbox_output?: string | null;
 }
 
 export interface AssessmentStartData {
@@ -217,18 +204,6 @@ export interface ApplicationNote {
   created_at: string;
 }
 
-export interface AuditLogItem {
-  id: string;
-  employer_id: string;
-  actor_email: string;
-  actor_role: string;
-  action: string;
-  entity_type: string;
-  entity_id: string | null;
-  summary: string;
-  created_at: string;
-}
-
 export interface AITraceItem {
   id: string;
   operation: string;
@@ -247,18 +222,6 @@ export interface ScoreBucket {
   count: number;
 }
 
-export interface JobAnalyticsBreakdown {
-  job_id: string;
-  title: string;
-  department: string;
-  is_active: boolean;
-  total_applicants: number;
-  passed_cv_gate: number;
-  completed_assessments: number;
-  shortlisted_count: number;
-  avg_final_score: number;
-}
-
 export interface AnalyticsOverview {
   total_jobs: number;
   active_jobs: number;
@@ -272,9 +235,6 @@ export interface AnalyticsOverview {
   avg_ai_latency_ms: number;
   total_ai_tokens: number;
   total_estimated_cost_usd: number;
-  clean_sessions_count?: number;
-  flagged_sessions_count?: number;
-  job_breakdown?: JobAnalyticsBreakdown[];
   score_distribution: ScoreBucket[];
   recent_traces: AITraceItem[];
   langfuse_enabled: boolean;
@@ -313,5 +273,4 @@ export interface DemoWorkspace {
   read_only: boolean;
   jobs: EmployerJob[];
   leaderboards: Record<string, LeaderboardData>;
-  notes?: Record<string, ApplicationNote[]>;
 }

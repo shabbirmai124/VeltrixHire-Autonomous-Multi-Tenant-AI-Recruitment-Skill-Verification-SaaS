@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DM_Sans, IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
-import { PageShell } from "@/components/PageShell";
+import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { APP_NAME } from "@/lib/config";
@@ -28,19 +28,7 @@ const ibmPlexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: `${APP_NAME} — Technical Screening & Candidate Verification`,
   description:
-    "Autonomous multi-tenant technical recruiting and live skill-verification platform with structured PDF/DOCX resume parsing, semantic matching, and timed proctored assessments.",
-  openGraph: {
-    title: `${APP_NAME} — Technical Screening & Candidate Verification`,
-    description:
-      "Autonomous multi-tenant technical recruiting and live skill-verification platform with structured PDF/DOCX resume parsing, semantic matching, and timed proctored assessments.",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${APP_NAME} — Technical Screening & Candidate Verification`,
-    description:
-      "Autonomous multi-tenant technical recruiting and live skill-verification platform with structured PDF/DOCX resume parsing, semantic matching, and timed proctored assessments.",
-  },
+    "Multi-tenant engineering hiring platform with structured resume parsing, semantic matching, and timed technical assessments.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -49,18 +37,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${plusJakarta.variable} ${dmSans.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-canvas text-ink font-sans antialiased selection:bg-brand-tint selection:text-brand">
+      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900">
         <ToastProvider>
           <Suspense
             fallback={
-              <header className="h-[65px] border-b border-hairline bg-surface" />
+              <header className="h-[65px] border-b border-slate-200 bg-white" />
             }
           >
             <Navbar />
           </Suspense>
-          <Suspense fallback={<main className="flex-1">{children}</main>}>
-            <PageShell>{children}</PageShell>
-          </Suspense>
+          <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+            {children}
+          </main>
+          <Footer />
         </ToastProvider>
       </body>
     </html>

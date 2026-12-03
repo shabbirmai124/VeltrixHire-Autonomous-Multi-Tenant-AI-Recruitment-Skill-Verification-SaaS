@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" fill="none">
+  <rect width="960" height="360" rx="16" fill="#F8FAFC"/>
+  <rect x="20" y="20" width="920" height="320" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <text x="48" y="56" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#0F172A">VeltrixHire Multi-Tenant System Architecture</text>
+  <text x="48" y="76" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#64748B">Next.js 16 App Router (TypeScript) + FastAPI (Python 3.12) + Supabase pgvector &amp; Gemini 2.5</text>
+
+  <!-- Clients -->
+  <rect x="48" y="110" width="180" height="82" rx="10" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.5"/>
+  <text x="64" y="138" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#1E3A8A">Candidate Browser</text>
+  <text x="64" y="158" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#1D4ED8">PDF/DOCX Upload (&lt;=5MB)</text>
+  <text x="64" y="174" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#1D4ED8">12-Min Proctored Room</text>
+
+  <rect x="48" y="216" width="180" height="82" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="64" y="244" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#0F172A">Employer Browser</text>
+  <text x="64" y="264" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#475569">Supabase Auth JWT</text>
+  <text x="64" y="280" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#475569">Leaderboard &amp; Kanban</text>
+
+  <!-- Frontend -->
+  <rect x="284" y="148" width="185" height="110" rx="10" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2"/>
+  <text x="302" y="178" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#0F172A">Next.js 16 Frontend</text>
+  <text x="302" y="198" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#475569">App Router (TypeScript)</text>
+  <text x="302" y="216" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#475569">@supabase/ssr + Tailwind v4</text>
+  <text x="302" y="234" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#1D4ED8">/api/v1/* Typed Client</text>
+
+  <!-- Backend -->
+  <rect x="524" y="148" width="185" height="110" rx="10" fill="#0F172A" stroke="#0F172A" stroke-width="2"/>
+  <text x="542" y="178" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#F8FAFC">FastAPI Backend</text>
+  <text x="542" y="198" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#CBD5E1">Python 3.12 + Pydantic v2</text>
+  <text x="542" y="216" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#CBD5E1">PyMuPDF + XML CV Fence</text>
+  <text x="542" y="234" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#93C5FD">RBAC + Rate Limiter</text>
+
+  <!-- Cloud Services -->
+  <rect x="760" y="102" width="156" height="66" rx="10" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.5"/>
+  <text x="774" y="128" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#065F46">Gemini 2.5 Flash</text>
+  <text x="774" y="146" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#047857">&amp; Embedding 001 (768d)</text>
+
+  <rect x="760" y="180" width="156" height="66" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="774" y="206" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Supabase Postgres</text>
+  <text x="774" y="224" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#475569">pgvector HNSW + RLS</text>
+
+  <rect x="760" y="258" width="156" height="58" rx="10" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.5"/>
+  <text x="774" y="282" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#92400E">Private Storage</text>
+  <text x="774" y="300" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#B45309">60s Signed Resume URLs</text>
+
+  <!-- Connectors -->
+  <path d="M228 151 L284 185" stroke="#64748B" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M228 257 L284 220" stroke="#64748B" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M469 203 L524 203" stroke="#1D4ED8" stroke-width="2" stroke-linecap="round"/>
+  <path d="M709 180 L760 135" stroke="#10B981" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M709 203 L760 213" stroke="#64748B" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M709 228 L760 286" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

@@ -10,41 +10,6 @@ export const DEMO_COMPANY_NAME = "Acme Cloud Systems";
 export const DEMO_EMPLOYER_ID = "00000000-0000-4000-8000-000000000001";
 export const DEMO_JOB_BACKEND_ID = "11111111-1111-4111-8111-111111111101";
 export const DEMO_JOB_FULLSTACK_ID = "11111111-1111-4111-8111-111111111102";
-export const DEMO_JOB_SYSTEMS_ID = "11111111-1111-4111-8111-111111111103";
-export const DEMO_PENDING_ASSESSMENT_ID = "22222222-2222-4222-8222-222222222211";
-
-export const DEMO_PENDING_ASSESSMENT_QUESTIONS = [
-  {
-    id: 1,
-    question:
-      "On your CV you designed a distributed rate-limited job worker in Python and Redis. How do you guarantee at-most-once webhook billing execution across worker restarts and concurrent retries?",
-    expected_concepts: [
-      "idempotency key",
-      "transactional outbox or unique constraint",
-      "distributed lock / lease expiry",
-    ],
-  },
-  {
-    id: 2,
-    question:
-      "When running 768-dim pgvector HNSW retrieval scoped by tenant employer_id, how do you diagnose and prevent recall collapse when a tenant owns only 0.5% of total rows?",
-    expected_concepts: [
-      "post-filtering recall drop",
-      "iterative HNSW scan or over-fetch",
-      "tenant partitioning / partial index",
-    ],
-  },
-  {
-    id: 3,
-    question:
-      "Suppose an external code execution sandbox or LLM endpoint exhibits a 9s p99 latency spike. How do you protect upstream request queues with timeouts, backpressure, and deterministic fallbacks?",
-    expected_concepts: [
-      "bounded timeouts",
-      "circuit breaker / queue shedding",
-      "structured telemetry and fallback",
-    ],
-  },
-];
 
 function ts(hoursAgo: number): string {
   return new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
@@ -747,240 +712,6 @@ export function buildDemoWorkspace(): DemoWorkspace {
     },
   ];
 
-  const systemsCandidates: LeaderboardCandidate[] = [
-    {
-      id: "22222222-2222-4222-8222-222222222212",
-      candidate_name: "Darius Vance",
-      candidate_email: "darius.vance@example.dev",
-      linkedin_github_url: "https://github.com/dvance-dist",
-      years_of_experience: 6.5,
-      strongest_project:
-        "Architected multi-tenant Kafka + PostgreSQL outbox processor sustaining 42k msgs/sec with zero duplicate charges.",
-      education: "M.S. Distributed Systems, TU Delft",
-      extracted_skills: [
-        "Python",
-        "TypeScript",
-        "PostgreSQL",
-        "pgvector",
-        "Redis",
-        "Docker",
-        "Kubernetes",
-      ],
-      semantic_similarity: 89.5,
-      rubric_score: 90.0,
-      match_score: 89.9,
-      technical_score: 93.0,
-      final_score: 91.8,
-      matched_strengths: [
-        "Deep distributed locking, outbox pattern, and idempotency mastery",
-        "Production PostgreSQL RLS + partial HNSW vector indexing",
-        "Automated chaos testing under upstream dependency timeouts",
-      ],
-      missing_gaps: [
-        "Limited billing gateway UX exposure",
-        "No Next.js App Router UI authoring listed",
-      ],
-      ai_reasoning_summary:
-        "Principal-caliber distributed systems engineer; verified strong fault-tolerance and pgvector tuning depth.",
-      ai_latency_ms: 2050,
-      stage: "Shortlisted",
-      has_resume_pdf: false,
-      assessment_status: "graded",
-      tab_switches: 0,
-      paste_burst_count: 0,
-      overtime_flagged: false,
-      time_taken_seconds: 515,
-      grading_feedback:
-        "Textbook accuracy on outbox atomicity, HNSW iterative scans, and circuit-breaker backpressure.",
-      question_evaluations: [
-        {
-          question_id: 1,
-          question:
-            "How do you guarantee at-most-once webhook billing execution across worker restarts and concurrent retries?",
-          answer:
-            "Persist an idempotency key with a UNIQUE constraint inside the same PostgreSQL transaction as the state write, use Redis lease locks only as a concurrency hint, and drive side effects via a transactional outbox.",
-          score: 95.0,
-          critique:
-            "Combined DB uniqueness guarantees, transactional outbox atomicity, and proper separation of Redis leases.",
-        },
-        {
-          question_id: 2,
-          question:
-            "How do you diagnose and prevent pgvector HNSW recall collapse under selective tenant filtering?",
-          answer:
-            "EXPLAIN ANALYZE reveals post-filter starvation; enable pgvector 0.8+ iterative_scan = strict_order or create partial HNSW indexes for heavy tenants.",
-          score: 92.0,
-          critique: "Exact diagnosis and actionable remediation.",
-        },
-        {
-          question_id: 3,
-          question:
-            "How do you protect upstream request queues during a 9s p99 external sandbox spike?",
-          answer:
-            "Apply strict per-call AbortController timeouts, bounded concurrency semaphores, exponential backoff with full jitter, and fast-fail circuit breakers with syntax-verified fallback.",
-          score: 92.0,
-          critique: "Comprehensive resilience architecture.",
-        },
-      ],
-      created_at: ts(14),
-    },
-    {
-      id: "22222222-2222-4222-8222-222222222213",
-      candidate_name: "Priya Nair",
-      candidate_email: "priya.nair@example.dev",
-      linkedin_github_url: "https://linkedin.com/in/priya-nair-ml",
-      years_of_experience: 4.5,
-      strongest_project:
-        "Built semantic document deduplication service in Python, FastAPI, and pgvector over 1.2M records.",
-      education: "B.Tech in Computer Science, NIT Surathkal",
-      extracted_skills: [
-        "Python",
-        "PostgreSQL",
-        "pgvector",
-        "Redis",
-        "TypeScript",
-        "Docker",
-      ],
-      semantic_similarity: 84.0,
-      rubric_score: 82.0,
-      match_score: 82.5,
-      technical_score: 85.0,
-      final_score: 84.0,
-      matched_strengths: [
-        "Strong practical vector indexing and embedding pipeline tuning",
-        "Clean Redis caching and queue rate-limiting patterns",
-        "Thorough automated integration testing mindset",
-      ],
-      missing_gaps: [
-        "Less direct E2B microVM isolation experience",
-        "Needs deeper multi-region PostgreSQL failover exposure",
-      ],
-      ai_reasoning_summary:
-        "Strong applied ML infrastructure engineer who clears fast-track threshold cleanly.",
-      ai_latency_ms: 2290,
-      stage: "Completed",
-      has_resume_pdf: false,
-      assessment_status: "graded",
-      tab_switches: 0,
-      paste_burst_count: 0,
-      overtime_flagged: false,
-      time_taken_seconds: 632,
-      grading_feedback:
-        "Clear practical engineering reasoning with zero integrity flags.",
-      question_evaluations: [
-        {
-          question_id: 1,
-          question:
-            "How do you guarantee at-most-once webhook billing execution across worker restarts and concurrent retries?",
-          answer:
-            "Deduplicate incoming webhook IDs in a PostgreSQL unique index before enqueueing workers and wrap state updates in serializable transactions.",
-          score: 86.0,
-          critique: "Solid DB-backed deduplication strategy.",
-        },
-        {
-          question_id: 2,
-          question:
-            "How do you diagnose and prevent pgvector HNSW recall collapse under selective tenant filtering?",
-          answer:
-            "Inspect query plans for post-index filter selectivity and raise hnsw.ef_search or turn on iterative scanning.",
-          score: 85.0,
-          critique: "Strong practical pgvector tuning knowledge.",
-        },
-        {
-          question_id: 3,
-          question:
-            "How do you protect upstream request queues during a 9s p99 external sandbox spike?",
-          answer:
-            "Enforce tight client timeouts, cap active worker slots, and degrade gracefully to deterministic local verification.",
-          score: 84.0,
-          critique: "Concise fault-isolation plan.",
-        },
-      ],
-      created_at: ts(10),
-    },
-    {
-      id: DEMO_PENDING_ASSESSMENT_ID,
-      candidate_name: "Zara Al-Mansoor",
-      candidate_email: "zara.mansoor@example.dev",
-      linkedin_github_url: "https://github.com/zara-systems",
-      years_of_experience: 5.0,
-      strongest_project:
-        "Designed distributed rate-limited job worker in Python and Redis processing 12k webhooks/min with isolated microVM sandboxes.",
-      education: "B.Sc. in Computer Engineering, University of Toronto",
-      extracted_skills: [
-        "Python",
-        "TypeScript",
-        "PostgreSQL",
-        "pgvector",
-        "Redis",
-        "E2B Sandboxes",
-      ],
-      semantic_similarity: 88.2,
-      rubric_score: 91.0,
-      match_score: 90.3,
-      technical_score: 0.0,
-      final_score: 36.1,
-      matched_strengths: [
-        "5+ years building distributed Python & TypeScript worker pipelines",
-        "Hands-on experience with isolated E2B code execution sandboxes",
-        "Strong Redis queuing and PostgreSQL schema optimization skills",
-      ],
-      missing_gaps: [
-        "Awaiting completion of 12-minute live technical verification",
-      ],
-      ai_reasoning_summary:
-        "Cleared CV alignment gate at 90.3; 12-minute live verification room unlocked and ready for completion.",
-      ai_latency_ms: 1980,
-      stage: "Testing",
-      has_resume_pdf: false,
-      assessment_status: "pending",
-      tab_switches: 0,
-      paste_burst_count: 0,
-      overtime_flagged: false,
-      time_taken_seconds: null,
-      grading_feedback: null,
-      question_evaluations: [],
-      created_at: ts(5),
-    },
-    {
-      id: "22222222-2222-4222-8222-222222222214",
-      candidate_name: "Kevin Morales",
-      candidate_email: "kevin.morales@example.dev",
-      linkedin_github_url: null,
-      years_of_experience: 2.0,
-      strongest_project:
-        "Built internal BI reporting ETL scripts in Python and SQLite.",
-      education: "B.S. Information Systems",
-      extracted_skills: ["Python", "SQLite", "Pandas", "Airflow"],
-      semantic_similarity: 49.0,
-      rubric_score: 56.0,
-      match_score: 54.3,
-      technical_score: 0.0,
-      final_score: 21.7,
-      matched_strengths: [
-        "Familiar with Python batch scripting and tabular ETL workflows",
-        "Basic SQL querying experience",
-      ],
-      missing_gaps: [
-        "No distributed systems, Redis locking, or pgvector retrieval history",
-        "No production TypeScript or multi-tenant Postgres security experience",
-      ],
-      ai_reasoning_summary:
-        "Filtered below the 70-point CV gate; background centers on single-node batch ETL rather than distributed AI infrastructure.",
-      ai_latency_ms: 1840,
-      stage: "Applied",
-      has_resume_pdf: false,
-      assessment_status: null,
-      tab_switches: 0,
-      paste_burst_count: 0,
-      overtime_flagged: false,
-      time_taken_seconds: null,
-      grading_feedback: null,
-      question_evaluations: [],
-      created_at: ts(3),
-    },
-  ];
-
   const jobs: EmployerJob[] = [
     {
       id: DEMO_JOB_BACKEND_ID,
@@ -992,9 +723,9 @@ export function buildDemoWorkspace(): DemoWorkspace {
       location: "Remote (Global / Dhaka Overlap)",
       salary_range: "$85k - $120k / yr",
       employment_type: "Full-time",
-      calendly_url: "https://calendly.com/acme-cloud/backend-final",
+      calendly_url: null,
       description:
-        "Design and scale VeltrixHire's high-concurrency backend APIs, pgvector semantic matching pipelines, and deterministic Gemini Structured Output workflows. You will own multi-tenant PostgreSQL RLS security, PDF/DOCX ingestion reliability, and automated evaluation telemetry.",
+        "Design and scale VeltrixHire's high-concurrency FastAPI services, pgvector semantic matching pipelines, and deterministic Gemini Structured Output workflows. You will own multi-tenant PostgreSQL RLS security, PDF ingestion reliability, and automated evaluation telemetry.",
       required_skills: [
         "Python",
         "FastAPI",
@@ -1004,10 +735,8 @@ export function buildDemoWorkspace(): DemoWorkspace {
         "Docker",
       ],
       is_active: true,
-      pass_threshold: 70,
-      assessment_minutes: 12,
       applicant_count: backendCandidates.length,
-      qualified_count: makeSummary(backendCandidates).passed_cv_gate,
+      qualified_count: 5,
       created_at: ts(48),
     },
     {
@@ -1020,7 +749,7 @@ export function buildDemoWorkspace(): DemoWorkspace {
       location: "Remote / Hybrid (Dhaka)",
       salary_range: "$65k - $95k / yr",
       employment_type: "Full-time",
-      calendly_url: "https://calendly.com/acme-cloud/fullstack-final",
+      calendly_url: null,
       description:
         "Build crisp, low-latency B2B hiring dashboards, distraction-free proctored assessment rooms, and public candidate portals using Next.js App Router, TypeScript, Tailwind CSS, and Supabase SSR.",
       required_skills: [
@@ -1032,39 +761,9 @@ export function buildDemoWorkspace(): DemoWorkspace {
         "REST APIs",
       ],
       is_active: true,
-      pass_threshold: 70,
-      assessment_minutes: 12,
       applicant_count: fullstackCandidates.length,
-      qualified_count: makeSummary(fullstackCandidates).passed_cv_gate,
+      qualified_count: 3,
       created_at: ts(36),
-    },
-    {
-      id: DEMO_JOB_SYSTEMS_ID,
-      employer_id: DEMO_EMPLOYER_ID,
-      company_name: DEMO_COMPANY_NAME,
-      title: "Distributed Systems & Applied ML Engineer",
-      department: "Core Infrastructure & Evaluation",
-      experience_level: "Senior",
-      location: "Remote (EMEA / APAC Overlap)",
-      salary_range: "$95k - $135k / yr",
-      employment_type: "Full-time",
-      calendly_url: "https://calendly.com/acme-cloud/systems-final",
-      description:
-        "Own fault-tolerant job queues, isolated E2B code execution sandboxes, high-recall pgvector tenant partitioning, and observability pipelines across VeltrixHire's evaluation engine.",
-      required_skills: [
-        "Python",
-        "TypeScript",
-        "PostgreSQL",
-        "pgvector",
-        "Redis",
-        "E2B Sandboxes",
-      ],
-      is_active: true,
-      pass_threshold: 70,
-      assessment_minutes: 12,
-      applicant_count: systemsCandidates.length,
-      qualified_count: makeSummary(systemsCandidates).passed_cv_gate,
-      created_at: ts(22),
     },
   ];
 
@@ -1083,13 +782,6 @@ export function buildDemoWorkspace(): DemoWorkspace {
       summary: makeSummary(fullstackCandidates),
       candidates: fullstackCandidates,
     },
-    [DEMO_JOB_SYSTEMS_ID]: {
-      job_id: DEMO_JOB_SYSTEMS_ID,
-      job_title: "Distributed Systems & Applied ML Engineer",
-      company_name: DEMO_COMPANY_NAME,
-      summary: makeSummary(systemsCandidates),
-      candidates: systemsCandidates,
-    },
   };
 
   return {
@@ -1098,25 +790,5 @@ export function buildDemoWorkspace(): DemoWorkspace {
     read_only: true,
     jobs,
     leaderboards,
-    notes: {
-      "22222222-2222-4222-8222-222222222201": [
-        {
-          id: "44444444-4444-4444-8444-444444444401",
-          application_id: "22222222-2222-4222-8222-222222222201",
-          author_email: "rafiq.lead@acmecloud.dev",
-          note: "Strongest pgvector & idempotency reasoning in this cohort. Recommended for final systems architecture round.",
-          created_at: ts(8),
-        },
-      ],
-      "22222222-2222-4222-8222-222222222212": [
-        {
-          id: "44444444-4444-4444-8444-444444444402",
-          application_id: "22222222-2222-4222-8222-222222222212",
-          author_email: "maya.talent@acmecloud.dev",
-          note: "Calendly link dispatched automatically after 91.8 composite verification score.",
-          created_at: ts(4),
-        },
-      ],
-    },
   };
 }

@@ -14,14 +14,12 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Copy,
   Laptop,
   Loader2,
-  Play,
   ShieldAlert,
   ShieldCheck,
-  Terminal,
 } from "lucide-react";
+import { CodeSandboxEditor } from "@/components/CodeSandboxEditor";
 import { ScoreBadge } from "@/components/ui/ScoreBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
@@ -33,18 +31,11 @@ import type {
   CodeExecutionResult,
   SanitizedQuestion,
 } from "@/lib/types";
-import { sanitizeExternalUrl } from "@/lib/url";
 
 function formatClock(totalSeconds: number): string {
   const mins = Math.floor(Math.max(0, totalSeconds) / 60);
   const secs = Math.max(0, totalSeconds) % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-}
-
-function countWords(text: string): number {
-  const trimmed = text.trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).length;
 }
 
 function AssessmentRoomContent() {
@@ -79,22 +70,15 @@ function AssessmentRoomContent() {
   const startedAtRef = useRef<number | null>(null);
   const limitSecondsRef = useRef<number>(720);
   const autoSubmittedRef = useRef<boolean>(false);
-  const submittingRef = useRef<boolean>(false);
-  const submittedDoneRef = useRef<boolean>(false);
   const tabSwitchesRef = useRef<number>(0);
   const pasteBurstsRef = useRef<number>(0);
   const answersRef = useRef<Record<number, string>>({});
-  const sandboxLangRef = useRef<"python" | "typescript">("python");
   const sandboxCodeRef = useRef<string>(sandboxCode);
   const sandboxResRef = useRef<CodeExecutionResult | null>(null);
 
   useEffect(() => {
     answersRef.current = answers;
   }, [answers]);
-
-  useEffect(() => {
-    sandboxLangRef.current = sandboxLang;
-  }, [sandboxLang]);
 
   useEffect(() => {
     sandboxCodeRef.current = sandboxCode;
@@ -116,38 +100,11 @@ function AssessmentRoomContent() {
         pasteBurstsRef.current = data.paste_burst_count;
         limitSecondsRef.current = data.time_limit_seconds;
         setRemainingSeconds(data.remaining_seconds);
-        if (
-          data.sandbox_language === "typescript" ||
-          data.sandbox_language === "python"
-        ) {
-          setSandboxLang(data.sandbox_language);
-          sandboxLangRef.current = data.sandbox_language;
-        }
-        if (data.sandbox_code) {
-          setSandboxCode(data.sandbox_code);
-          sandboxCodeRef.current = data.sandbox_code;
-        }
-        if (data.sandbox_output) {
-          const restored: CodeExecutionResult = {
-            language: data.sandbox_language ?? "python",
-            execution_mode: "restored_session",
-            syntax_valid: true,
-            stdout: data.sandbox_output,
-            stderr: "",
-            exit_code: 0,
-            defined_symbols: [],
-          };
-          setSandboxRes(restored);
-          sandboxResRef.current = restored;
-        }
         if (data.status === "in_progress" && data.assessment_started_at) {
           startedAtRef.current = new Date(
             data.assessment_started_at
           ).getTime();
           setQuestions(data.questions);
-        }
-        if (data.status === "graded" || data.status === "submitted") {
-          submittedDoneRef.current = true;
         }
       })
       .catch((err) => {
@@ -169,8 +126,7 @@ function AssessmentRoomContent() {
 
   const submitAssessment = useCallback(
     async (isAuto = false) => {
-      if (submittingRef.current || submittedDoneRef.current) return;
-      submittingRef.current = true;
+      if (submitting || submitResult) return;
       setSubmitting(true);
       try {
         const answerPayload = questions.map((q) => ({
@@ -186,7 +142,7 @@ function AssessmentRoomContent() {
               answers: answerPayload,
               tab_switches: tabSwitchesRef.current,
               paste_burst_count: pasteBurstsRef.current,
-              sandbox_language: sandboxLangRef.current,
+              sandbox_language: sandboxLang,
               sandbox_code: sandboxCodeRef.current,
               sandbox_output:
                 sandboxResRef.current?.stderr ||
@@ -196,7 +152,6 @@ function AssessmentRoomContent() {
           }
         );
 
-        submittedDoneRef.current = true;
         setSubmitResult(res);
         pushToast(
           isAuto
@@ -210,11 +165,10 @@ function AssessmentRoomContent() {
         setError(msg);
         pushToast(msg, "error");
       } finally {
-        submittingRef.current = false;
         setSubmitting(false);
       }
     },
-    [applicationId, pushToast, questions]
+    [applicationId, pushToast, questions, sandboxLang, submitResult, submitting]
   );
 
   useEffect(() => {
@@ -343,20 +297,6 @@ function AssessmentRoomContent() {
     }
   }
 
-  async function handleCopyReceipt(techScore: number, finalScore: number) {
-    if (!lobby) return;
-    const summary = [
-      `VeltrixHire Verification Receipt`,
-      `Candidate: ${lobby.candidate_name}`,
-      `Role: ${lobby.job_title} (${lobby.company_name})`,
-      `Session ID: ${applicationId}`,
-      `Technical Score: ${techScore.toFixed(1)} / 100`,
-      `Composite Score: ${finalScore.toFixed(1)} / 100`,
-    ].join("\n");
-    await navigator.clipboard.writeText(summary);
-    pushToast("Verification receipt copied to clipboard.", "success");
-  }
-
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
@@ -374,53 +314,35 @@ function AssessmentRoomContent() {
     );
   }
 
-  const durationMinutes = Math.max(
-    1,
-    Math.round(lobby.time_limit_seconds / 60)
-  );
-
   if (submitResult || lobby.status === "graded") {
     const finalScore = submitResult?.final_score ?? lobby.final_score ?? 0;
     const techScore =
       submitResult?.technical_score ?? lobby.technical_score ?? 0;
-    const bookingUrl = sanitizeExternalUrl(
-      submitResult?.auto_booking_url ?? null
-    );
+    const bookingUrl = submitResult?.auto_booking_url ?? null;
 
     return (
-      <div className="mx-auto max-w-2xl space-y-6 rounded-lg border border-hairline bg-surface p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-5">
-          <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
-            <div>
-              <h1 className="font-display text-2xl font-bold text-ink">
-                Technical verification complete
-              </h1>
-              <p className="mt-1 text-sm text-ink-secondary">
-                {lobby.job_title} · {lobby.company_name}
-              </p>
-            </div>
+      <div className="mx-auto max-w-2xl rounded-lg border border-slate-200 bg-white p-8 space-y-6">
+        <div className="flex items-start gap-3 border-b border-slate-200 pb-5">
+          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
+          <div>
+            <h1 className="font-display text-2xl font-bold text-slate-950">
+              Technical verification complete
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              {lobby.job_title} · {lobby.company_name}
+            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => void handleCopyReceipt(techScore, finalScore)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            Copy receipt
-          </button>
         </div>
 
-        <dl className="grid divide-y divide-hairline border-b border-hairline pb-6 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+        <dl className="grid divide-y divide-slate-200 border-b border-slate-200 pb-6 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
           <div className="py-3 sm:pr-6">
-            <dt className="text-xs text-ink-muted">Live technical score (60%)</dt>
+            <dt className="text-xs text-slate-500">Live technical score (60%)</dt>
             <dd className="mt-2">
               <ScoreBadge score={techScore} />
             </dd>
           </div>
           <div className="py-3 sm:pl-6">
-            <dt className="text-xs text-ink-muted">Final composite score</dt>
+            <dt className="text-xs text-slate-500">Final composite score</dt>
             <dd className="mt-2">
               <ScoreBadge score={finalScore} />
             </dd>
@@ -428,19 +350,19 @@ function AssessmentRoomContent() {
         </dl>
 
         {bookingUrl && (
-          <div className="space-y-3 border-b border-hairline pb-6">
-            <p className="text-sm font-semibold text-ink">
+          <div className="border-b border-slate-200 pb-6 space-y-3">
+            <p className="text-sm font-semibold text-slate-950">
               Fast-track interview unlocked (Score &ge; 80)
             </p>
-            <p className="text-sm text-ink-secondary">
-              Your score qualifies for immediate scheduling on{" "}
-              {lobby.company_name}&apos;s engineering calendar.
+            <p className="text-sm text-slate-600">
+              Your score qualifies for immediate scheduling on {lobby.company_name}
+              &apos;s engineering calendar.
             </p>
             <a
               href={bookingUrl}
               target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-800"
             >
               <Calendar className="h-4 w-4" />
               Book final interview slot
@@ -448,7 +370,7 @@ function AssessmentRoomContent() {
           </div>
         )}
 
-        <p className="text-sm leading-relaxed text-ink-secondary">
+        <p className="text-sm leading-relaxed text-slate-600">
           Your written solutions and rubric critique have been delivered to{" "}
           {lobby.company_name}&apos;s hiring leaderboard.
         </p>
@@ -458,35 +380,34 @@ function AssessmentRoomContent() {
 
   if (lobby.status === "pending") {
     return (
-      <div className="mx-auto max-w-2xl space-y-6 rounded-lg border border-hairline bg-surface p-8">
-        <div className="border-b border-hairline pb-5">
-          <p className="text-xs font-medium text-brand">
+      <div className="mx-auto max-w-2xl rounded-lg border border-slate-200 bg-white p-8 space-y-6">
+        <div className="border-b border-slate-200 pb-5">
+          <p className="text-xs font-medium text-blue-700">
             Skill verification lobby
           </p>
-          <h1 className="mt-1.5 font-display text-2xl font-bold text-ink">
+          <h1 className="mt-1.5 font-display text-2xl font-bold text-slate-950">
             Welcome, {lobby.candidate_name}
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Role: <strong className="text-ink">{lobby.job_title}</strong> ·{" "}
-            {lobby.company_name}
+          <p className="mt-1 text-sm text-slate-600">
+            Role: <strong className="text-slate-900">{lobby.job_title}</strong>{" "}
+            · {lobby.company_name}
           </p>
         </div>
 
         <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 sm:hidden">
           <Laptop className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <span>
-            We recommend completing this {durationMinutes}-minute check on a
-            desktop or laptop keyboard.
+            We recommend completing this 12-minute check on a desktop or laptop
+            keyboard.
           </span>
         </div>
 
-        <div className="space-y-2.5 text-sm text-ink-secondary">
-          <p className="font-semibold text-ink">Session rules</p>
-          <ul className="space-y-2 text-sm text-ink-secondary">
+        <div className="space-y-2.5 text-sm text-slate-700">
+          <p className="font-semibold text-slate-950">Session rules</p>
+          <ul className="space-y-2 text-sm text-slate-600">
             <li>
-              1. You have{" "}
-              <strong className="text-ink">{durationMinutes} minutes</strong> to
-              answer 3 engineering scenarios tailored to your resume.
+              1. You have <strong>12 minutes</strong> to answer 3 engineering
+              scenarios tailored to your resume.
             </li>
             <li>
               2. The countdown is server-synced; refreshing the browser does not
@@ -507,51 +428,29 @@ function AssessmentRoomContent() {
           type="button"
           onClick={() => void handleStart()}
           disabled={starting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
         >
           {starting && <Loader2 className="h-4 w-4 animate-spin" />}
-          Begin {durationMinutes}-minute verification
+          Begin 12-minute verification
         </button>
       </div>
     );
   }
 
-  const answeredCount = questions.filter(
-    (q) => (answers[q.id] ?? "").trim().length > 0
-  ).length;
-
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       {/* Sticky Proctored Bar */}
-      <div className="sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface/95 px-5 py-3 shadow-sm backdrop-blur">
+      <div className="sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white/95 px-5 py-3 shadow-sm backdrop-blur">
         <div>
-          <p className="text-sm font-semibold text-ink">{lobby.job_title}</p>
-          <p className="text-xs text-ink-muted">
-            {lobby.candidate_name} · {lobby.company_name} · {answeredCount}/
-            {questions.length} answered
+          <p className="text-sm font-semibold text-slate-950">
+            {lobby.job_title}
+          </p>
+          <p className="text-xs text-slate-500">
+            {lobby.candidate_name} · {lobby.company_name}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="hidden sm:flex items-center gap-1">
-            {questions.map((q) => {
-              const filled = (answers[q.id] ?? "").trim().length > 0;
-              return (
-                <a
-                  key={q.id}
-                  href={`#scenario-${q.id}`}
-                  className={`rounded px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${
-                    filled
-                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                      : "bg-surface-subtle text-ink-muted border border-hairline"
-                  }`}
-                >
-                  Q{q.id}
-                </a>
-              );
-            })}
-          </div>
-
+        <div className="flex items-center gap-4">
           {tabSwitches > 0 || pasteBursts > 0 ? (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 whitespace-nowrap">
               <ShieldAlert className="h-3.5 w-3.5" />
@@ -568,7 +467,7 @@ function AssessmentRoomContent() {
             className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1 font-mono tabular-nums text-sm font-semibold ${
               remainingSeconds <= 120
                 ? "border-rose-200 bg-rose-50 text-rose-800"
-                : "border-hairline bg-surface-subtle text-ink"
+                : "border-slate-200 bg-slate-50 text-slate-950"
             }`}
           >
             <Clock className="h-3.5 w-3.5" />
@@ -581,112 +480,50 @@ function AssessmentRoomContent() {
         <div className="flex items-center gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
           <span>
-            Focus loss logged ({tabSwitches} event{tabSwitches === 1 ? "" : "s"}
-            ). Remain on this tab until you submit.
+            Focus loss logged ({tabSwitches} event{tabSwitches === 1 ? "" : "s"}).
+            Remain on this tab until you submit.
           </span>
         </div>
       )}
 
-      <div className="divide-y divide-hairline rounded-lg border border-hairline bg-surface">
-        {questions.map((q) => {
-          const val = answers[q.id] ?? "";
-          const words = countWords(val);
-          return (
-            <div
-              key={q.id}
-              id={`scenario-${q.id}`}
-              className="space-y-3 p-6 scroll-mt-24"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-mono tabular-nums text-xs font-medium text-brand">
-                  Scenario {q.id} of {questions.length}
-                </p>
-                <span className="font-mono tabular-nums text-[11px] text-ink-muted">
-                  {words} {words === 1 ? "word" : "words"}
-                </span>
-              </div>
-              <p className="text-sm font-medium leading-relaxed text-ink">
-                {q.question}
-              </p>
-              <textarea
-                rows={5}
-                value={val}
-                onPaste={handlePasteDetect}
-                onChange={(e) =>
-                  setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-                }
-                placeholder="Write your debugging steps, failure-mode tradeoffs, or concise implementation..."
-                className="w-full rounded-md border border-hairline-strong bg-surface-subtle/40 p-3.5 font-mono text-xs leading-relaxed text-ink placeholder-ink-muted focus:border-brand focus:bg-surface focus:outline-none"
-              />
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Interactive Code Sandbox (Midnight Navy editor block inside light sheet) */}
-      <div className="space-y-3 rounded-lg border border-hairline bg-surface p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <Terminal className="h-4 w-4 text-ink-secondary" />
-            Code scratchpad (optional)
-          </div>
-          <div className="flex items-center gap-2">
-            <select
-              value={sandboxLang}
-              onChange={(e) =>
-                setSandboxLang(e.target.value as "python" | "typescript")
-              }
-              className="rounded-md border border-hairline-strong bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
-            >
-              <option value="python">Python 3.12</option>
-              <option value="typescript">TypeScript</option>
-            </select>
-            <button
-              type="button"
-              onClick={() => void handleRunSandbox()}
-              disabled={runningCode}
-              className="inline-flex items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-60"
-            >
-              {runningCode ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Play className="h-3.5 w-3.5" />
-              )}
-              Run check
-            </button>
-          </div>
-        </div>
-
-        <textarea
-          rows={5}
-          value={sandboxCode}
-          onChange={(e) => setSandboxCode(e.target.value)}
-          className="w-full rounded-md border border-navy-elevated bg-navy p-3.5 font-mono text-xs leading-relaxed text-ink-inverse focus:border-brand focus:outline-none"
-        />
-
-        {sandboxRes && (
-          <div
-            className={`rounded-md border p-3 font-mono text-xs ${
-              sandboxRes.syntax_valid && sandboxRes.exit_code === 0
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-rose-200 bg-rose-50 text-rose-900"
-            }`}
-          >
-            <p className="text-[11px] font-medium opacity-80">
-              Mode: {sandboxRes.execution_mode}
+      <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        {questions.map((q) => (
+          <div key={q.id} className="p-6 space-y-3">
+            <p className="font-mono tabular-nums text-xs font-medium text-blue-700">
+              Scenario {q.id} of {questions.length}
             </p>
-            <pre className="mt-1 whitespace-pre-wrap">
-              {sandboxRes.stderr || sandboxRes.stdout}
-            </pre>
+            <p className="text-sm font-medium leading-relaxed text-slate-950">
+              {q.question}
+            </p>
+            <textarea
+              rows={5}
+              value={answers[q.id] ?? ""}
+              onPaste={handlePasteDetect}
+              onChange={(e) =>
+                setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+              }
+              placeholder="Write your debugging steps, failure-mode tradeoffs, or concise implementation..."
+              className="w-full rounded-md border border-slate-300 bg-slate-50/40 p-3.5 font-mono text-xs leading-relaxed text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
+            />
           </div>
-        )}
+        ))}
       </div>
+
+      <CodeSandboxEditor
+        language={sandboxLang}
+        code={sandboxCode}
+        result={sandboxRes}
+        running={runningCode}
+        onLanguageChange={setSandboxLang}
+        onCodeChange={setSandboxCode}
+        onRun={() => void handleRunSandbox()}
+      />
 
       <button
         type="button"
         onClick={() => void submitAssessment(false)}
         disabled={submitting}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
       >
         {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
         Submit answers for review

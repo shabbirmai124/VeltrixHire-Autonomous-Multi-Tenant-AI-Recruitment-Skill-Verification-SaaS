@@ -34,11 +34,7 @@ export async function apiRequest<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  if (!headers.has("X-Requested-With")) {
-    headers.set("X-Requested-With", "XMLHttpRequest");
-  }
-
-  if (auth && isSupabaseConfigured()) {
+  if (auth) {
     const token = await getAccessToken();
     if (!token) {
       throw new ApiError(401, "Your employer session has expired. Please sign in again.");
@@ -50,7 +46,6 @@ export async function apiRequest<T>(
     ...rest,
     headers,
     body,
-    credentials: "same-origin",
     cache: "no-store",
   });
 
@@ -74,18 +69,12 @@ export async function downloadAuthenticatedCsv(
   path: string,
   filename: string
 ): Promise<void> {
-  const headers = new Headers();
-  headers.set("X-Requested-With", "XMLHttpRequest");
-  if (isSupabaseConfigured()) {
-    const token = await getAccessToken();
-    if (!token) {
-      throw new ApiError(401, "Please sign in again to export CSV.");
-    }
-    headers.set("Authorization", `Bearer ${token}`);
+  const token = await getAccessToken();
+  if (!token) {
+    throw new ApiError(401, "Please sign in again to export CSV.");
   }
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers,
-    credentials: "same-origin",
+    headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
   if (!response.ok) {

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, Loader2 } from "lucide-react";
-import { isSupabaseConfigured } from "@/lib/config";
 import { createClient } from "@/lib/supabase/client";
 
 export function SignOutButton() {
@@ -13,20 +12,8 @@ export function SignOutButton() {
   async function handleSignOut() {
     setLoading(true);
     try {
-      if (isSupabaseConfigured()) {
-        const supabase = createClient();
-        await supabase.auth.signOut();
-      } else {
-        await fetch("/api/auth/local", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Requested-With": "XMLHttpRequest",
-          },
-          credentials: "same-origin",
-          body: JSON.stringify({ action: "logout" }),
-        });
-      }
+      const supabase = createClient();
+      await supabase.auth.signOut();
       router.push("/login");
       router.refresh();
     } finally {
@@ -39,7 +26,7 @@ export function SignOutButton() {
       type="button"
       onClick={() => void handleSignOut()}
       disabled={loading}
-      className="inline-flex items-center gap-2 rounded-md border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-60 whitespace-nowrap shrink-0"
+      className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950 disabled:opacity-60 whitespace-nowrap shrink-0"
     >
       {loading ? (
         <Loader2 className="h-3.5 w-3.5 animate-spin" />

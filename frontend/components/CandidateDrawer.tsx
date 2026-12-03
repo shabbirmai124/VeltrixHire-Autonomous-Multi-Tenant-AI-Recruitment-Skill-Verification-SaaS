@@ -23,13 +23,11 @@ import type {
   ApplicationStage,
   LeaderboardCandidate,
 } from "@/lib/types";
-import { sanitizeExternalUrl } from "@/lib/url";
 
 interface CandidateDrawerProps {
   candidate: LeaderboardCandidate | null;
   jobTitle: string;
   readOnly?: boolean;
-  initialNotes?: ApplicationNote[];
   onClose: () => void;
   onDownloadResume?: (candidateId: string) => Promise<void>;
   onStageChange?: (candidateId: string, stage: ApplicationStage) => Promise<void>;
@@ -39,56 +37,23 @@ export function CandidateDrawer({
   candidate,
   jobTitle,
   readOnly = false,
-  initialNotes,
   onClose,
   onDownloadResume,
   onStageChange,
 }: CandidateDrawerProps) {
-  if (!candidate) {
-    return null;
-  }
-
-  return (
-    <CandidateDrawerBody
-      key={candidate.id}
-      candidate={candidate}
-      jobTitle={jobTitle}
-      readOnly={readOnly}
-      initialNotes={initialNotes}
-      onClose={onClose}
-      onDownloadResume={onDownloadResume}
-      onStageChange={onStageChange}
-    />
-  );
-}
-
-interface CandidateDrawerBodyProps extends Omit<CandidateDrawerProps, "candidate"> {
-  candidate: LeaderboardCandidate;
-}
-
-function CandidateDrawerBody({
-  candidate,
-  jobTitle,
-  readOnly = false,
-  initialNotes,
-  onClose,
-  onDownloadResume,
-  onStageChange,
-}: CandidateDrawerBodyProps) {
   const { pushToast } = useToast();
   const [downloading, setDownloading] = useState(false);
   const [updatingStage, setUpdatingStage] = useState<ApplicationStage | null>(
     null
   );
-  const [fetchedNotes, setFetchedNotes] = useState<ApplicationNote[]>([]);
+  const [notes, setNotes] = useState<ApplicationNote[]>([]);
   const [noteInput, setNoteInput] = useState("");
   const [savingNote, setSavingNote] = useState(false);
 
-  const notes = readOnly ? initialNotes ?? [] : fetchedNotes;
-  const candidateId = candidate.id;
+  const candidateId = candidate?.id ?? null;
 
   useEffect(() => {
-    if (readOnly) {
+    if (!candidateId || readOnly) {
       return;
     }
     let active = true;
@@ -96,7 +61,7 @@ function CandidateDrawerBody({
       auth: true,
     })
       .then((rows) => {
-        if (active) setFetchedNotes(rows);
+        if (active) setNotes(rows);
       })
       .catch(() => undefined);
 
@@ -105,10 +70,12 @@ function CandidateDrawerBody({
     };
   }, [candidateId, readOnly]);
 
-  const safeProfileUrl = sanitizeExternalUrl(candidate.linkedin_github_url);
+  if (!candidate) {
+    return null;
+  }
 
   async function handleDownload() {
-    if (!onDownloadResume) return;
+    if (!onDownloadResume || !candidate) return;
     setDownloading(true);
     try {
       await onDownloadResume(candidate.id);
@@ -140,7 +107,7 @@ function CandidateDrawerBody({
           body: JSON.stringify({ note: noteInput.trim() }),
         }
       );
-      setFetchedNotes((prev) => [created, ...prev]);
+      setNotes((prev) => [created, ...prev]);
       setNoteInput("");
       pushToast("Team review note saved.", "success");
     } catch (err) {
@@ -167,7 +134,7 @@ function CandidateDrawerBody({
       title={candidate.candidate_name}
       subtitle={`${candidate.candidate_email} · ${candidate.years_of_experience} yrs exp`}
     >
-      <div className="space-y-6 divide-y divide-hairline">
+      <div className="divide-y divide-slate-200 space-y-6">
         {/* Top Metadata, Scores & Actions */}
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -180,27 +147,27 @@ function CandidateDrawerBody({
               />
             </div>
             {candidate.ai_latency_ms > 0 && (
-              <span className="font-mono tabular-nums text-xs text-ink-muted">
+              <span className="font-mono tabular-nums text-xs text-slate-500">
                 Evaluated in {(candidate.ai_latency_ms / 1000).toFixed(1)}s
               </span>
             )}
           </div>
 
-          <dl className="grid grid-cols-3 divide-x divide-hairline rounded-md border border-hairline bg-surface-subtle/70">
+          <dl className="grid grid-cols-3 divide-x divide-slate-200 rounded-md border border-slate-200 bg-slate-50/70">
             <div className="p-3.5 text-center">
-              <dt className="text-xs text-ink-muted">Final composite</dt>
+              <dt className="text-xs text-slate-500">Final composite</dt>
               <dd className="mt-1.5 flex justify-center">
                 <ScoreBadge score={candidate.final_score} />
               </dd>
             </div>
             <div className="p-3.5 text-center">
-              <dt className="text-xs text-ink-muted">Resume (40%)</dt>
+              <dt className="text-xs text-slate-500">Resume (40%)</dt>
               <dd className="mt-1.5 flex justify-center">
                 <ScoreBadge score={candidate.match_score} />
               </dd>
             </div>
             <div className="p-3.5 text-center">
-              <dt className="text-xs text-ink-muted">Technical (60%)</dt>
+              <dt className="text-xs text-slate-500">Technical (60%)</dt>
               <dd className="mt-1.5 flex justify-center">
                 <ScoreBadge score={candidate.technical_score} />
               </dd>
@@ -213,7 +180,7 @@ function CandidateDrawerBody({
                 type="button"
                 onClick={() => void handleDownload()}
                 disabled={downloading}
-                className="inline-flex items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
               >
                 {downloading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -224,12 +191,12 @@ function CandidateDrawerBody({
               </button>
             )}
 
-            {safeProfileUrl && (
+            {candidate.linkedin_github_url && (
               <a
-                href={safeProfileUrl}
+                href={candidate.linkedin_github_url}
                 target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 Profile
                 <ExternalLink className="h-3 w-3" />
@@ -242,14 +209,14 @@ function CandidateDrawerBody({
                   type="button"
                   onClick={() => void handleStage("Shortlisted")}
                   disabled={updatingStage !== null}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Shortlist
                 </button>
                 <a
                   href={`mailto:${candidate.candidate_email}?subject=${interviewSubject}&body=${interviewBody}`}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800"
                 >
                   <Calendar className="h-3.5 w-3.5" />
                   Book interview
@@ -258,7 +225,7 @@ function CandidateDrawerBody({
                   type="button"
                   onClick={() => void handleStage("Rejected")}
                   disabled={updatingStage !== null}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800 transition-colors hover:bg-rose-100 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-60"
                 >
                   <XCircle className="h-3.5 w-3.5" />
                   Reject
@@ -269,21 +236,21 @@ function CandidateDrawerBody({
         </section>
 
         {/* Resume Evaluation */}
-        <section className="space-y-4 pt-6">
-          <h3 className="font-display text-sm font-semibold text-ink">
+        <section className="pt-6 space-y-4">
+          <h3 className="font-display text-sm font-semibold text-slate-950">
             Resume evaluation &amp; career signals
           </h3>
           {candidate.ai_reasoning_summary && (
-            <p className="text-sm leading-relaxed text-ink-secondary">
+            <p className="text-sm leading-relaxed text-slate-700">
               {candidate.ai_reasoning_summary}
             </p>
           )}
           {candidate.strongest_project && (
-            <div className="border-t border-hairline pt-3">
-              <p className="text-xs font-medium text-ink-muted">
+            <div className="border-t border-slate-100 pt-3">
+              <p className="text-xs font-medium text-slate-500">
                 Strongest verified project
               </p>
-              <p className="mt-1 text-sm text-ink">
+              <p className="mt-1 text-sm text-slate-800">
                 {candidate.strongest_project}
               </p>
             </div>
@@ -294,7 +261,7 @@ function CandidateDrawerBody({
               <p className="text-xs font-semibold text-emerald-700">
                 Matched strengths
               </p>
-              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-ink-secondary">
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-700">
                 {candidate.matched_strengths.map((s) => (
                   <li key={s}>· {s}</li>
                 ))}
@@ -304,7 +271,7 @@ function CandidateDrawerBody({
               <p className="text-xs font-semibold text-amber-700">
                 Missing gaps
               </p>
-              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-ink-secondary">
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-700">
                 {candidate.missing_gaps.map((g) => (
                   <li key={g}>· {g}</li>
                 ))}
@@ -314,13 +281,13 @@ function CandidateDrawerBody({
         </section>
 
         {/* Technical Assessment Transcript */}
-        <section className="space-y-4 pt-6">
+        <section className="pt-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-sm font-semibold text-ink">
+            <h3 className="font-display text-sm font-semibold text-slate-950">
               Technical assessment transcript
             </h3>
             {candidate.time_taken_seconds !== null && (
-              <span className="font-mono tabular-nums text-xs text-ink-muted">
+              <span className="font-mono tabular-nums text-xs text-slate-500">
                 Completed in {Math.floor(candidate.time_taken_seconds / 60)}m{" "}
                 {candidate.time_taken_seconds % 60}s
               </span>
@@ -328,18 +295,18 @@ function CandidateDrawerBody({
           </div>
 
           {candidate.grading_feedback && (
-            <div className="rounded-md border border-hairline bg-surface-subtle p-3.5">
-              <p className="text-xs font-semibold text-ink">
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-3.5">
+              <p className="text-xs font-semibold text-slate-900">
                 Principal engineer critique
               </p>
-              <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
+              <p className="mt-1 text-sm leading-relaxed text-slate-700">
                 {candidate.grading_feedback}
               </p>
             </div>
           )}
 
           {candidate.question_evaluations.length === 0 ? (
-            <div className="flex items-center gap-2 text-xs text-ink-muted">
+            <div className="flex items-center gap-2 text-xs text-slate-500">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
               <span>
                 No completed technical transcript yet (current stage:{" "}
@@ -347,25 +314,25 @@ function CandidateDrawerBody({
               </span>
             </div>
           ) : (
-            <div className="divide-y divide-hairline rounded-md border border-hairline bg-surface">
+            <div className="divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
               {candidate.question_evaluations.map((item) => (
-                <div key={item.question_id} className="space-y-2.5 p-4">
+                <div key={item.question_id} className="p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="text-xs font-semibold text-ink">
+                    <p className="text-xs font-semibold text-slate-950">
                       Q{item.question_id}. {item.question}
                     </p>
                     <ScoreBadge score={item.score} />
                   </div>
-                  <div className="rounded bg-surface-subtle p-3">
-                    <p className="text-xs font-medium text-ink-muted">
+                  <div className="rounded bg-slate-50 p-3">
+                    <p className="text-xs font-medium text-slate-500">
                       Candidate response
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-ink">
+                    <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-800">
                       {item.answer || "(Empty answer)"}
                     </p>
                   </div>
-                  <p className="text-xs text-ink-secondary">
-                    <span className="font-medium text-ink">Critique: </span>
+                  <p className="text-xs text-slate-600">
+                    <span className="font-medium text-slate-900">Critique: </span>
                     {item.critique}
                   </p>
                 </div>
@@ -375,38 +342,36 @@ function CandidateDrawerBody({
         </section>
 
         {/* Hiring Team Audit Notes */}
-        {(!readOnly || notes.length > 0) && (
-          <section className="space-y-3 pt-6">
-            <h3 className="font-display text-sm font-semibold text-ink">
+        {!readOnly && (
+          <section className="pt-6 space-y-3">
+            <h3 className="font-display text-sm font-semibold text-slate-950">
               Hiring team notes
             </h3>
-            {!readOnly && (
-              <form
-                onSubmit={(e) => void handleAddNote(e)}
-                className="flex gap-2"
+            <form
+              onSubmit={(e) => void handleAddNote(e)}
+              className="flex gap-2"
+            >
+              <input
+                value={noteInput}
+                onChange={(e) => setNoteInput(e.target.value)}
+                placeholder="Add reviewer note for your hiring team..."
+                className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={savingNote || noteInput.trim().length < 2}
+                className="rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-60"
               >
-                <input
-                  value={noteInput}
-                  onChange={(e) => setNoteInput(e.target.value)}
-                  placeholder="Add reviewer note for your hiring team..."
-                  className="flex-1 rounded-md border border-hairline-strong bg-surface px-3 py-2 text-xs text-ink placeholder-ink-muted focus:border-brand focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={savingNote || noteInput.trim().length < 2}
-                  className="rounded-md bg-brand px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
-                >
-                  {savingNote ? "Saving..." : "Post"}
-                </button>
-              </form>
-            )}
+                {savingNote ? "Saving..." : "Post"}
+              </button>
+            </form>
 
             {notes.length > 0 && (
-              <div className="divide-y divide-hairline border-t border-hairline pt-2">
+              <div className="divide-y divide-slate-200 border-t border-slate-200 pt-2">
                 {notes.map((n) => (
                   <div key={n.id} className="py-2.5 text-xs">
-                    <p className="font-medium text-ink">{n.author_email}</p>
-                    <p className="mt-1 text-ink-secondary">{n.note}</p>
+                    <p className="font-medium text-slate-900">{n.author_email}</p>
+                    <p className="mt-1 text-slate-600">{n.note}</p>
                   </div>
                 ))}
               </div>

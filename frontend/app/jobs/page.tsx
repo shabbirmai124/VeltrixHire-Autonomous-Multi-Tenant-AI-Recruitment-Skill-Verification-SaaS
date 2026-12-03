@@ -64,12 +64,12 @@ export default function JobsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
             Open engineering roles
           </h1>
-          <p className="mt-1.5 text-sm text-ink-secondary">
+          <p className="mt-1.5 text-sm text-slate-600">
             Upload a PDF or DOCX resume to receive instant alignment feedback and
             unlock the 12-minute technical verification.
           </p>
@@ -77,7 +77,7 @@ export default function JobsPage() {
 
         <Link
           href="/demo"
-          className="text-sm font-medium text-brand hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+          className="text-sm font-medium text-blue-700 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
         >
           Inspect live demo
         </Link>
@@ -86,35 +86,35 @@ export default function JobsPage() {
       {/* Search & Location Filter */}
       <form
         onSubmit={handleSearch}
-        className="grid gap-3 rounded-lg border border-hairline bg-surface p-3 sm:grid-cols-[1fr_220px_auto]"
+        className="grid gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_220px_auto]"
       >
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-ink-muted" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by role, company, or skill..."
-            className="w-full rounded-md border border-hairline bg-surface-subtle/70 py-2 pl-9 pr-3 text-sm text-ink placeholder-ink-muted focus:border-brand focus:bg-surface focus:outline-none"
+            className="w-full rounded-md border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
           />
         </div>
         <input
           value={locationFilter}
           onChange={(e) => setLocationFilter(e.target.value)}
           placeholder="Location (e.g. Remote)"
-          className="w-full rounded-md border border-hairline bg-surface-subtle/70 px-3 py-2 text-sm text-ink placeholder-ink-muted focus:border-brand focus:bg-surface focus:outline-none"
+          className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
         />
         <button
           type="submit"
-          className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
+          className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0"
         >
           Filter roles
         </button>
       </form>
 
       {loading ? (
-        <div className="divide-y divide-hairline rounded-lg border border-hairline bg-surface">
+        <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="space-y-3 p-6">
+            <div key={i} className="p-6 space-y-3">
               <Skeleton className="h-4 w-48" />
               <Skeleton className="h-5 w-72" />
               <Skeleton className="h-4 w-96" />
@@ -133,40 +133,40 @@ export default function JobsPage() {
           </p>
         </div>
       ) : jobs.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-hairline-strong bg-surface p-12 text-center">
-          <Briefcase className="mx-auto h-8 w-8 text-ink-muted" />
-          <h2 className="mt-4 font-display text-lg font-semibold text-ink">
+        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center">
+          <Briefcase className="mx-auto h-8 w-8 text-slate-400" />
+          <h2 className="mt-4 font-display text-lg font-semibold text-slate-950">
             No matching active roles
           </h2>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-secondary">
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
             Clear your search filters, publish a role from the employer workspace,
             or inspect the interactive demo.
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Link
               href="/demo"
-              className="rounded-md bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
+              className="rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
             >
               Open live demo
             </Link>
             <Link
               href="/signup"
-              className="rounded-md border border-hairline-strong bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
+              className="rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               Post a job
             </Link>
           </div>
         </div>
       ) : (
-        <div className="divide-y divide-hairline rounded-lg border border-hairline bg-surface">
+        <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
           {jobs.map((job) => (
             <div
               key={job.id}
-              className="flex flex-col justify-between gap-4 p-6 transition-colors hover:bg-surface-subtle/60 sm:flex-row sm:items-center"
+              className="flex flex-col justify-between gap-4 p-6 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center"
             >
               <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                  <span className="font-medium text-ink">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  <span className="font-medium text-slate-800">
                     {job.company_name}
                   </span>
                   <span aria-hidden="true">·</span>
@@ -174,17 +174,17 @@ export default function JobsPage() {
                   <span aria-hidden="true">·</span>
                   <span>{job.experience_level}</span>
                 </div>
-                <h2 className="font-display text-lg font-semibold text-ink">
+                <h2 className="font-display text-lg font-semibold text-slate-950">
                   {job.title}
                 </h2>
-                <p className="text-xs text-ink-muted">
+                <p className="text-xs text-slate-500">
                   {job.required_skills.slice(0, 6).join(" · ")}
                 </p>
               </div>
 
               <Link
                 href={`/jobs/${job.id}`}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-4 py-2 text-xs font-medium text-ink transition-colors hover:border-brand hover:text-brand whitespace-nowrap"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-900 transition-colors hover:border-blue-700 hover:text-blue-700 whitespace-nowrap"
               >
                 View &amp; apply
                 <ArrowRight className="h-3.5 w-3.5" />
