@@ -158,25 +158,83 @@ Manages active hiring pipelines, Free Pilot / Veltrix Pro plan quotas (`15` auto
 
 ```text
 VeltrixHire/
-├── .github/workflows/ci.yml        # GitHub Actions: Backend/API tests + tsc + ESLint + Next.js build
-├── package.json                    # Root npm workspace scripts (dev, build, lint, typecheck, test)
-├── readme-images/                  # 10 high-res UI screenshots & engineering architecture diagrams
-├── supabase/schema.sql             # Production PostgreSQL + pgvector HNSW + RLS + RBAC schema
-├── backend/Dockerfile              # Container specification reference
-├── render.yaml                     # Cloud deployment blueprint
-└── frontend/
-    ├── app/                        # Next.js 16 App Router pages & /api/* route handlers
-    │   ├── api/auth/local/         # Signed HttpOnly cookie session auth (no-Supabase local mode)
-    │   ├── api/v1/[...path]/       # Unified TypeScript REST API dispatcher
-    │   ├── assessment/[id]/        # Live 12-minute candidate verification & code sandbox room
-    │   ├── dashboard/              # Employer workspace, job builder, leaderboards, analytics, team, billing
-    │   ├── demo/                   # Pre-seeded Acme Cloud interactive preview
-    │   └── jobs/                   # Public job board & candidate application flow
-    ├── components/                 # Modular React UI components (AuthForm, CandidateDrawer, KanbanBoard, etc.)
-    ├── lib/server/                 # Core server modules (ai, demo-data, handlers, local-auth, pdf, sandbox, store, vector)
-    ├── tests/                      # Automated Node 22 TypeScript unit & integration tests
-    ├── tsconfig.json               # Next.js strict TypeScript configuration
-    └── tsconfig.test.json          # Isolated test build target (.test-dist)
+VeltrixHire/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                          # YAML: Automated Pytest (Python) + tsc & Next.js build (TypeScript)
+├── PROJECT_RULES.md                        # Markdown: Locked Python + TypeScript architecture rules
+├── GOAL_TRACKER.md                         # Markdown: 7-day execution checklist
+├── render.yaml                             # YAML: Cloud deployment blueprint (Render Python + Vercel TS)
+├── readme-images/                          # PNG/SVG: UI screenshots & Mermaid architecture diagrams
+├── supabase/
+│   └── schema.sql                          # SQL: PostgreSQL + pgvector HNSW + RLS + RBAC schema
+├── backend/                                # PYTHON 3.11+ ONLY (.py)
+│   ├── Dockerfile                          # Docker: Python 3.11-slim container spec
+│   ├── requirements.txt                    # TXT: Locked Python dependencies (fastapi, google-genai, pymupdf)
+│   ├── .env                                # ENV: Secret Supabase & Gemini API keys
+│   ├── seed_demo.py                        # PYTHON: Populates Acme Cloud read-only demo jobs & candidates
+│   ├── app/
+│   │   ├── __init__.py                     # PYTHON: Package initializer
+│   │   ├── main.py                         # PYTHON: FastAPI entry point, CORS, rate limiter & router registration
+│   │   ├── core/
+│   │   │   ├── config.py                   # PYTHON: Environment variable loader & validation
+│   │   │   └── security.py                 # PYTHON: Supabase JWT verification & multi-tenant RBAC guard
+│   │   ├── schemas/
+│   │   │   ├── job_schema.py               # PYTHON: Pydantic v2 models for job creation & AI description polish
+│   │   │   ├── application_schema.py       # PYTHON: Pydantic v2 structured output models for CV extraction
+│   │   │   └── assessment_schema.py        # PYTHON: Pydantic v2 models for custom exam generation & grading
+│   │   ├── services/
+│   │   │   ├── pdf_service.py              # PYTHON: PyMuPDF text extraction & corrupted/empty PDF validation
+│   │   │   ├── ai_service.py               # PYTHON: Gemini 2.5 Flash structured parsing, questions & grading
+│   │   │   ├── vector_service.py           # PYTHON: text-embedding-004 (768-dim) & cosine similarity math
+│   │   │   └── sandbox_service.py          # PYTHON: Safe technical scenario & code evaluation rubric engine
+│   │   └── api/
+│   │       ├── v1_router.py                # PYTHON: Unified /api/v1/* endpoint dispatcher
+│   │       ├── auth_routes.py              # PYTHON: Employer session & quota initialization endpoints
+│   │       ├── job_routes.py               # PYTHON: Job CRUD, AI job polish & public job detail routes
+│   │       ├── application_routes.py       # PYTHON: PDF upload, Supabase storage, hybrid match & 70+ gate
+│   │       ├── assessment_routes.py        # PYTHON: Timed 12-min exam delivery & server-enforced submission
+│   │       └── dashboard_routes.py         # PYTHON: Ranked leaderboard, signed PDF URLs, analytics & billing
+│   └── tests/
+│       └── test_api.py                     # PYTHON: Automated pytest unit & integration test suite
+└── frontend/                               # TYPESCRIPT ONLY (.ts / .tsx)
+    ├── package.json                        # JSON: Frontend dependencies (next, react, lucide-react, supabase)
+    ├── tsconfig.json                       # JSON: Strict TypeScript compiler configuration
+    ├── .env.local                          # ENV: Public API URL & Supabase Anon key
+    ├── lib/
+    │   ├── supabase.ts                     # TYPESCRIPT: Browser Supabase Auth client
+    │   ├── api-client.ts                   # TYPESCRIPT: Typed HTTP client calling Python FastAPI (/api/v1/*)
+    │   └── types.ts                        # TYPESCRIPT: Shared interfaces (Job, Candidate, Assessment, Leaderboard)
+    ├── components/
+    │   ├── AuthForm.tsx                    # TSX: Dark-mode Employer Sign-In / Sign-Up component
+    │   ├── Navbar.tsx                      # TSX: VeltrixHire navigation & Free Pilot quota progress bar
+    │   ├── JobBuilderModal.tsx             # TSX: Create Job form with 'AI Polish Description' trigger
+    │   ├── CandidateDrawer.tsx             # TSX: Slide-over AI critique, integrity log & signed CV download
+    │   ├── KanbanBoard.tsx                 # TSX: Candidate pipeline stages (Testing, Shortlisted, Rejected)
+    │   ├── CodeSandboxEditor.tsx           # TSX: Distraction-free technical verification answer box
+    │   └── UpgradeModal.tsx                # TSX: SaaS Free Pilot vs Pro ($49/mo | BDT 4,999/mo) modal
+    └── app/
+        ├── layout.tsx                      # TSX: Root Next.js App Router layout & fonts
+        ├── page.tsx                        # TSX: High-converting landing page + '1-Click Live Demo' CTA
+        ├── login/
+        │   └── page.tsx                    # TSX: Employer authentication page
+        ├── assessment/
+        │   └── [id]/
+        │       └── page.tsx                # TSX: Live 12-minute candidate verification & anti-cheat room
+        ├── demo/
+        │   └── page.tsx                    # TSX: Pre-seeded Acme Cloud read-only interactive preview
+        ├── jobs/
+        │   └── [id]/
+        │       └── page.tsx                # TSX: Public job listing & drag-and-drop PDF upload flow
+        └── dashboard/
+            ├── layout.tsx                  # TSX: Protected Employer workspace wrapper
+            ├── page.tsx                    # TSX: Active jobs overview, analytics & quick links
+            ├── jobs/
+            │   └── [id]/
+            │       └── page.tsx            # TSX: Ranked candidate leaderboard & slide-over inspection
+            └── billing/
+                └── page.tsx                # TSX: Subscription tiers & usage entitlement management
+
 ```
 
 ---
