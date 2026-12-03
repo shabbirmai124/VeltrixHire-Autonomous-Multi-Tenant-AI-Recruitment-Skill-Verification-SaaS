@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 import { LocalDashboardGate } from "@/components/LocalDashboardGate";
@@ -13,6 +14,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 async function DashboardContent() {
+  await connection();
   if (!isSupabaseConfigured()) {
     const cookieStore = await cookies();
     const token = cookieStore.get(LOCAL_SESSION_COOKIE)?.value;
