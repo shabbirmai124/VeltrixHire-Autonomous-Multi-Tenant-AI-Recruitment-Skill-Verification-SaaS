@@ -50,6 +50,16 @@ export default function DemoWorkspacePage() {
 
   const currentBoard =
     workspace && selectedJobId ? workspace.leaderboards[selectedJobId] : null;
+  const totalCandidatesCount =
+    workspace?.jobs.reduce((sum, job) => sum + job.applicant_count, 0) ?? 14;
+  const pendingAssessmentId =
+    currentBoard?.candidates.find((c) => c.assessment_status === "pending")
+      ?.id ??
+    Object.values(workspace?.leaderboards ?? {})
+      .flatMap((board) => board.candidates)
+      .find((c) => c.assessment_status === "pending")?.id ??
+    "22222222-2222-4222-8222-222222222211";
+  const activeRoleId = selectedJobId || workspace?.jobs[0]?.id || "";
 
   function handleExportDemoCsv() {
     if (!currentBoard) return;
@@ -84,18 +94,35 @@ export default function DemoWorkspacePage() {
             {workspace?.company_name ?? "Acme Cloud Systems"}
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            Pre-loaded with 2 engineering roles and 10 screened applicants.
-            Select any candidate row to inspect their AI dossier and test transcript.
+            Pre-loaded with {workspace?.jobs.length ?? 3} engineering roles and{" "}
+            {totalCandidatesCount} screened applicants. Select any candidate row
+            to inspect their AI dossier or launch a live technical verification.
           </p>
         </div>
 
-        <Link
-          href="/signup"
-          className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
-        >
-          Create workspace
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/assessment/${pendingAssessmentId}`}
+            className="inline-flex items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-surface-subtle whitespace-nowrap shrink-0"
+          >
+            Try live 12-min test
+          </Link>
+          {activeRoleId && (
+            <Link
+              href={`/jobs/${activeRoleId}`}
+              className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink whitespace-nowrap shrink-0"
+            >
+              Apply to role
+            </Link>
+          )}
+          <Link
+            href="/signup"
+            className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
+          >
+            Create workspace
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
 
       {error ? (

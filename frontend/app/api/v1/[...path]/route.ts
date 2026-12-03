@@ -47,6 +47,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   try {
     const { path } = await context.params;
     const authHeader = req.headers.get("authorization");
+    const cookieHeader = req.headers.get("cookie");
     const [p0, p1, p2] = path;
 
     if (path.length === 1 && p0 === "health") {
@@ -67,13 +68,17 @@ export async function GET(req: NextRequest, context: RouteContext) {
       return NextResponse.json(await handleGetPublicJob(p2));
     }
     if (path.length === 1 && p0 === "jobs") {
-      return NextResponse.json(await handleListEmployerJobs(authHeader));
+      return NextResponse.json(
+        await handleListEmployerJobs(authHeader, cookieHeader)
+      );
     }
     if (path.length === 3 && p0 === "jobs" && p1 && p2 === "leaderboard") {
-      return NextResponse.json(await handleJobLeaderboard(authHeader, p1));
+      return NextResponse.json(
+        await handleJobLeaderboard(authHeader, p1, cookieHeader)
+      );
     }
     if (path.length === 3 && p0 === "jobs" && p1 && p2 === "export.csv") {
-      const csvText = await handleExportCsv(authHeader, p1);
+      const csvText = await handleExportCsv(authHeader, p1, cookieHeader);
       const filename = `veltrixhire-${p1.slice(0, 8)}-candidates.csv`;
       return new NextResponse(csvText, {
         status: 200,
@@ -84,25 +89,37 @@ export async function GET(req: NextRequest, context: RouteContext) {
       });
     }
     if (path.length === 3 && p0 === "applications" && p1 && p2 === "resume-url") {
-      return NextResponse.json(await handleResumeSignedUrl(authHeader, p1));
+      return NextResponse.json(
+        await handleResumeSignedUrl(authHeader, p1, cookieHeader)
+      );
     }
     if (path.length === 3 && p0 === "applications" && p1 && p2 === "notes") {
-      return NextResponse.json(await handleListNotes(authHeader, p1));
+      return NextResponse.json(
+        await handleListNotes(authHeader, p1, cookieHeader)
+      );
     }
     if (path.length === 2 && p0 === "assessments" && p1) {
       return NextResponse.json(await handleGetAssessment(p1));
     }
     if (path.length === 2 && p0 === "analytics" && p1 === "overview") {
-      return NextResponse.json(await handleAnalyticsOverview(authHeader));
+      return NextResponse.json(
+        await handleAnalyticsOverview(authHeader, cookieHeader)
+      );
     }
     if (path.length === 2 && p0 === "billing" && p1 === "status") {
-      return NextResponse.json(await handleBillingStatus(authHeader));
+      return NextResponse.json(
+        await handleBillingStatus(authHeader, cookieHeader)
+      );
     }
     if (path.length === 2 && p0 === "team" && p1 === "settings") {
-      return NextResponse.json(await handleGetTeamSettings(authHeader));
+      return NextResponse.json(
+        await handleGetTeamSettings(authHeader, cookieHeader)
+      );
     }
     if (path.length === 2 && p0 === "team" && p1 === "members") {
-      return NextResponse.json(await handleListTeamMembers(authHeader));
+      return NextResponse.json(
+        await handleListTeamMembers(authHeader, cookieHeader)
+      );
     }
 
     return NextResponse.json({ detail: "Not found." }, { status: 404 });
@@ -115,6 +132,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
   try {
     const { path } = await context.params;
     const authHeader = req.headers.get("authorization");
+    const cookieHeader = req.headers.get("cookie");
     const [p0, p1, p2] = path;
 
     if (path.length === 3 && p0 === "jobs" && p1 && p2 === "apply") {
@@ -133,7 +151,8 @@ export async function POST(req: NextRequest, context: RouteContext) {
       return NextResponse.json(
         await handlePolishJob(
           authHeader,
-          body as Parameters<typeof handlePolishJob>[1]
+          body as Parameters<typeof handlePolishJob>[1],
+          cookieHeader
         )
       );
     }
@@ -141,7 +160,8 @@ export async function POST(req: NextRequest, context: RouteContext) {
       return NextResponse.json(
         await handleCreateJob(
           authHeader,
-          body as Parameters<typeof handleCreateJob>[1]
+          body as Parameters<typeof handleCreateJob>[1],
+          cookieHeader
         ),
         { status: 201 }
       );
@@ -156,13 +176,19 @@ export async function POST(req: NextRequest, context: RouteContext) {
         await handleSemanticSearch(
           authHeader,
           p1,
-          body as Parameters<typeof handleSemanticSearch>[2]
+          body as Parameters<typeof handleSemanticSearch>[2],
+          cookieHeader
         )
       );
     }
     if (path.length === 3 && p0 === "applications" && p1 && p2 === "notes") {
       return NextResponse.json(
-        await handleAddNote(authHeader, p1, String(body.note ?? "")),
+        await handleAddNote(
+          authHeader,
+          p1,
+          String(body.note ?? ""),
+          cookieHeader
+        ),
         { status: 201 }
       );
     }
@@ -199,7 +225,8 @@ export async function POST(req: NextRequest, context: RouteContext) {
       return NextResponse.json(
         await handleBillingUpgradeRequest(
           authHeader,
-          body as Parameters<typeof handleBillingUpgradeRequest>[1]
+          body as Parameters<typeof handleBillingUpgradeRequest>[1],
+          cookieHeader
         ),
         { status: 201 }
       );
@@ -208,7 +235,8 @@ export async function POST(req: NextRequest, context: RouteContext) {
       return NextResponse.json(
         await handleInviteTeamMember(
           authHeader,
-          body as Parameters<typeof handleInviteTeamMember>[1]
+          body as Parameters<typeof handleInviteTeamMember>[1],
+          cookieHeader
         ),
         { status: 201 }
       );
@@ -224,6 +252,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
   try {
     const { path } = await context.params;
     const authHeader = req.headers.get("authorization");
+    const cookieHeader = req.headers.get("cookie");
     const [p0, p1, p2] = path;
     const body = (await req.json().catch(() => ({}))) as Record<
       string,
@@ -235,7 +264,8 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         await handleUpdateJob(
           authHeader,
           p1,
-          body as Parameters<typeof handleUpdateJob>[2]
+          body as Parameters<typeof handleUpdateJob>[2],
+          cookieHeader
         )
       );
     }
@@ -244,7 +274,8 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         await handleUpdateStage(
           authHeader,
           p1,
-          String(body.stage ?? "Applied") as ApplicationStage
+          String(body.stage ?? "Applied") as ApplicationStage,
+          cookieHeader
         )
       );
     }
@@ -252,7 +283,8 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       return NextResponse.json(
         await handleUpdateTeamSettings(
           authHeader,
-          body as Parameters<typeof handleUpdateTeamSettings>[1]
+          body as Parameters<typeof handleUpdateTeamSettings>[1],
+          cookieHeader
         )
       );
     }
@@ -267,10 +299,11 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   try {
     const { path } = await context.params;
     const authHeader = req.headers.get("authorization");
+    const cookieHeader = req.headers.get("cookie");
     const [p0, p1, p2] = path;
 
     if (path.length === 3 && p0 === "team" && p1 === "members" && p2) {
-      await handleRemoveTeamMember(authHeader, p2);
+      await handleRemoveTeamMember(authHeader, p2, cookieHeader);
       return new NextResponse(null, { status: 204 });
     }
 

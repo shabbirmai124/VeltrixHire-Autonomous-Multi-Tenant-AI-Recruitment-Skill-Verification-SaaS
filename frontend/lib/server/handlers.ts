@@ -18,7 +18,14 @@ import {
   executeCandidateCode,
   SandboxValidationError,
 } from "@/lib/server/sandbox";
-import { getMemoryStore, toLeaderboardCandidate } from "@/lib/server/store";
+import {
+  authenticateEmployerLocal,
+} from "@/lib/server/local-auth";
+import {
+  getMemoryStore,
+  toLeaderboardCandidate,
+  type VeltrixMemoryStore,
+} from "@/lib/server/store";
 import {
   authenticateEmployerFromSupabase,
   AuthHttpError,
@@ -150,6 +157,81 @@ async function recordSupabaseTrace(
   } catch {
     // non-fatal telemetry
   }
+}
+
+function recordMemoryTrace(
+  store: VeltrixMemoryStore,
+  params: {
+    employer_id: string;
+    operation: string;
+    model: string;
+    prompt_tokens: number;
+    completion_tokens: number;
+    latency_ms: number;
+  }
+): void {
+  const total = params.prompt_tokens + params.completion_tokens;
+  const cost =
+    (params.prompt_tokens * 0.075 + params.completion_tokens * 0.3) /
+    1_000_000;
+  store.traces.unshift({
+    id: crypto.randomUUID(),
+    employer_id: params.employer_id,
+    operation: params.operation,
+    model: params.model,
+    prompt_tokens: params.prompt_tokens,
+    completion_tokens: params.completion_tokens,
+    total_tokens: total,
+    estimated_cost_usd: Number(cost.toFixed(6)),
+    latency_ms: params.latency_ms,
+    status: "ok",
+    created_at: new Date().toISOString(),
+  });
+  if (store.traces.length > 200) {
+    store.traces.length = 200;
+  }
+}
+
+async function resolveEmployerContext(
+  authHeader: string | null,
+  cookieHeader?: string | null
+): Promise<
+  | {
+      mode: "supabase";
+      supabase: SupabaseClient;
+      employer: AuthenticatedEmployer;
+    }
+  | {
+      mode: "local";
+      store: VeltrixMemoryStore;
+      employer: AuthenticatedEmployer;
+    }
+> {
+  const supabase = getSupabaseAdminClient();
+  if (supabase) {
+    const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+    return { mode: "supabase", supabase, employer };
+  }
+  const employer = authenticateEmployerLocal(authHeader, cookieHeader);
+  if (!employer) {
+    throw new HttpError(401, "Sign in to access your employer workspace.");
+  }
+  return { mode: "local", store: getMemoryStore(), employer };
+}
+
+function requireMemoryJobOwner(
+  store: VeltrixMemoryStore,
+  jobId: string,
+  employerId: string
+) {
+  const job = store.jobs.get(jobId);
+  if (!job) {
+    throw new HttpError(404, "Job not found.");
+  }
+  if (job.employer_id !== employerId) {
+    throw new HttpError(403, "You do not have permission to access this job.");
+  }
+  return job;
 }
 
 async function requireSupabaseJobOwner(
@@ -332,14 +414,11 @@ export async function handlePolishJob(
     experience_level?: string;
     required_skills?: string[];
     rough_bullets?: string;
-  }
+  },
+  cookieHeader?: string | null
 ): Promise<JobPolishResult> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Sign in with Supabase configured to create jobs.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
-  requireRole(employer, "owner", "recruiter");
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  requireRole(ctx.employer, "owner", "recruiter");
 
   const title = (body.title ?? "").trim();
   const roughBullets = (body.rough_bullets ?? "").trim();
@@ -357,14 +436,25 @@ export async function handlePolishJob(
     requiredSkills: normalizeSkills(body.required_skills ?? []),
   });
 
-  await recordSupabaseTrace(supabase, {
-    employer_id: employer.id,
-    operation: "job_polish",
-    model: usage.model,
-    prompt_tokens: usage.prompt_tokens,
-    completion_tokens: usage.completion_tokens,
-    latency_ms: usage.latency_ms,
-  });
+  if (ctx.mode === "supabase") {
+    await recordSupabaseTrace(ctx.supabase, {
+      employer_id: ctx.employer.id,
+      operation: "job_polish",
+      model: usage.model,
+      prompt_tokens: usage.prompt_tokens,
+      completion_tokens: usage.completion_tokens,
+      latency_ms: usage.latency_ms,
+    });
+  } else {
+    recordMemoryTrace(ctx.store, {
+      employer_id: ctx.employer.id,
+      operation: "job_polish",
+      model: usage.model,
+      prompt_tokens: usage.prompt_tokens,
+      completion_tokens: usage.completion_tokens,
+      latency_ms: usage.latency_ms,
+    });
+  }
 
   return {
     polished_description: data.polished_description,
@@ -374,14 +464,49 @@ export async function handlePolishJob(
 }
 
 export async function handleListEmployerJobs(
-  authHeader: string | null
+  authHeader: string | null,
+  cookieHeader?: string | null
 ): Promise<EmployerJob[]> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Sign in with Supabase configured to access jobs.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
 
+  if (ctx.mode === "local") {
+    const employerJobs = Array.from(ctx.store.jobs.values())
+      .filter((j) => j.employer_id === ctx.employer.id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+    const totalCounts = new Map<string, number>();
+    const qualifiedCounts = new Map<string, number>();
+    for (const app of ctx.store.applications.values()) {
+      totalCounts.set(app.job_id, (totalCounts.get(app.job_id) ?? 0) + 1);
+      if (app.match_score >= PASS_GATE_THRESHOLD) {
+        qualifiedCounts.set(
+          app.job_id,
+          (qualifiedCounts.get(app.job_id) ?? 0) + 1
+        );
+      }
+    }
+
+    return employerJobs.map((j) => ({
+      id: j.id,
+      employer_id: j.employer_id,
+      company_name: j.company_name,
+      title: j.title,
+      department: j.department,
+      experience_level: j.experience_level,
+      location: j.location,
+      salary_range: j.salary_range,
+      employment_type: j.employment_type,
+      calendly_url: j.calendly_url,
+      description: j.description,
+      required_skills: j.required_skills,
+      is_active: j.is_active,
+      applicant_count: totalCounts.get(j.id) ?? 0,
+      qualified_count: qualifiedCounts.get(j.id) ?? 0,
+      created_at: j.created_at,
+    }));
+  }
+
+  const { supabase, employer } = ctx;
   const { data: jobRows } = await supabase
     .from("jobs")
     .select(
@@ -442,26 +567,36 @@ export async function handleCreateJob(
     calendly_url?: string | null;
     description?: string;
     required_skills?: string[];
-  }
+  },
+  cookieHeader?: string | null
 ): Promise<EmployerJob> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Sign in with Supabase configured to publish jobs.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
   requireRole(employer, "owner", "recruiter");
 
   if (employer.plan_tier === "free_pilot") {
-    const { data: activeJobs } = await supabase
-      .from("jobs")
-      .select("id")
-      .eq("employer_id", employer.id)
-      .eq("is_active", true);
-    if (activeJobs && activeJobs.length >= 1) {
-      throw new HttpError(
-        402,
-        "Free Pilot allows 1 active job post at a time. Upgrade to Veltrix Pro or pause an existing job to publish another."
-      );
+    if (ctx.mode === "supabase") {
+      const { data: activeJobs } = await ctx.supabase
+        .from("jobs")
+        .select("id")
+        .eq("employer_id", employer.id)
+        .eq("is_active", true);
+      if (activeJobs && activeJobs.length >= 1) {
+        throw new HttpError(
+          402,
+          "Free Pilot allows 1 active job post at a time. Upgrade to Veltrix Pro or pause an existing job to publish another."
+        );
+      }
+    } else {
+      const activeCount = Array.from(ctx.store.jobs.values()).filter(
+        (j) => j.employer_id === employer.id && j.is_active
+      ).length;
+      if (activeCount >= 1) {
+        throw new HttpError(
+          402,
+          "Free Pilot allows 1 active job post at a time. Upgrade to Veltrix Pro or pause an existing job to publish another."
+        );
+      }
     }
   }
 
@@ -488,7 +623,44 @@ export async function handleCreateJob(
     "RETRIEVAL_DOCUMENT"
   );
 
-  const { data: row, error } = await supabase
+  if (ctx.mode === "local") {
+    const newJobId = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    const storedJob = {
+      id: newJobId,
+      employer_id: employer.id,
+      company_name: employer.company_name,
+      title,
+      department: (body.department ?? "Engineering").trim() || "Engineering",
+      experience_level: expLevel || "Mid-Senior",
+      location: (body.location ?? "Remote").trim() || "Remote",
+      salary_range: body.salary_range?.trim() || null,
+      employment_type:
+        (body.employment_type ?? "Full-time").trim() || "Full-time",
+      calendly_url: body.calendly_url?.trim() || null,
+      description,
+      required_skills: skills,
+      is_active: true,
+      applicant_count: 0,
+      qualified_count: 0,
+      created_at: createdAt,
+      job_embedding: jobEmbedding,
+    };
+    ctx.store.jobs.set(newJobId, storedJob);
+    recordMemoryTrace(ctx.store, {
+      employer_id: employer.id,
+      operation: "job_embedding",
+      model: usage.model,
+      prompt_tokens: usage.prompt_tokens,
+      completion_tokens: usage.completion_tokens,
+      latency_ms: usage.latency_ms,
+    });
+    const { job_embedding: _omit, ...publicShape } = storedJob;
+    void _omit;
+    return publicShape;
+  }
+
+  const { data: row, error } = await ctx.supabase
     .from("jobs")
     .insert({
       employer_id: employer.id,
@@ -512,7 +684,7 @@ export async function handleCreateJob(
     throw new HttpError(500, error?.message || "Failed to create job.");
   }
 
-  await recordSupabaseTrace(supabase, {
+  await recordSupabaseTrace(ctx.supabase, {
     employer_id: employer.id,
     job_id: String(row.id),
     operation: "job_embedding",
@@ -553,23 +725,56 @@ export async function handleUpdateJob(
     location?: string;
     salary_range?: string | null;
     calendly_url?: string | null;
-  }
+  },
+  cookieHeader?: string | null
 ): Promise<EmployerJob> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
   requireRole(employer, "owner", "recruiter");
 
-  const existing = await requireSupabaseJobOwner(supabase, jobId, employer.id);
+  if (ctx.mode === "local") {
+    const existing = requireMemoryJobOwner(ctx.store, jobId, employer.id);
+    if (
+      body.is_active === true &&
+      !existing.is_active &&
+      employer.plan_tier === "free_pilot"
+    ) {
+      const otherActive = Array.from(ctx.store.jobs.values()).filter(
+        (j) =>
+          j.employer_id === employer.id && j.is_active && j.id !== jobId
+      ).length;
+      if (otherActive >= 1) {
+        throw new HttpError(
+          402,
+          "Free Pilot supports 1 active job at a time. Pause another job or upgrade to Veltrix Pro."
+        );
+      }
+    }
+    if (body.is_active !== undefined) existing.is_active = body.is_active;
+    if (body.title !== undefined) existing.title = body.title.trim();
+    if (body.location !== undefined) existing.location = body.location.trim();
+    if (body.salary_range !== undefined)
+      existing.salary_range = body.salary_range?.trim() || null;
+    if (body.calendly_url !== undefined)
+      existing.calendly_url = body.calendly_url?.trim() || null;
+
+    const { job_embedding: _omit, ...publicShape } = existing;
+    void _omit;
+    return publicShape;
+  }
+
+  const existing = await requireSupabaseJobOwner(
+    ctx.supabase,
+    jobId,
+    employer.id
+  );
 
   if (
     body.is_active === true &&
     !existing.is_active &&
     employer.plan_tier === "free_pilot"
   ) {
-    const { data: activeJobs } = await supabase
+    const { data: activeJobs } = await ctx.supabase
       .from("jobs")
       .select("id")
       .eq("employer_id", employer.id)
@@ -594,7 +799,7 @@ export async function handleUpdateJob(
 
   let updated = existing;
   if (Object.keys(updates).length > 0) {
-    const { data } = await supabase
+    const { data } = await ctx.supabase
       .from("jobs")
       .update(updates)
       .eq("id", jobId)
@@ -627,13 +832,56 @@ export async function handleUpdateJob(
 
 export async function handleJobLeaderboard(
   authHeader: string | null,
-  jobId: string
+  jobId: string,
+  cookieHeader?: string | null
 ): Promise<LeaderboardData> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
+
+  if (ctx.mode === "local") {
+    const job = requireMemoryJobOwner(ctx.store, jobId, employer.id);
+    const apps = Array.from(ctx.store.applications.values())
+      .filter((a) => a.job_id === jobId)
+      .sort((a, b) => b.final_score - a.final_score);
+
+    const candidates = apps.map((app) =>
+      toLeaderboardCandidate(app, ctx.store.assessments.get(app.id))
+    );
+    const passedGate = candidates.filter(
+      (c) => c.match_score >= PASS_GATE_THRESHOLD
+    ).length;
+    const completedVer = candidates.filter(
+      (c) => c.assessment_status === "graded"
+    ).length;
+    const shortlisted = candidates.filter(
+      (c) => c.stage === "Shortlisted"
+    ).length;
+    const avgFinal =
+      candidates.length > 0
+        ? Number(
+            (
+              candidates.reduce((s, c) => s + c.final_score, 0) /
+              candidates.length
+            ).toFixed(1)
+          )
+        : 0;
+
+    return {
+      job_id: job.id,
+      job_title: job.title,
+      company_name: job.company_name,
+      summary: {
+        total_applied: candidates.length,
+        passed_cv_gate: passedGate,
+        completed_verification: completedVer,
+        shortlisted_count: shortlisted,
+        avg_final_score: avgFinal,
+      },
+      candidates,
+    };
   }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+
+  const { supabase } = ctx;
   const job = await requireSupabaseJobOwner(supabase, jobId, employer.id);
 
   const { data: appRows } = await supabase
@@ -768,20 +1016,64 @@ export async function handleJobLeaderboard(
 export async function handleSemanticSearch(
   authHeader: string | null,
   jobId: string,
-  body: { query?: string; limit?: number }
+  body: { query?: string; limit?: number },
+  cookieHeader?: string | null
 ): Promise<SemanticSearchMatch[]> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
-  await requireSupabaseJobOwner(supabase, jobId, employer.id);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
 
   const query = (body.query ?? "").trim();
   if (query.length < 3) {
     throw new HttpError(400, "Query must be at least 3 characters.");
   }
   const limit = Math.min(50, Math.max(1, Number(body.limit ?? 10)));
+
+  if (ctx.mode === "local") {
+    requireMemoryJobOwner(ctx.store, jobId, employer.id);
+    const { vector: queryVec, usage } = await generateEmbedding(
+      query,
+      "RETRIEVAL_QUERY"
+    );
+    recordMemoryTrace(ctx.store, {
+      employer_id: employer.id,
+      operation: "semantic_search",
+      model: usage.model,
+      prompt_tokens: usage.prompt_tokens,
+      completion_tokens: usage.completion_tokens,
+      latency_ms: usage.latency_ms,
+    });
+
+    const matches: SemanticSearchMatch[] = Array.from(
+      ctx.store.applications.values()
+    )
+      .filter((a) => a.job_id === jobId)
+      .map((app) => {
+        const sim = Number(
+          (
+            Math.max(0, cosineSimilarity(queryVec, app.resume_embedding)) * 100
+          ).toFixed(1)
+        );
+        return {
+          application_id: app.id,
+          candidate_name: app.candidate_name,
+          candidate_email: app.candidate_email,
+          stage: app.stage,
+          query_similarity: sim,
+          match_score: app.match_score,
+          technical_score: app.technical_score,
+          final_score: app.final_score,
+        };
+      });
+
+    matches.sort(
+      (a, b) =>
+        b.query_similarity - a.query_similarity || b.final_score - a.final_score
+    );
+    return matches.slice(0, limit);
+  }
+
+  const { supabase } = ctx;
+  await requireSupabaseJobOwner(supabase, jobId, employer.id);
 
   const { vector: queryVec, usage } = await generateEmbedding(
     query,
@@ -832,10 +1124,15 @@ export async function handleSemanticSearch(
 
 export async function handleExportCsv(
   authHeader: string | null,
-  jobId: string
+  jobId: string,
+  cookieHeader?: string | null
 ): Promise<string> {
-  const board = await handleJobLeaderboard(authHeader, jobId);
-  const esc = (val: unknown) => `"${String(val ?? "").replaceAll('"', '""')}"`;
+  const board = await handleJobLeaderboard(authHeader, jobId, cookieHeader);
+  const esc = (val: unknown) => {
+    const raw = String(val ?? "");
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replaceAll('"', '""')}"`;
+  };
   const header = [
     "Candidate Name",
     "Email",
@@ -1125,6 +1422,17 @@ export async function handleApplyToJob(
   if (!job || !job.is_active) {
     throw new HttpError(404, "Job not found or currently paused.");
   }
+  const emp = store.employers.get(job.employer_id);
+  if (
+    emp &&
+    emp.plan_tier === "free_pilot" &&
+    emp.screenings_used >= emp.max_screenings
+  ) {
+    throw new HttpError(
+      402,
+      "This employer's Free Pilot screening quota (15 candidates) has been reached. The employer must upgrade to Veltrix Pro to accept additional screenings."
+    );
+  }
 
   const normalizedFormEmail = candidateEmail.trim().toLowerCase();
   if (normalizedFormEmail) {
@@ -1157,6 +1465,20 @@ export async function handleApplyToJob(
     );
   }
 
+  if (!normalizedFormEmail) {
+    for (const app of store.applications.values()) {
+      if (
+        app.job_id === jobId &&
+        app.candidate_email.toLowerCase() === resolvedEmail
+      ) {
+        throw new HttpError(
+          409,
+          "An application with this email has already been submitted for this role."
+        );
+      }
+    }
+  }
+
   const resolvedName =
     candidateName.trim() || evalRes.data.full_name.trim() || "Candidate";
   const embedRes = await generateEmbedding(
@@ -1184,7 +1506,23 @@ export async function handleApplyToJob(
     });
     questions = qRes.questions;
     totalLatency += qRes.usage.latency_ms;
+    recordMemoryTrace(store, {
+      employer_id: job.employer_id,
+      operation: "question_gen",
+      ...qRes.usage,
+    });
   }
+
+  recordMemoryTrace(store, {
+    employer_id: job.employer_id,
+    operation: "resume_eval",
+    ...evalRes.usage,
+  });
+  recordMemoryTrace(store, {
+    employer_id: job.employer_id,
+    operation: "resume_embedding",
+    ...embedRes.usage,
+  });
 
   store.applications.set(appId, {
     id: appId,
@@ -1211,6 +1549,10 @@ export async function handleApplyToJob(
     stage,
     created_at: new Date().toISOString(),
   });
+
+  if (emp) {
+    emp.screenings_used += 1;
+  }
 
   if (qualified) {
     store.assessments.set(appId, {
@@ -1252,29 +1594,40 @@ export async function handleApplyToJob(
 
 export async function handleResumeSignedUrl(
   authHeader: string | null,
-  applicationId: string
+  applicationId: string,
+  cookieHeader?: string | null
 ): Promise<SignedUrlResponse> {
-  const supabase = getSupabaseAdminClient();
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  if (ctx.mode === "local") {
+    const app = ctx.store.applications.get(applicationId);
+    if (!app) throw new HttpError(404, "Application not found.");
+    requireMemoryJobOwner(ctx.store, app.job_id, ctx.employer.id);
+    throw new HttpError(404, "No binary resume file stored in local preview mode.");
+  }
+
   const cfg = getSupabaseServerConfig();
-  if (!supabase || !cfg) {
+  if (!cfg) {
     throw new HttpError(401, "Authentication required.");
   }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
 
-  const { data: app } = await supabase
+  const { data: app } = await ctx.supabase
     .from("applications")
     .select("id, job_id, resume_storage_path")
     .eq("id", applicationId)
     .maybeSingle();
 
   if (!app) throw new HttpError(404, "Application not found.");
-  await requireSupabaseJobOwner(supabase, String(app.job_id), employer.id);
+  await requireSupabaseJobOwner(
+    ctx.supabase,
+    String(app.job_id),
+    ctx.employer.id
+  );
 
   const path = app.resume_storage_path as string | null;
   if (!path) {
     throw new HttpError(404, "No resume file attached to this application.");
   }
-  const { data: signedData } = await supabase.storage
+  const { data: signedData } = await ctx.supabase.storage
     .from(cfg.bucket)
     .createSignedUrl(path, 60);
   if (!signedData?.signedUrl) {
@@ -1286,24 +1639,33 @@ export async function handleResumeSignedUrl(
 export async function handleUpdateStage(
   authHeader: string | null,
   applicationId: string,
-  stage: ApplicationStage
+  stage: ApplicationStage,
+  cookieHeader?: string | null
 ): Promise<{ application_id: string; stage: ApplicationStage }> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
-  requireRole(employer, "owner", "recruiter");
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  requireRole(ctx.employer, "owner", "recruiter");
 
-  const { data: app } = await supabase
+  if (ctx.mode === "local") {
+    const app = ctx.store.applications.get(applicationId);
+    if (!app) throw new HttpError(404, "Application not found.");
+    requireMemoryJobOwner(ctx.store, app.job_id, ctx.employer.id);
+    app.stage = stage;
+    return { application_id: applicationId, stage };
+  }
+
+  const { data: app } = await ctx.supabase
     .from("applications")
     .select("id, job_id")
     .eq("id", applicationId)
     .maybeSingle();
   if (!app) throw new HttpError(404, "Application not found.");
-  await requireSupabaseJobOwner(supabase, String(app.job_id), employer.id);
+  await requireSupabaseJobOwner(
+    ctx.supabase,
+    String(app.job_id),
+    ctx.employer.id
+  );
 
-  await supabase
+  await ctx.supabase
     .from("applications")
     .update({ stage })
     .eq("id", applicationId);
@@ -1313,23 +1675,31 @@ export async function handleUpdateStage(
 
 export async function handleListNotes(
   authHeader: string | null,
-  applicationId: string
+  applicationId: string,
+  cookieHeader?: string | null
 ): Promise<ApplicationNote[]> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
 
-  const { data: app } = await supabase
+  if (ctx.mode === "local") {
+    const app = ctx.store.applications.get(applicationId);
+    if (!app) throw new HttpError(404, "Application not found.");
+    requireMemoryJobOwner(ctx.store, app.job_id, ctx.employer.id);
+    return ctx.store.notes.get(applicationId) ?? [];
+  }
+
+  const { data: app } = await ctx.supabase
     .from("applications")
     .select("id, job_id")
     .eq("id", applicationId)
     .maybeSingle();
   if (!app) throw new HttpError(404, "Application not found.");
-  await requireSupabaseJobOwner(supabase, String(app.job_id), employer.id);
+  await requireSupabaseJobOwner(
+    ctx.supabase,
+    String(app.job_id),
+    ctx.employer.id
+  );
 
-  const { data: rows } = await supabase
+  const { data: rows } = await ctx.supabase
     .from("application_notes")
     .select("id, application_id, author_email, note, created_at")
     .eq("application_id", applicationId)
@@ -1347,33 +1717,49 @@ export async function handleListNotes(
 export async function handleAddNote(
   authHeader: string | null,
   applicationId: string,
-  note: string
+  note: string,
+  cookieHeader?: string | null
 ): Promise<ApplicationNote> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
-
-  const { data: app } = await supabase
-    .from("applications")
-    .select("id, job_id")
-    .eq("id", applicationId)
-    .maybeSingle();
-  if (!app) throw new HttpError(404, "Application not found.");
-  await requireSupabaseJobOwner(supabase, String(app.job_id), employer.id);
-
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
   const cleaned = note.trim();
   if (cleaned.length < 2) {
     throw new HttpError(400, "Note must be at least 2 characters.");
   }
 
-  const { data: row, error } = await supabase
+  if (ctx.mode === "local") {
+    const app = ctx.store.applications.get(applicationId);
+    if (!app) throw new HttpError(404, "Application not found.");
+    requireMemoryJobOwner(ctx.store, app.job_id, ctx.employer.id);
+    const created: ApplicationNote = {
+      id: crypto.randomUUID(),
+      application_id: applicationId,
+      author_email: ctx.employer.actor_email,
+      note: cleaned,
+      created_at: new Date().toISOString(),
+    };
+    const existing = ctx.store.notes.get(applicationId) ?? [];
+    ctx.store.notes.set(applicationId, [created, ...existing]);
+    return created;
+  }
+
+  const { data: app } = await ctx.supabase
+    .from("applications")
+    .select("id, job_id")
+    .eq("id", applicationId)
+    .maybeSingle();
+  if (!app) throw new HttpError(404, "Application not found.");
+  await requireSupabaseJobOwner(
+    ctx.supabase,
+    String(app.job_id),
+    ctx.employer.id
+  );
+
+  const { data: row, error } = await ctx.supabase
     .from("application_notes")
     .insert({
       application_id: applicationId,
-      employer_id: employer.id,
-      author_email: employer.actor_email,
+      employer_id: ctx.employer.id,
+      author_email: ctx.employer.actor_email,
       note: cleaned,
     })
     .select("*")
@@ -1899,6 +2285,12 @@ export async function handleSubmitAssessment(
   app.final_score = finalScore;
   app.stage = "Completed";
 
+  recordMemoryTrace(store, {
+    employer_id: job.employer_id,
+    operation: "assessment_grade",
+    ...usage,
+  });
+
   const emp = store.employers.get(job.employer_id);
   const autoBookingUrl =
     finalScore >= 80 ? job.calendly_url || emp?.calendly_url || null : null;
@@ -1918,66 +2310,108 @@ export async function handleSubmitAssessment(
 }
 
 export async function handleAnalyticsOverview(
-  authHeader: string | null
+  authHeader: string | null,
+  cookieHeader?: string | null
 ): Promise<AnalyticsOverview> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
 
-  const { data: jobRows } = await supabase
-    .from("jobs")
-    .select("id, is_active")
-    .eq("employer_id", employer.id);
-  const jobs = jobRows ?? [];
-  const jobIds = jobs.map((j) => String(j.id));
+  let jobsList: Array<{ id: string; is_active: boolean }> = [];
+  let appRows: Array<{
+    match_score: number;
+    technical_score: number;
+    final_score: number;
+    stage: string;
+  }> = [];
+  let traces: AITraceItem[] = [];
 
-  let appRows: Array<Record<string, unknown>> = [];
-  if (jobIds.length > 0) {
-    const { data } = await supabase
-      .from("applications")
-      .select("id, match_score, technical_score, final_score, stage")
-      .in("job_id", jobIds);
-    appRows = (data ?? []) as Array<Record<string, unknown>>;
-  }
+  if (ctx.mode === "local") {
+    jobsList = Array.from(ctx.store.jobs.values())
+      .filter((j) => j.employer_id === employer.id)
+      .map((j) => ({ id: j.id, is_active: j.is_active }));
+    const jobIds = new Set(jobsList.map((j) => j.id));
+    appRows = Array.from(ctx.store.applications.values())
+      .filter((a) => jobIds.has(a.job_id))
+      .map((a) => ({
+        match_score: a.match_score,
+        technical_score: a.technical_score,
+        final_score: a.final_score,
+        stage: a.stage,
+      }));
+    traces = ctx.store.traces
+      .filter((t) => t.employer_id === employer.id)
+      .slice(0, 25)
+      .map(({ employer_id: _eid, ...rest }) => {
+        void _eid;
+        return rest;
+      });
+  } else {
+    const { supabase } = ctx;
+    const { data: jobRows } = await supabase
+      .from("jobs")
+      .select("id, is_active")
+      .eq("employer_id", employer.id);
+    jobsList = (jobRows ?? []).map((j) => ({
+      id: String(j.id),
+      is_active: Boolean(j.is_active),
+    }));
+    const jobIds = jobsList.map((j) => j.id);
 
-  let traceRows: Array<Record<string, unknown>> = [];
-  try {
-    const { data } = await supabase
-      .from("ai_traces")
-      .select(
-        "id, operation, model, prompt_tokens, completion_tokens, total_tokens, estimated_cost_usd, latency_ms, status, created_at"
-      )
-      .eq("employer_id", employer.id)
-      .order("created_at", { ascending: false })
-      .limit(25);
-    traceRows = (data ?? []) as Array<Record<string, unknown>>;
-  } catch {
-    traceRows = [];
+    if (jobIds.length > 0) {
+      const { data } = await supabase
+        .from("applications")
+        .select("id, match_score, technical_score, final_score, stage")
+        .in("job_id", jobIds);
+      appRows = (data ?? []).map((a) => ({
+        match_score: Number(a.match_score ?? 0),
+        technical_score: Number(a.technical_score ?? 0),
+        final_score: Number(a.final_score ?? 0),
+        stage: String(a.stage),
+      }));
+    }
+
+    try {
+      const { data } = await supabase
+        .from("ai_traces")
+        .select(
+          "id, operation, model, prompt_tokens, completion_tokens, total_tokens, estimated_cost_usd, latency_ms, status, created_at"
+        )
+        .eq("employer_id", employer.id)
+        .order("created_at", { ascending: false })
+        .limit(25);
+      traces = (data ?? []).map((t) => ({
+        id: String(t.id),
+        operation: String(t.operation),
+        model: String(t.model),
+        prompt_tokens: Number(t.prompt_tokens ?? 0),
+        completion_tokens: Number(t.completion_tokens ?? 0),
+        total_tokens: Number(t.total_tokens ?? 0),
+        estimated_cost_usd: Number(t.estimated_cost_usd ?? 0),
+        latency_ms: Number(t.latency_ms ?? 0),
+        status: String(t.status ?? "ok"),
+        created_at: String(t.created_at),
+      }));
+    } catch {
+      traces = [];
+    }
   }
 
   const totalApps = appRows.length;
-  const passedGate = appRows.filter(
-    (a) => Number(a.match_score ?? 0) >= 70
-  ).length;
+  const passedGate = appRows.filter((a) => a.match_score >= 70).length;
   const completed = appRows.filter((a) =>
-    ["Completed", "Shortlisted"].includes(String(a.stage))
+    ["Completed", "Shortlisted"].includes(a.stage)
   ).length;
-  const shortlisted = appRows.filter(
-    (a) => String(a.stage) === "Shortlisted"
-  ).length;
+  const shortlisted = appRows.filter((a) => a.stage === "Shortlisted").length;
 
   const avgMatch = totalApps
     ? Number(
         (
-          appRows.reduce((s, a) => s + Number(a.match_score ?? 0), 0) /
-          totalApps
+          appRows.reduce((s, a) => s + a.match_score, 0) / totalApps
         ).toFixed(1)
       )
     : 0;
   const techList = appRows
-    .map((a) => Number(a.technical_score ?? 0))
+    .map((a) => a.technical_score)
     .filter((n) => n > 0);
   const avgTech = techList.length
     ? Number(
@@ -1987,8 +2421,7 @@ export async function handleAnalyticsOverview(
   const avgFinal = totalApps
     ? Number(
         (
-          appRows.reduce((s, a) => s + Number(a.final_score ?? 0), 0) /
-          totalApps
+          appRows.reduce((s, a) => s + a.final_score, 0) / totalApps
         ).toFixed(1)
       )
     : 0;
@@ -2000,41 +2433,22 @@ export async function handleAnalyticsOverview(
     { label: "80-100", count: 0 },
   ];
   for (const a of appRows) {
-    const sc = Number(a.final_score ?? 0);
+    const sc = a.final_score;
     if (sc < 40) buckets[0].count += 1;
     else if (sc < 60) buckets[1].count += 1;
     else if (sc < 80) buckets[2].count += 1;
     else buckets[3].count += 1;
   }
 
-  const totalTokens = traceRows.reduce(
-    (s, t) => s + Number(t.total_tokens ?? 0),
-    0
-  );
+  const totalTokens = traces.reduce((s, t) => s + t.total_tokens, 0);
   const totalCost = Number(
-    traceRows
-      .reduce((s, t) => s + Number(t.estimated_cost_usd ?? 0), 0)
-      .toFixed(6)
+    traces.reduce((s, t) => s + t.estimated_cost_usd, 0).toFixed(6)
   );
-  const avgLatency = traceRows.length
+  const avgLatency = traces.length
     ? Math.floor(
-        traceRows.reduce((s, t) => s + Number(t.latency_ms ?? 0), 0) /
-          traceRows.length
+        traces.reduce((s, t) => s + t.latency_ms, 0) / traces.length
       )
     : 0;
-
-  const traces: AITraceItem[] = traceRows.map((t) => ({
-    id: String(t.id),
-    operation: String(t.operation),
-    model: String(t.model),
-    prompt_tokens: Number(t.prompt_tokens ?? 0),
-    completion_tokens: Number(t.completion_tokens ?? 0),
-    total_tokens: Number(t.total_tokens ?? 0),
-    estimated_cost_usd: Number(t.estimated_cost_usd ?? 0),
-    latency_ms: Number(t.latency_ms ?? 0),
-    status: String(t.status ?? "ok"),
-    created_at: String(t.created_at),
-  }));
 
   const langfuseEnabled = Boolean(
     process.env.LANGFUSE_PUBLIC_KEY?.trim() &&
@@ -2043,8 +2457,8 @@ export async function handleAnalyticsOverview(
   const e2bEnabled = Boolean(process.env.E2B_API_KEY?.trim());
 
   return {
-    total_jobs: jobs.length,
-    active_jobs: jobs.filter((j) => Boolean(j.is_active)).length,
+    total_jobs: jobsList.length,
+    active_jobs: jobsList.filter((j) => j.is_active).length,
     total_applicants: totalApps,
     passed_cv_gate: passedGate,
     completed_assessments: completed,
@@ -2061,30 +2475,38 @@ export async function handleAnalyticsOverview(
     e2b_enabled: e2bEnabled,
     observability_note: langfuseEnabled
       ? "Langfuse cloud sync active"
-      : "Local PostgreSQL ai_traces logging active (set LANGFUSE_PUBLIC_KEY & LANGFUSE_SECRET_KEY to stream to Langfuse)",
+      : ctx.mode === "local"
+      ? "In-memory evaluation trace logging active"
+      : "PostgreSQL ai_traces logging active",
   };
 }
 
 export async function handleBillingStatus(
-  authHeader: string | null
+  authHeader: string | null,
+  cookieHeader?: string | null
 ): Promise<BillingStatus> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
 
-  const { data: activeRows } = await supabase
-    .from("jobs")
-    .select("id")
-    .eq("employer_id", employer.id)
-    .eq("is_active", true);
+  let activeJobsCount = 0;
+  if (ctx.mode === "local") {
+    activeJobsCount = Array.from(ctx.store.jobs.values()).filter(
+      (j) => j.employer_id === employer.id && j.is_active
+    ).length;
+  } else {
+    const { data: activeRows } = await ctx.supabase
+      .from("jobs")
+      .select("id")
+      .eq("employer_id", employer.id)
+      .eq("is_active", true);
+    activeJobsCount = (activeRows ?? []).length;
+  }
 
   const isPro = employer.plan_tier === "pro_monthly";
   return {
     company_name: employer.company_name,
     plan_tier: employer.plan_tier,
-    active_jobs_count: (activeRows ?? []).length,
+    active_jobs_count: activeJobsCount,
     max_active_jobs: isPro ? null : 1,
     screenings_used: employer.screenings_used,
     max_screenings: isPro ? null : employer.max_screenings,
@@ -2101,13 +2523,11 @@ export async function handleBillingUpgradeRequest(
     contact_phone?: string;
     transaction_reference?: string | null;
     notes?: string | null;
-  }
+  },
+  cookieHeader?: string | null
 ): Promise<UpgradeRequestResult> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
   requireRole(employer, "owner");
 
   const phone = (body.contact_phone ?? "").trim();
@@ -2115,7 +2535,20 @@ export async function handleBillingUpgradeRequest(
     throw new HttpError(400, "Provide a valid contact phone number.");
   }
 
-  const { data: row, error } = await supabase
+  if (ctx.mode === "local") {
+    const reqItem: UpgradeRequestResult = {
+      id: crypto.randomUUID(),
+      payment_method: body.payment_method || "bkash",
+      status: "pending",
+      message:
+        "Upgrade request received. Our onboarding team will verify and unlock Veltrix Pro unlimited quotas shortly.",
+      created_at: new Date().toISOString(),
+    };
+    ctx.store.billingRequests.unshift(reqItem);
+    return reqItem;
+  }
+
+  const { data: row, error } = await ctx.supabase
     .from("billing_requests")
     .insert({
       employer_id: employer.id,
@@ -2143,13 +2576,11 @@ export async function handleBillingUpgradeRequest(
 }
 
 export async function handleGetTeamSettings(
-  authHeader: string | null
+  authHeader: string | null,
+  cookieHeader?: string | null
 ): Promise<WorkspaceSettings> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
   return {
     id: employer.id,
     company_name: employer.company_name,
@@ -2162,14 +2593,32 @@ export async function handleGetTeamSettings(
 
 export async function handleUpdateTeamSettings(
   authHeader: string | null,
-  body: { company_name?: string; calendly_url?: string | null }
+  body: { company_name?: string; calendly_url?: string | null },
+  cookieHeader?: string | null
 ): Promise<WorkspaceSettings> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
   requireRole(employer, "owner");
+
+  if (ctx.mode === "local") {
+    const emp = ctx.store.employers.get(employer.id);
+    if (emp) {
+      if (body.company_name !== undefined && body.company_name.trim()) {
+        emp.company_name = body.company_name.trim();
+      }
+      if (body.calendly_url !== undefined) {
+        emp.calendly_url = body.calendly_url?.trim() || null;
+      }
+      return {
+        id: emp.id,
+        company_name: emp.company_name,
+        email: emp.email,
+        role: employer.role,
+        plan_tier: emp.plan_tier,
+        calendly_url: emp.calendly_url,
+      };
+    }
+  }
 
   const updates: Record<string, unknown> = {};
   if (body.company_name !== undefined) {
@@ -2182,8 +2631,8 @@ export async function handleUpdateTeamSettings(
   let nextCompany = employer.company_name;
   let nextCalendly = employer.calendly_url;
 
-  if (Object.keys(updates).length > 0) {
-    const { data } = await supabase
+  if (ctx.mode === "supabase" && Object.keys(updates).length > 0) {
+    const { data } = await ctx.supabase
       .from("employers")
       .update(updates)
       .eq("id", employer.id)
@@ -2206,15 +2655,17 @@ export async function handleUpdateTeamSettings(
 }
 
 export async function handleListTeamMembers(
-  authHeader: string | null
+  authHeader: string | null,
+  cookieHeader?: string | null
 ): Promise<TeamMember[]> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
 
-  const { data: rows } = await supabase
+  if (ctx.mode === "local") {
+    return ctx.store.teamMembers.get(employer.id) ?? [];
+  }
+
+  const { data: rows } = await ctx.supabase
     .from("employer_members")
     .select("id, employer_id, email, role, status, created_at")
     .eq("employer_id", employer.id)
@@ -2232,13 +2683,11 @@ export async function handleListTeamMembers(
 
 export async function handleInviteTeamMember(
   authHeader: string | null,
-  body: { email?: string; role?: "recruiter" | "reviewer" }
+  body: { email?: string; role?: "recruiter" | "reviewer" },
+  cookieHeader?: string | null
 ): Promise<TeamMember> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
   requireRole(employer, "owner");
 
   const email = (body.email ?? "").trim().toLowerCase();
@@ -2249,7 +2698,27 @@ export async function handleInviteTeamMember(
     throw new HttpError(400, "You are already the owner of this workspace.");
   }
 
-  const { data: existing } = await supabase
+  if (ctx.mode === "local") {
+    const list = ctx.store.teamMembers.get(employer.id) ?? [];
+    if (list.some((m) => m.email.toLowerCase() === email)) {
+      throw new HttpError(
+        409,
+        "This teammate is already invited to your workspace."
+      );
+    }
+    const created: TeamMember = {
+      id: crypto.randomUUID(),
+      employer_id: employer.id,
+      email,
+      role: body.role || "reviewer",
+      status: "invited",
+      created_at: new Date().toISOString(),
+    };
+    ctx.store.teamMembers.set(employer.id, [...list, created]);
+    return created;
+  }
+
+  const { data: existing } = await ctx.supabase
     .from("employer_members")
     .select("id")
     .eq("employer_id", employer.id)
@@ -2262,7 +2731,7 @@ export async function handleInviteTeamMember(
     );
   }
 
-  const { data: row, error } = await supabase
+  const { data: row, error } = await ctx.supabase
     .from("employer_members")
     .insert({
       employer_id: employer.id,
@@ -2289,16 +2758,25 @@ export async function handleInviteTeamMember(
 
 export async function handleRemoveTeamMember(
   authHeader: string | null,
-  memberId: string
+  memberId: string,
+  cookieHeader?: string | null
 ): Promise<void> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    throw new HttpError(401, "Authentication required.");
-  }
-  const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
+  const ctx = await resolveEmployerContext(authHeader, cookieHeader);
+  const { employer } = ctx;
   requireRole(employer, "owner");
 
-  const { data: row } = await supabase
+  if (ctx.mode === "local") {
+    const list = ctx.store.teamMembers.get(employer.id) ?? [];
+    const idx = list.findIndex((m) => m.id === memberId);
+    if (idx === -1) {
+      throw new HttpError(404, "Workspace member not found.");
+    }
+    const next = [...list.slice(0, idx), ...list.slice(idx + 1)];
+    ctx.store.teamMembers.set(employer.id, next);
+    return;
+  }
+
+  const { data: row } = await ctx.supabase
     .from("employer_members")
     .select("id, employer_id")
     .eq("id", memberId)
@@ -2308,7 +2786,7 @@ export async function handleRemoveTeamMember(
     throw new HttpError(404, "Workspace member not found.");
   }
 
-  await supabase.from("employer_members").delete().eq("id", memberId);
+  await ctx.supabase.from("employer_members").delete().eq("id", memberId);
 }
 
 export function mapErrorToResponse(err: unknown): {

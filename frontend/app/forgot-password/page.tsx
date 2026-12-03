@@ -16,7 +16,9 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError(null);
     if (!isSupabaseConfigured()) {
-      setError("Configure Supabase keys in your environment first.");
+      setError(
+        "Email password recovery requires an external auth email provider. In local mode you can create a new employer workspace or sign in to the Acme Cloud sample workspace from the login page."
+      );
       return;
     }
 

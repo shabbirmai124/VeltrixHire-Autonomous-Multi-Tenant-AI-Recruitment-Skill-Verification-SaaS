@@ -28,15 +28,30 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (!supabaseConfigured) {
-      setErrorMessage(
-        "Supabase credentials are not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to your environment."
-      );
-      return;
-    }
-
     setLoading(true);
     try {
+      if (!supabaseConfigured) {
+        const res = await fetch("/api/auth/local", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            action: isSignup ? "signup" : "login",
+            companyName: companyName.trim() || "My Company",
+            email: email.trim(),
+            password,
+          }),
+        });
+        const payload = (await res.json()) as { detail?: string };
+        if (!res.ok) {
+          setErrorMessage(payload.detail ?? "Authentication request failed.");
+          return;
+        }
+        router.push("/dashboard");
+        router.refresh();
+        return;
+      }
+
       const supabase = createClient();
 
       if (isSignup) {
@@ -88,6 +103,33 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
     }
   }
 
+  async function handleDemoSignIn() {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/local", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ action: "demo" }),
+      });
+      const payload = (await res.json()) as { detail?: string };
+      if (!res.ok) {
+        setErrorMessage(payload.detail ?? "Could not open sample workspace.");
+        return;
+      }
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Could not open sample workspace."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-md rounded-lg border border-hairline bg-surface p-8">
       <h1 className="font-display text-2xl font-bold text-ink">
@@ -98,20 +140,6 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           ? "Start your Free Pilot workspace and publish skill-verified roles."
           : "Access your hiring pipelines and ranked candidate leaderboards."}
       </p>
-
-      {!supabaseConfigured && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-          <span>
-            Supabase is not configured in this environment. You can still inspect
-            the full{" "}
-            <Link href="/demo" className="font-medium underline">
-              interactive demo workspace
-            </Link>{" "}
-            without signing in.
-          </span>
-        </div>
-      )}
 
       {errorMessage && (
         <div className="mt-5 flex items-start gap-2.5 rounded-md border border-rose-200 bg-rose-50 p-3.5 text-xs leading-relaxed text-rose-900">
@@ -196,6 +224,22 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           {isSignup ? "Create employer account" : "Sign in"}
         </button>
       </form>
+
+      {!supabaseConfigured && !isSignup && (
+        <div className="mt-4 space-y-2">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void handleDemoSignIn()}
+            className="flex w-full items-center justify-center rounded-md border border-hairline-strong bg-surface px-4 py-2.5 text-xs font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-60"
+          >
+            Enter sample employer workspace (Acme Cloud)
+          </button>
+          <p className="text-center font-mono text-[11px] text-ink-muted">
+            Sample account: talent@acmecloud.dev
+          </p>
+        </div>
+      )}
 
       <div className="mt-6 space-y-2 border-t border-hairline pt-5 text-center text-sm text-ink-secondary">
         <p>

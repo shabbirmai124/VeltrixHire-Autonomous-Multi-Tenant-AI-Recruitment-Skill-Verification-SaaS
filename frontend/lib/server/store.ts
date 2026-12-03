@@ -1,4 +1,13 @@
-import { buildDemoWorkspace } from "@/lib/server/demo-data";
+import crypto from "node:crypto";
+import {
+  buildDemoWorkspace,
+  DEMO_EMPLOYER_ID,
+  DEMO_JOB_BACKEND_ID,
+  DEMO_JOB_FULLSTACK_ID,
+  DEMO_JOB_SYSTEMS_ID,
+  DEMO_PENDING_ASSESSMENT_ID,
+  DEMO_PENDING_ASSESSMENT_QUESTIONS,
+} from "@/lib/server/demo-data";
 import type { TechnicalQuestionInternal } from "@/lib/server/ai";
 import { deterministicEmbedding } from "@/lib/server/vector";
 import type {
@@ -75,13 +84,25 @@ export interface StoredEmployer {
   calendly_url: string | null;
 }
 
+export interface StoredLocalAccount {
+  id: string;
+  employer_id: string;
+  email: string;
+  company_name: string;
+  role: "owner" | "recruiter" | "reviewer";
+  password_salt: string;
+  password_hash: string;
+  created_at: string;
+}
+
 export interface VeltrixMemoryStore {
   employers: Map<string, StoredEmployer>;
+  accounts: Map<string, StoredLocalAccount>;
   jobs: Map<string, StoredJob>;
   applications: Map<string, StoredApplication>;
   assessments: Map<string, StoredAssessment>;
   notes: Map<string, ApplicationNote[]>;
-  traces: AITraceItem[];
+  traces: Array<AITraceItem & { employer_id: string }>;
   teamMembers: Map<string, TeamMember[]>;
   billingRequests: UpgradeRequestResult[];
 }
@@ -90,23 +111,69 @@ declare global {
   var __veltrixMemoryStore: VeltrixMemoryStore | undefined;
 }
 
+export const DEMO_ACCOUNT_EMAIL = "talent@acmecloud.dev";
+export const DEMO_ACCOUNT_PASSWORD = "VeltrixDemo2026!";
+
 function seedMemoryStore(): VeltrixMemoryStore {
   const demo = buildDemoWorkspace();
   const employers = new Map<string, StoredEmployer>();
+  const accounts = new Map<string, StoredLocalAccount>();
   const jobs = new Map<string, StoredJob>();
   const applications = new Map<string, StoredApplication>();
   const assessments = new Map<string, StoredAssessment>();
   const notes = new Map<string, ApplicationNote[]>();
   const teamMembers = new Map<string, TeamMember[]>();
+  const traces: Array<AITraceItem & { employer_id: string }> = [];
+
+  const demoSalt = crypto.randomBytes(16).toString("hex");
+  const demoHash = crypto
+    .scryptSync(DEMO_ACCOUNT_PASSWORD, demoSalt, 64)
+    .toString("hex");
+  accounts.set(DEMO_ACCOUNT_EMAIL, {
+    id: DEMO_EMPLOYER_ID,
+    employer_id: DEMO_EMPLOYER_ID,
+    email: DEMO_ACCOUNT_EMAIL,
+    company_name: demo.company_name,
+    role: "owner",
+    password_salt: demoSalt,
+    password_hash: demoHash,
+    created_at: new Date(Date.now() - 48 * 3600 * 1000).toISOString(),
+  });
+
+  teamMembers.set(DEMO_EMPLOYER_ID, [
+    {
+      id: "33333333-3333-4333-8333-333333333301",
+      employer_id: DEMO_EMPLOYER_ID,
+      email: "rafiq.lead@acmecloud.dev",
+      role: "reviewer",
+      status: "active",
+      created_at: new Date(Date.now() - 36 * 3600 * 1000).toISOString(),
+    },
+    {
+      id: "33333333-3333-4333-8333-333333333302",
+      employer_id: DEMO_EMPLOYER_ID,
+      email: "maya.talent@acmecloud.dev",
+      role: "recruiter",
+      status: "active",
+      created_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
+    },
+  ]);
+
+  let totalApplicationsCount = 0;
 
   for (const job of demo.jobs) {
+    const board = demo.leaderboards[job.id];
+    if (board) {
+      totalApplicationsCount += board.candidates.length;
+    }
+
     employers.set(job.employer_id, {
       id: job.employer_id,
       company_name: job.company_name,
-      email: "talent@acmecloud.dev",
+      email: DEMO_ACCOUNT_EMAIL,
       plan_tier: "pro_monthly",
       max_screenings: 9999,
-      screenings_used: 10,
+      screenings_used: totalApplicationsCount,
       calendly_url: "https://calendly.com/acme-cloud/engineering-final",
     });
 
@@ -118,7 +185,6 @@ function seedMemoryStore(): VeltrixMemoryStore {
       job_embedding: deterministicEmbedding(embedInput),
     });
 
-    const board = demo.leaderboards[job.id];
     if (board) {
       for (const c of board.candidates) {
         const resumeSummary = `${c.candidate_name} ${c.extracted_skills.join(
@@ -150,7 +216,47 @@ function seedMemoryStore(): VeltrixMemoryStore {
           created_at: c.created_at,
         });
 
-        if (c.assessment_status) {
+        if (c.assessment_status === "pending") {
+          const questions =
+            c.id === DEMO_PENDING_ASSESSMENT_ID
+              ? DEMO_PENDING_ASSESSMENT_QUESTIONS
+              : [
+                  {
+                    id: 1,
+                    question: `Walk through how you prevent race conditions and duplicate side effects in ${c.extracted_skills[0] ?? "production services"}.`,
+                    expected_concepts: ["idempotency", "locking", "retries"],
+                  },
+                  {
+                    id: 2,
+                    question: `How do you enforce multi-tenant data isolation in PostgreSQL and diagnose p99 latency spikes?`,
+                    expected_concepts: ["RLS", "indexing", "connection pooling"],
+                  },
+                  {
+                    id: 3,
+                    question: `Design bounded timeouts and graceful degradation when an upstream AI endpoint degrades.`,
+                    expected_concepts: ["timeouts", "backoff", "fallback"],
+                  },
+                ];
+          assessments.set(c.id, {
+            application_id: c.id,
+            questions,
+            answers: [],
+            question_evaluations: [],
+            sandbox_language: "python",
+            sandbox_code: null,
+            sandbox_output: null,
+            assessment_started_at: null,
+            submitted_at: null,
+            time_limit_seconds: 720,
+            time_taken_seconds: null,
+            tab_switches: 0,
+            paste_burst_count: 0,
+            overtime_flagged: false,
+            technical_score: 0,
+            grading_feedback: null,
+            status: "pending",
+          });
+        } else if (c.assessment_status) {
           assessments.set(c.id, {
             application_id: c.id,
             questions: c.question_evaluations.map((q) => ({
@@ -186,13 +292,108 @@ function seedMemoryStore(): VeltrixMemoryStore {
     }
   }
 
+  notes.set("22222222-2222-4222-8222-222222222201", [
+    {
+      id: "44444444-4444-4444-8444-444444444401",
+      application_id: "22222222-2222-4222-8222-222222222201",
+      author_email: "rafiq.lead@acmecloud.dev",
+      note: "Strongest pgvector & idempotency reasoning in this cohort. Recommended for final systems architecture round.",
+      created_at: new Date(Date.now() - 8 * 3600 * 1000).toISOString(),
+    },
+  ]);
+
+  notes.set("22222222-2222-4222-8222-222222222212", [
+    {
+      id: "44444444-4444-4444-8444-444444444402",
+      application_id: "22222222-2222-4222-8222-222222222212",
+      author_email: "maya.talent@acmecloud.dev",
+      note: "Calendly link dispatched automatically after 91.8 composite verification score.",
+      created_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
+    },
+  ]);
+
+  const now = Date.now();
+  traces.push(
+    {
+      id: "55555555-5555-4555-8555-555555555501",
+      employer_id: DEMO_EMPLOYER_ID,
+      operation: "assessment_grade",
+      model: "gemini-2.5-flash",
+      prompt_tokens: 1420,
+      completion_tokens: 390,
+      total_tokens: 1810,
+      estimated_cost_usd: 0.000224,
+      latency_ms: 2050,
+      status: "ok",
+      created_at: new Date(now - 2 * 3600 * 1000).toISOString(),
+    },
+    {
+      id: "55555555-5555-4555-8555-555555555502",
+      employer_id: DEMO_EMPLOYER_ID,
+      operation: "question_gen",
+      model: "gemini-2.5-flash",
+      prompt_tokens: 1180,
+      completion_tokens: 310,
+      total_tokens: 1490,
+      estimated_cost_usd: 0.000182,
+      latency_ms: 1980,
+      status: "ok",
+      created_at: new Date(now - 5 * 3600 * 1000).toISOString(),
+    },
+    {
+      id: "55555555-5555-4555-8555-555555555503",
+      employer_id: DEMO_EMPLOYER_ID,
+      operation: "resume_eval",
+      model: "gemini-2.5-flash",
+      prompt_tokens: 1640,
+      completion_tokens: 280,
+      total_tokens: 1920,
+      estimated_cost_usd: 0.000207,
+      latency_ms: 2140,
+      status: "ok",
+      created_at: new Date(now - 9 * 3600 * 1000).toISOString(),
+    },
+    {
+      id: "55555555-5555-4555-8555-555555555504",
+      employer_id: DEMO_EMPLOYER_ID,
+      operation: "resume_embedding",
+      model: "gemini-embedding-001",
+      prompt_tokens: 610,
+      completion_tokens: 0,
+      total_tokens: 610,
+      estimated_cost_usd: 0.000046,
+      latency_ms: 340,
+      status: "ok",
+      created_at: new Date(now - 12 * 3600 * 1000).toISOString(),
+    },
+    {
+      id: "55555555-5555-4555-8555-555555555505",
+      employer_id: DEMO_EMPLOYER_ID,
+      operation: "job_embedding",
+      model: "gemini-embedding-001",
+      prompt_tokens: 310,
+      completion_tokens: 0,
+      total_tokens: 310,
+      estimated_cost_usd: 0.000023,
+      latency_ms: 290,
+      status: "ok",
+      created_at: new Date(now - 22 * 3600 * 1000).toISOString(),
+    }
+  );
+
+  // Keep unused demo job ID constants referenced if needed cleanly
+  void DEMO_JOB_BACKEND_ID;
+  void DEMO_JOB_FULLSTACK_ID;
+  void DEMO_JOB_SYSTEMS_ID;
+
   return {
     employers,
+    accounts,
     jobs,
     applications,
     assessments,
     notes,
-    traces: [],
+    traces,
     teamMembers,
     billingRequests: [],
   };
@@ -202,6 +403,11 @@ export function getMemoryStore(): VeltrixMemoryStore {
   if (!globalThis.__veltrixMemoryStore) {
     globalThis.__veltrixMemoryStore = seedMemoryStore();
   }
+  return globalThis.__veltrixMemoryStore;
+}
+
+export function resetMemoryStore(): VeltrixMemoryStore {
+  globalThis.__veltrixMemoryStore = seedMemoryStore();
   return globalThis.__veltrixMemoryStore;
 }
 
