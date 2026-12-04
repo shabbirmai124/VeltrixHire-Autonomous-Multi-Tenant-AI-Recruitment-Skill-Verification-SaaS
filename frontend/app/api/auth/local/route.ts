@@ -110,10 +110,51 @@ function assertLocalAuthCsrf(req: NextRequest): NextResponse | null {
   return null;
 }
 
+async function proxyToPythonAuth(
+  req: NextRequest,
+  rawBody?: string
+): Promise<NextResponse | null> {
+  const baseUrl = process.env.PYTHON_BACKEND_URL?.trim().replace(/\/+$/, "");
+  if (!baseUrl) {
+    return null;
+  }
+
+  const forwardHeaders = new Headers();
+  for (const name of [
+    "authorization",
+    "cookie",
+    "content-type",
+    "x-requested-with",
+    "origin",
+    "x-forwarded-host",
+    "host",
+  ]) {
+    const val = req.headers.get(name);
+    if (val) forwardHeaders.set(name, val);
+  }
+
+  const upstream = await fetch(`${baseUrl}/api/auth/local`, {
+    method: req.method,
+    headers: forwardHeaders,
+    body: req.method === "GET" ? undefined : rawBody,
+    cache: "no-store",
+  });
+
+  const respHeaders = new Headers();
+  for (const h of ["content-type", "set-cookie"]) {
+    const val = upstream.headers.get(h);
+    if (val) respHeaders.set(h, val);
+  }
+  const buf = await upstream.arrayBuffer();
+  return new NextResponse(buf, { status: upstream.status, headers: respHeaders });
+}
+
 export async function GET(req: NextRequest) {
   if (getSupabaseAdminClient()) {
     return NextResponse.json({ authenticated: false, mode: "supabase" });
   }
+  const proxied = await proxyToPythonAuth(req);
+  if (proxied) return proxied;
   const authHeader = req.headers.get("authorization");
   let token: string | null = null;
   if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
@@ -152,12 +193,21 @@ export async function POST(req: NextRequest) {
   const csrfFailure = assertLocalAuthCsrf(req);
   if (csrfFailure) return csrfFailure;
 
-  const body = (await req.json().catch(() => ({}))) as {
+  const rawBody = await req.text().catch(() => "");
+  const proxied = await proxyToPythonAuth(req, rawBody);
+  if (proxied) return proxied;
+
+  let body: {
     action?: string;
     email?: string;
     password?: string;
     companyName?: string;
-  };
+  } = {};
+  try {
+    body = rawBody ? (JSON.parse(rawBody) as typeof body) : {};
+  } catch {
+    body = {};
+  }
   const action = (body.action ?? "").trim();
 
   if (action === "login" || action === "signup") {

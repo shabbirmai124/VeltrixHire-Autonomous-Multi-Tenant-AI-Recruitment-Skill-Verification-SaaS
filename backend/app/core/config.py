@@ -1,58 +1,98 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
 from functools import lru_cache
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
-
-    app_name: str = Field(default="VeltrixHire", alias="APP_NAME")
-    app_version: str = Field(default="0.3.0", alias="APP_VERSION")
-    app_public_url: str = Field(default="http://localhost:3000", alias="APP_PUBLIC_URL")
-    environment: str = Field(default="development", alias="ENVIRONMENT")
-    frontend_origin: str = Field(default="http://localhost:3000", alias="FRONTEND_ORIGIN")
-
-    gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
-    gemini_flash_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_FLASH_MODEL")
-    gemini_embedding_model: str = Field(
-        default="gemini-embedding-001", alias="GEMINI_EMBEDDING_MODEL"
-    )
-    embedding_dimensions: int = Field(default=768, alias="EMBEDDING_DIMENSIONS")
-
-    supabase_url: str = Field(default="", alias="SUPABASE_URL")
-    supabase_anon_key: str = Field(default="", alias="SUPABASE_ANON_KEY")
-    supabase_service_role_key: str = Field(default="", alias="SUPABASE_SERVICE_ROLE_KEY")
-    supabase_storage_bucket: str = Field(default="resumes", alias="SUPABASE_STORAGE_BUCKET")
-
-    e2b_api_key: str = Field(default="", alias="E2B_API_KEY")
-    langfuse_host: str = Field(default="", alias="LANGFUSE_HOST")
-    langfuse_public_key: str = Field(default="", alias="LANGFUSE_PUBLIC_KEY")
-    langfuse_secret_key: str = Field(default="", alias="LANGFUSE_SECRET_KEY")
-    stripe_payment_link: str = Field(default="", alias="STRIPE_PAYMENT_LINK")
+@dataclass(frozen=True)
+class Settings:
+    app_name: str
+    app_version: str
+    environment: str
+    frontend_origin: str
+    app_public_url: str
+    supabase_url: str
+    supabase_anon_key: str
+    supabase_service_role_key: str
+    supabase_storage_bucket: str
+    gemini_api_key: str
+    gemini_flash_model: str
+    gemini_embedding_model: str
+    embedding_dimensions: int
+    e2b_api_key: str
+    resend_api_key: str
+    resend_from_email: str
+    stripe_payment_link: str
+    local_session_secret: str
 
     @property
     def supabase_configured(self) -> bool:
-        return bool(self.supabase_url.strip() and self.supabase_service_role_key.strip())
+        return bool(self.supabase_url and self.supabase_service_role_key)
 
     @property
     def gemini_configured(self) -> bool:
-        return bool(self.gemini_api_key.strip())
+        return bool(self.gemini_api_key)
 
     @property
     def cors_origins(self) -> list[str]:
-        origins = {
-            "http://localhost:3000",
-            "http://127.0.0.1:3000",
-            self.frontend_origin.strip(),
-            self.app_public_url.strip(),
-        }
-        return [origin for origin in origins if origin]
+        raw = [
+            item.strip()
+            for item in (
+                f"{self.frontend_origin},{self.app_public_url},http://localhost:3000,http://127.0.0.1:3000"
+            ).split(",")
+            if item.strip()
+        ]
+        seen: list[str] = []
+        for origin in raw:
+            if origin not in seen:
+                seen.append(origin)
+        return seen
 
 
-@lru_cache
+@lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    return Settings()
+    dims_raw = os.getenv("EMBEDDING_DIMENSIONS", "768").strip() or "768"
+    try:
+        dims = int(dims_raw)
+    except ValueError:
+        dims = 768
+
+    return Settings(
+        app_name=os.getenv("APP_NAME", "VeltrixHire").strip() or "VeltrixHire",
+        app_version=os.getenv("APP_VERSION", "0.3.0").strip() or "0.3.0",
+        environment=os.getenv("ENVIRONMENT", "development").strip() or "development",
+        frontend_origin=os.getenv("FRONTEND_ORIGIN", "http://localhost:3000").strip(),
+        app_public_url=os.getenv("APP_PUBLIC_URL", "http://localhost:3000").strip(),
+        supabase_url=(
+            os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL") or ""
+        ).strip(),
+        supabase_anon_key=(
+            os.getenv("SUPABASE_ANON_KEY")
+            or os.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+            or os.getenv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
+            or ""
+        ).strip(),
+        supabase_service_role_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
+        supabase_storage_bucket=os.getenv("SUPABASE_STORAGE_BUCKET", "resumes").strip()
+        or "resumes",
+        gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
+        gemini_flash_model=os.getenv("GEMINI_FLASH_MODEL", "gemini-2.5-flash").strip()
+        or "gemini-2.5-flash",
+        gemini_embedding_model=os.getenv(
+            "GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"
+        ).strip()
+        or "gemini-embedding-001",
+        embedding_dimensions=dims,
+        e2b_api_key=os.getenv("E2B_API_KEY", "").strip(),
+        resend_api_key=os.getenv("RESEND_API_KEY", "").strip(),
+        resend_from_email=os.getenv(
+            "RESEND_FROM_EMAIL", "VeltrixHire <onboarding@resend.dev>"
+        ).strip(),
+        stripe_payment_link=os.getenv("STRIPE_PAYMENT_LINK", "").strip(),
+        local_session_secret=(
+            os.getenv("LOCAL_SESSION_SECRET")
+            or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+            or "veltrixhire-local-preview-signing-key-2026"
+        ).strip(),
+    )

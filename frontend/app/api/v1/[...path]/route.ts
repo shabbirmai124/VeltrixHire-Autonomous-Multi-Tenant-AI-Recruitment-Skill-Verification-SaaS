@@ -36,6 +36,7 @@ import {
   handleUpdateStage,
   handleUpdateTeamMemberRole,
   handleUpdateTeamSettings,
+  HttpError,
   mapErrorToResponse,
 } from "@/lib/server/handlers";
 import {
@@ -79,9 +80,119 @@ function enforceRateLimit(
   return null;
 }
 
+function isLoopbackHost(host: string): boolean {
+  const hostname = host.split(":")[0]?.toLowerCase() ?? "";
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "0.0.0.0" ||
+    hostname === "[::1]"
+  );
+}
+
+function assertCookieMutationSafe(req: NextRequest): void {
+  const authHeader = req.headers.get("authorization");
+  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
+    return;
+  }
+
+  const xRequestedWith = (req.headers.get("x-requested-with") ?? "").toLowerCase();
+  const origin = req.headers.get("origin");
+  const forwardedHost = (req.headers.get("x-forwarded-host") ?? "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const rawHost = (req.headers.get("host") ?? "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const expectedHost = forwardedHost || rawHost;
+
+  let originMatches = false;
+  if (origin) {
+    try {
+      const parsedOrigin = new URL(origin);
+      if (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") {
+        throw new HttpError(403, "Invalid Origin protocol.");
+      }
+      const originHost = parsedOrigin.host.toLowerCase();
+      originMatches = Boolean(expectedHost && originHost === expectedHost);
+      if (!originMatches) {
+        const proxyRewroteToLoopback = isLoopbackHost(expectedHost);
+        if (!proxyRewroteToLoopback || xRequestedWith !== "xmlhttprequest") {
+          throw new HttpError(403, "Cross-origin state-changing request rejected.");
+        }
+      }
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw new HttpError(403, "Malformed Origin header.");
+    }
+  }
+
+  if (xRequestedWith !== "xmlhttprequest" && !originMatches) {
+    throw new HttpError(
+      403,
+      "Missing X-Requested-With header or matching Origin for session mutation."
+    );
+  }
+}
+
+async function maybeProxyToPythonBackend(
+  req: NextRequest,
+  path: string[]
+): Promise<NextResponse | null> {
+  const baseUrl = process.env.PYTHON_BACKEND_URL?.trim().replace(/\/+$/, "");
+  if (!baseUrl) {
+    return null;
+  }
+
+  const targetUrl = new URL(`${baseUrl}/api/v1/${path.join("/")}`);
+  req.nextUrl.searchParams.forEach((value, key) => {
+    targetUrl.searchParams.append(key, value);
+  });
+
+  const forwardHeaders = new Headers();
+  const passthroughHeaders = [
+    "authorization",
+    "cookie",
+    "content-type",
+    "x-requested-with",
+    "origin",
+    "x-forwarded-host",
+    "host",
+  ];
+  for (const name of passthroughHeaders) {
+    const val = req.headers.get(name);
+    if (val) forwardHeaders.set(name, val);
+  }
+
+  const init: RequestInit = {
+    method: req.method,
+    headers: forwardHeaders,
+    cache: "no-store",
+  };
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    init.body = await req.arrayBuffer();
+  }
+
+  const upstream = await fetch(targetUrl.toString(), init);
+  if (upstream.status === 204) {
+    return new NextResponse(null, { status: 204 });
+  }
+  const respHeaders = new Headers();
+  for (const h of ["content-type", "content-disposition", "retry-after", "set-cookie"]) {
+    const val = upstream.headers.get(h);
+    if (val) respHeaders.set(h, val);
+  }
+  const buf = await upstream.arrayBuffer();
+  return new NextResponse(buf, { status: upstream.status, headers: respHeaders });
+}
+
 export async function GET(req: NextRequest, context: RouteContext) {
   try {
     const { path } = await context.params;
+    const proxied = await maybeProxyToPythonBackend(req, path);
+    if (proxied) return proxied;
     const authHeader = req.headers.get("authorization");
     const cookieHeader = req.headers.get("cookie");
     const [p0, p1, p2] = path;
@@ -204,6 +315,8 @@ export async function GET(req: NextRequest, context: RouteContext) {
 export async function POST(req: NextRequest, context: RouteContext) {
   try {
     const { path } = await context.params;
+    const proxied = await maybeProxyToPythonBackend(req, path);
+    if (proxied) return proxied;
     const authHeader = req.headers.get("authorization");
     const cookieHeader = req.headers.get("cookie");
     const [p0, p1, p2] = path;
@@ -223,6 +336,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     >;
 
     if (path.length === 2 && p0 === "jobs" && p1 === "polish") {
+      assertCookieMutationSafe(req);
       return NextResponse.json(
         await handlePolishJob(
           authHeader,
@@ -232,6 +346,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       );
     }
     if (path.length === 1 && p0 === "jobs") {
+      assertCookieMutationSafe(req);
       return NextResponse.json(
         await handleCreateJob(
           authHeader,
@@ -247,6 +362,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       p1 &&
       p2 === "semantic-search"
     ) {
+      assertCookieMutationSafe(req);
       return NextResponse.json(
         await handleSemanticSearch(
           authHeader,
@@ -257,6 +373,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       );
     }
     if (path.length === 2 && p0 === "applications" && p1 === "bulk-stage") {
+      assertCookieMutationSafe(req);
       return NextResponse.json(
         await handleBulkUpdateStage(
           authHeader,
@@ -266,6 +383,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       );
     }
     if (path.length === 3 && p0 === "applications" && p1 && p2 === "notes") {
+      assertCookieMutationSafe(req);
       return NextResponse.json(
         await handleAddNote(authHeader, p1, String(body.note ?? ""), cookieHeader),
         { status: 201 }
@@ -309,6 +427,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       );
     }
     if (path.length === 2 && p0 === "billing" && p1 === "upgrade-request") {
+      assertCookieMutationSafe(req);
       return NextResponse.json(
         await handleBillingUpgradeRequest(
           authHeader,
@@ -319,6 +438,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       );
     }
     if (path.length === 2 && p0 === "team" && p1 === "invite") {
+      assertCookieMutationSafe(req);
       return NextResponse.json(
         await handleInviteTeamMember(
           authHeader,
@@ -338,6 +458,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
 export async function PATCH(req: NextRequest, context: RouteContext) {
   try {
     const { path } = await context.params;
+    const proxied = await maybeProxyToPythonBackend(req, path);
+    if (proxied) return proxied;
+    assertCookieMutationSafe(req);
     const authHeader = req.headers.get("authorization");
     const cookieHeader = req.headers.get("cookie");
     const [p0, p1, p2] = path;
@@ -395,6 +518,9 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
 export async function DELETE(req: NextRequest, context: RouteContext) {
   try {
     const { path } = await context.params;
+    const proxied = await maybeProxyToPythonBackend(req, path);
+    if (proxied) return proxied;
+    assertCookieMutationSafe(req);
     const authHeader = req.headers.get("authorization");
     const cookieHeader = req.headers.get("cookie");
     const [p0, p1, p2] = path;

@@ -1,1 +1,1 @@
-"""Automated pytest suite for VeltrixHire FastAPI backend."""
+"""Python backend test suite package."""

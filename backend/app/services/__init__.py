@@ -1,1 +1,1 @@
-"""Business services for PDF parsing, Gemini AI, vectors, and sandbox verification."""
+"""Domain services for vector scoring, resume ingestion, sandbox execution, AI grading, and local store."""

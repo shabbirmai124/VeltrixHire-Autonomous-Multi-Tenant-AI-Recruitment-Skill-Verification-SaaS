@@ -1,16 +1,18 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    UV_LINK_MODE=copy
 
 WORKDIR /app
 
-COPY requirements.txt ./
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir uv
+
+COPY pyproject.toml .python-version ./
+RUN uv pip install --system --no-cache .
 
 COPY app ./app
-COPY seed_demo.py ./seed_demo.py
+COPY scripts ./scripts
 
 EXPOSE 8000
 

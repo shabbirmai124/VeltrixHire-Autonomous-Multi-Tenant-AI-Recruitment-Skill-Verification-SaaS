@@ -1,190 +1,355 @@
 # VeltrixHire
 
-**Autonomous Multi-Tenant AI Recruitment & Skill-Verification SaaS**
+**Autonomous Multi-Tenant AI Recruitment & Live Skill-Verification SaaS**
 
-VeltrixHire eliminates manual keyword resume filtering by combining deterministic PDF/DOCX ingestion, `768`-dimension semantic `pgvector` retrieval, prompt-injection-hardened Gemini Structured Outputs, and a server-proctored 12-minute technical verification engine.
+> **Designed & Engineered by Md Shabbir Mia** · [`shabbirmia520@gmail.com`](mailto:shabbirmia520@gmail.com) · GitHub [`@shabbirmai124`](https://github.com/shabbirmai124)
 
----
+![VeltrixHire Platform Overview](./readme-images/01-platform-overview.jpg)
 
-## System Architecture
-
-![VeltrixHire Multi-Tenant System Architecture](./readme-images/architecture-diagram.svg)
-
-```mermaid
-flowchart LR
-    C[Candidate Browser] -->|PDF/DOCX Upload <=5MB| FE[Next.js 16 App Router]
-    E[Employer Browser] -->|Supabase Auth JWT| FE
-    FE -->|REST + Bearer JWT| API[FastAPI Python 3.12]
-    API -->|PyMuPDF + XML Fence| GEM[Gemini 2.5 Flash & Embedding 001]
-    API -->|Service Role + Vector Ops| DB[(Supabase PostgreSQL + pgvector + RLS)]
-    API -->|Private PDF Signed URLs 60s| ST[(Supabase Storage: resumes)]
-```
-
-![VeltrixHire Autonomous Candidate Screening Pipeline](./readme-images/scoring-pipeline.svg)
+VeltrixHire replaces brittle keyword-matching Applicant Tracking Systems (ATS) with a deterministic, end-to-end technical verification pipeline: binary-validated PDF/DOCX resume ingestion, `768`-dimension L2-normalized semantic vector matching (`pgvector` HNSW), prompt-injection-hardened Gemini Structured Outputs, a server-proctored live Python & TypeScript coding assessment room, and multi-tenant employer leaderboards with immutable workspace audit logs and RBAC.
 
 ---
 
-## Key Computer Science & Engineering Decisions
+## Table of Contents
 
-### 1. Why Hybrid `pgvector` + Structured LLM Rubrics Beat Keyword ATS
-Keyword filters fail when qualified engineers describe distributed systems using different terminology, while pure LLMs without retrieval lack repeatable semantic grounding. VeltrixHire scores every candidate on a deterministic hybrid formula:
-
-`match_score = 0.75 * rubric_score + 0.25 * (cosine_similarity * 100)`
-
-- **Embeddings**: `gemini-embedding-001` truncated to `768` dimensions and L2-normalized prior to `pgvector` HNSW cosine distance calculation.
-- **Deterministic Extraction**: `gemini-2.5-flash` at `temperature=0.1` with strict Pydantic v2 `response_schema` and `tenacity` exponential backoff retries.
-- **Gatekeeper**: Candidates scoring `>= 70` unlock a tailored 3-scenario verification test; `final_score = 0.40 * match_score + 0.60 * technical_score`.
-
-### 2. Prompt-Injection Defense & Multi-Tenant Isolation
-- **XML Untrusted Data Fencing**: Raw extracted CV text is wrapped inside `<untrusted_candidate_cv>...</untrusted_candidate_cv>` delimiters with explicit system instructions treating CV content strictly as passive data.
-- **Zero Client Trust**: Protected FastAPI routes verify Supabase Bearer JWTs (`auth.get_user`) and enforce `employer_id` ownership before returning leaderboards or generating 60-second signed PDF URLs from the private `resumes` bucket.
-- **Sanitized Candidate Tests**: `expected_concepts` and grading rubrics are stored server-side and stripped from candidate-facing assessment payloads.
-
-### 3. Server-Authoritative Anti-Cheat Telemetry
-- `assessment_started_at` is locked server-side on `/start` (`720s` clock + `30s` grace) so browser refreshes cannot reset remaining time.
-- Browser `visibilitychange` focus losses (`tab_switches`) and `onPaste` bursts `> 150` chars (`paste_burst_count`) flow into the employer integrity badge.
+1. [Strict Language & Architecture Separation](#strict-language--architecture-separation)
+2. [How Everything Works Under the Hood](#how-everything-works-under-the-hood)
+3. [15 Website Screens & Architecture Gallery](#15-website-screens--architecture-gallery)
+4. [Complete Repository Structure](#complete-repository-structure)
+5. [How to Run This Project Locally (All Modes)](#how-to-run-this-project-locally-all-modes)
+6. [Environment Variables Reference](#environment-variables-reference)
+7. [API Surface Reference](#api-surface-reference)
+8. [Free Cloud Hosting Guide ($0/month Stack)](#free-cloud-hosting-guide-0month-stack)
+9. [Automated Testing, Linting & CI Quality Gates](#automated-testing-linting--ci-quality-gates)
 
 ---
 
-## Repository Structure
+## Strict Language & Architecture Separation
+
+| Layer | Directory | Strict Stack & Responsibility |
+| :--- | :--- | :--- |
+| **Backend API & AI Engine** | [`/backend`](./backend) | **Python 3.11 / 3.12 (`FastAPI` + `Pydantic v2` + `Uvicorn`)**, `PyMuPDF` (`fitz`) + stdlib PDF/DOCX extractor, `google-genai` (`gemini-2.5-flash` & `gemini-embedding-001`), L2-normalized `768`-dim cosine vector engine, isolated Python 3 AST execution sandbox (`sandbox_runner.py`), `supabase-py`, `pytest`, and `unittest`. |
+| **Frontend UI & Edge BFF** | [`/frontend`](./frontend) | **TypeScript (strict mode) + Next.js 16 (App Router) + React 19 + Tailwind CSS v4**, `@supabase/ssr`, interactive Workspace, Talent Pool, Candidate Comparison, Kanban board, Audit Log viewer, Billing, and timed Assessment Room. |
+| **Database & Vector Store** | [`/supabase`](./supabase/schema.sql) | **PostgreSQL + `pgvector` (`vector(768)` HNSW indexes)**, Supabase Auth triggers, Private Resume Storage (`60s` signed URLs), RPC semantic search (`match_applications_for_job`), and multi-tenant Row Level Security (RLS). |
+
+### Dual Execution Architecture
+1. **Standalone Zero-Config Local Mode (`http://localhost:3000`)**: Boots in one command (`npm run dev`) with signed `HttpOnly` HMAC session cookies (`scrypt`), pre-seeded **Acme Cloud Systems** sample data (`3` engineering roles, `14` candidates, and a live `pending` timed assessment), and real local **Python 3 AST-isolated sandbox execution** (`backend/app/services/sandbox_runner.py`) with zero API keys required.
+2. **Split Cloud Microservice Mode (`Next.js` + `Python FastAPI` + `Supabase`)**: Run the FastAPI microservice (`uvicorn app.main:app --port 8000`) independently (locally or in Docker/Render) and set `PYTHON_BACKEND_URL=http://127.0.0.1:8000` (or your Render URL). Next.js transparently forwards `/api/auth/local` and `/api/v1/*` to FastAPI with full **Supabase PostgreSQL + `pgvector`**, **Google Gemini**, **E2B Cloud MicroVMs**, and **Resend** support.
+
+---
+
+## How Everything Works Under the Hood
+
+1. **Semantic Job Publishing (`/dashboard/jobs/new`)**:
+   - Recruiters draft a role (optionally expanding bullet notes via Gemini `/api/v1/jobs/polish`), configure a **Resume Pass Threshold (`50–90`, default `70`)** and **Timed Assessment Window (`5–30 minutes`, default `12`)**, and validate any scheduling URL (`http://` / `https://` only).
+   - The backend generates a `768`-dimension L2-normalized job vector embedding (`gemini-embedding-001` or deterministic unit vector fallback) and persists it into PostgreSQL (`vector(768)`).
+2. **Binary Resume Validation & Anti-Injection Screening (`/api/v1/jobs/:id/apply`)**:
+   - Applicants upload a PDF or DOCX (`<= 5 MB`) without creating an account.
+   - Python (`fitz`) and Node (`zlib`) inspect `%PDF-` / `PK` magic headers, guard ZIP decompression against zip bombs (`<= 10 MB` expanded XML ceiling), decode ToUnicode CMap hex PDF glyphs, and politely reject scanned image-only PDFs (`422`).
+   - Extracted resume text is wrapped inside `<untrusted_candidate_cv>` XML tags before entering any LLM prompt so adversarial strings inside a CV cannot hijack scoring.
+   - Alignment is scored mathematically:
+     $$\text{Match Score} = 0.75 \times \text{Rubric Score} + 0.25 \times (\text{Cosine Similarity} \times 100)$$
+3. **Autonomous Gatekeeper & Tailored Question Synthesis**:
+   - Applicants meeting the role's `pass_threshold` automatically transition from `Applied` → `Testing` and receive 3 tailored architecture/debugging scenarios grounded in their resume claims and the role stack.
+   - Grading rubrics (`expected_concepts`) are stripped server-side before returning assessment payloads to the browser.
+4. **Server-Proctored Assessment Room & Real Python 3 Sandbox (`/assessment/[id]`)**:
+   - Starting the exam writes `assessment_started_at` on the server so refreshing or switching browsers never resets the countdown timer (`+30s` grace window).
+   - Client `visibilitychange` focus losses and `> 150`-character paste bursts stream to `/api/v1/assessments/:id/telemetry`.
+   - Clicking **Run check** executes Python code in `backend/app/services/sandbox_runner.py` (AST whitelist validation, blocked `os`/`subprocess`/`open`/`eval`/`exec`/dunder escapes, `RLIMIT_CPU` + `2.5s` timeout) or seamlessly inside **E2B Cloud MicroVMs** when `E2B_API_KEY` is configured. Editor code and execution output persist across page reloads.
+5. **Composite Ranking, Auto-Scheduling & Workspace Governance**:
+   - Submitting answers evaluates each question against its rubric and computes:
+     $$\text{Final Composite} = 0.40 \times \text{Match Score} + 0.60 \times \text{Technical Score}$$
+   - Finalists scoring `>= 80.0` automatically unlock the employer's validated interview booking URL.
+   - All workspace actions (`job.created`, `candidate.bulk_stage_changed`, `team.role_updated`, etc.) append to the immutable **Audit Log**, while CSV exports neutralize formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`).
+
+---
+
+## 15 Website Screens & Architecture Gallery
+
+All 15 product screenshots and engineering blueprints live in [`./readme-images/`](./readme-images/).
+
+### 1. Platform Command Overview & Interactive Scoring Simulator (`/`)
+![VeltrixHire Platform Overview](./readme-images/01-platform-overview.jpg)
+
+Pairs editorial B2B positioning with a live interactive **Hero Applicant Dossier Switcher**, an interactive **40/60 Weighted Scoring & Gate Simulator**, a 6-pillar Security & Compliance architecture grid, and transparent plan tiers (`Free Pilot`, `Veltrix Pro`, `Enterprise`).
+
+---
+
+### 2. Ranked Candidate Leaderboard & AI Dossier Drawer (`/demo` & `/dashboard/jobs/[id]`)
+![Ranked Candidate Leaderboard and AI Dossier Drawer](./readme-images/02-candidate-leaderboard-dossier.jpg)
+
+Ranks applicants by composite final score with stage filters, semantic vector search (`pgvector` cosine similarity), multi-select bulk actions, and an interactive **AI Dossier Slide-Over Drawer** displaying matched strengths, gaps, per-question critiques, reviewer notes, and signed resume links.
+
+---
+
+### 3. Multi-Stage Kanban Recruiting Pipeline (`/demo` & `/dashboard/jobs/[id]`)
+![Multi-Stage Kanban Recruiting Pipeline](./readme-images/03-kanban-recruiting-pipeline.jpg)
+
+Switches seamlessly between tabular ranking and a 5-stage Kanban workflow (**Applied → Testing → Completed → Shortlisted → Rejected**) backed by `PATCH /api/v1/applications/:id/stage`, surfacing match/technical scores and integrity indicators on every card.
+
+---
+
+### 4. Server-Proctored Live Assessment Room & Python 3 Sandbox (`/assessment/[id]`)
+![Live 12-Minute Assessment Room and Code Sandbox](./readme-images/04-live-assessment-sandbox.jpg)
+
+Enforces server-locked countdown timers (`5–30 min`) with live word counts, focus/paste integrity telemetry, reload-persistent scratchpad code/stdout, and a real **Python 3 AST-isolated execution runtime** (plus **E2B Cloud MicroVM** support).
+
+---
+
+### 5. Executive Hiring Analytics, Funnel & LLM Trace Logs (`/dashboard/analytics`)
+![Hiring Analytics and Evaluation Trace Logs](./readme-images/05-hiring-analytics-traces.jpg)
+
+Visualizes the **Hiring Conversion Funnel** (Applied → Passed CV Gate → Verified → Shortlisted), **Session Integrity Rate**, per-role average score comparisons, composite score distribution histograms, and live Gemini token/latency/cost traces.
+
+---
+
+### 6. Multi-Tenant Employer Workspace & Quick Role Builder (`/dashboard`)
+![Employer Workspace and Role Builder](./readme-images/06-employer-workspace-builder.jpg)
+
+Provides a persistent `256px` sidebar shell with active quota progress strips, quick role publishing (`JobBuilderModal`), inline role configuration/archival (`JobEditDrawer`), one-click candidate apply links, and direct pipeline drill-downs.
+
+---
+
+### 7. Dual-Mode Python FastAPI + Next.js System Architecture
+![Dual-Mode Multi-Tenant System Architecture](./readme-images/07-system-architecture.png)
+
+Illustrates clean boundary separation across `/frontend` (Next.js 16 + TypeScript + Tailwind CSS v4), `/backend` (Python 3.12 FastAPI + Pydantic v2 + PyMuPDF + Google GenAI + Python 3 AST sandbox), and `/supabase` (PostgreSQL + `pgvector` HNSW + Auth + Private Storage).
+
+---
+
+### 8. Two-Stage Hybrid Vector & Skill-Verification Pipeline
+![Two-Stage Hybrid Vector and Skill Verification Pipeline](./readme-images/08-hybrid-scoring-pipeline.png)
+
+Details the mathematical pipeline from raw PDF/DOCX extraction to `0.75 * rubric + 0.25 * cosine_similarity_pct` CV gating, followed by `0.40 * match_score + 0.60 * technical_score` ranking that prevents keyword stuffing.
+
+---
+
+### 9. Five-Layer Defense-in-Depth & Multi-Tenant Security Model
+![Five-Layer Security and Multi-Tenant Isolation Model](./readme-images/09-security-isolation-layers.png)
+
+Summarizes all five defensive controls: `<untrusted_candidate_cv>` XML prompt fencing, `scrypt` + HMAC-SHA256 `HttpOnly` sessions with CSRF Origin/`X-Requested-With` verification, strict `employer_id` ownership + RBAC (`owner / recruiter / reviewer`), URL/CSV formula sanitization, and AST-restricted sandbox execution.
+
+---
+
+### 10. GitHub Actions Dual-Job CI & Automated Quality Gates
+![GitHub Actions CI and Automated Test Suite](./readme-images/10-ci-test-quality-gates.png)
+
+Documents the continuous integration pipeline in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) verifying both **`CI / Backend (FastAPI + pytest)`** and **`CI / Frontend (Next.js + TypeScript + ESLint)`** on every push and pull request.
+
+---
+
+### 11. Public Engineering Job Board & Live Search (`/jobs`)
+![Public Engineering Job Board](./readme-images/11-public-job-board.jpg)
+
+Public candidate career portal displaying active engineering roles with live keyword and location filtering, required skill chips, custom CV pass gates (`70+ gate`), assessment window badges (`12m check`), and direct application entrypoints.
+
+---
+
+### 12. Candidate PDF/DOCX Resume Upload & Instant Gatekeeper (`/jobs/[id]`)
+![Candidate Resume Upload and Instant Gatekeeper](./readme-images/12-candidate-resume-apply.jpg)
+
+Frictionless no-signup candidate upload experience accepting `.pdf` and `.docx` files (`<= 5 MB`) via drag-and-drop, returning instant alignment feedback (`Match Score`, matched strengths, missing gaps) and immediately unlocking `/assessment/[id]` when qualified.
+
+---
+
+### 13. Cross-Role Talent Pool Directory & Bulk Stage Transitions (`/dashboard/candidates`)
+![Cross-Role Talent Pool and Bulk Stage Actions](./readme-images/13-talent-pool-bulk-actions.jpg)
+
+Unified cross-role candidate directory enabling recruiters to search by keyword/skill, filter by role, minimum score (`>= 60`, `70`, `80`, `85`), stage, and session integrity (`Clean only` vs `Flagged only`), and apply bulk stage transitions cleanly.
+
+---
+
+### 14. Immutable Workspace Audit Log & Team RBAC Matrix (`/dashboard/audit` & `/dashboard/team`)
+![Workspace Audit Log and Team RBAC](./readme-images/14-audit-log-team-rbac.jpg)
+
+Chronological compliance ledger recording actor emails, RBAC roles (`owner`, `recruiter`, `reviewer`), event types (`candidate.bulk_stage_changed`, `team.role_updated`, `job.updated`), category filters, and formula-escaped audit CSV exports.
+
+---
+
+### 15. Side-by-Side Finalist Comparison & Workspace Plan Billing (`/dashboard/billing` & Comparison Drawer)
+![Side-by-Side Candidate Comparison and Billing](./readme-images/15-candidate-comparison-billing.jpg)
+
+Enables hiring panels to compare up to 3 shortlisted engineers side-by-side across final composite scores, CV match, technical answers, integrity telemetry, and strengths—alongside Free Pilot quota tracking and Pro upgrade onboarding (Stripe, bKash, Nagad, Bank Transfer).
+
+---
+
+## Complete Repository Structure
 
 ```text
-VeltrixHire/
-├── .github/
-│   └── workflows/
-│       └── ci.yml                          # YAML: Automated Pytest (Python) + tsc & Next.js build (TypeScript)
-├── PROJECT_RULES.md                        # Markdown: Locked Python + TypeScript architecture rules
-├── GOAL_TRACKER.md                         # Markdown: 7-day execution checklist
-├── render.yaml                             # YAML: Cloud deployment blueprint (Render Python + Vercel TS)
-├── readme-images/                          # PNG/SVG: UI screenshots & architecture diagrams
-│   ├── architecture-diagram.svg            # SVG: Multi-tenant Next.js + FastAPI + Supabase + Gemini topology
-│   └── scoring-pipeline.svg                # SVG: Hybrid CV match + 12-min verification pipeline
-├── supabase/
-│   └── schema.sql                          # SQL: PostgreSQL + pgvector HNSW + RLS + RBAC schema
-├── backend/                                # PYTHON 3.11+ ONLY (.py)
-│   ├── Dockerfile                          # Docker: Python 3.12-slim container spec
-│   ├── pyproject.toml                      # TOML: uv / PEP 621 backend package manifest
-│   ├── requirements.txt                    # TXT: Locked Python dependencies (fastapi, google-genai, pymupdf)
-│   ├── .env.example                        # ENV: Secret Supabase & Gemini API key template (.env is gitignored)
-│   ├── seed_demo.py                        # PYTHON: Populates Acme Cloud read-only demo jobs & candidates
+.
+├── .github/workflows/ci.yml       # Dual-job CI: Python (FastAPI + pytest) & Next.js (TS + ESLint + build)
+├── package.json                   # Root workspace scripts (dev, build, test, test:python, typecheck, lint)
+├── render.yaml                    # Render Docker web service blueprint for Python FastAPI backend
+├── .env.example                   # Consolidated environment variable template
+├── backend/                       # Python 3.12 FastAPI Microservice
+│   ├── Dockerfile                 # Production container image (Python 3.12 + uv + uvicorn)
+│   ├── pyproject.toml             # FastAPI, Pydantic v2, PyMuPDF, google-genai, supabase, pytest config
+│   ├── requirements.txt           # Pip-compatible dependency manifest synced with pyproject.toml
 │   ├── app/
-│   │   ├── __init__.py                     # PYTHON: Package initializer
-│   │   ├── main.py                         # PYTHON: FastAPI entry point, CORS, rate limiter & router registration
-│   │   ├── core/
-│   │   │   ├── __init__.py                 # PYTHON: Core package initializer
-│   │   │   ├── config.py                   # PYTHON: Environment variable loader & validation
-│   │   │   └── security.py                 # PYTHON: Supabase JWT verification & multi-tenant RBAC guard
-│   │   ├── schemas/
-│   │   │   ├── __init__.py                 # PYTHON: Schemas package initializer
-│   │   │   ├── job_schema.py               # PYTHON: Pydantic v2 models for job creation & AI description polish
-│   │   │   ├── application_schema.py       # PYTHON: Pydantic v2 structured output models for CV extraction
-│   │   │   └── assessment_schema.py        # PYTHON: Pydantic v2 models for custom exam generation & grading
-│   │   ├── services/
-│   │   │   ├── __init__.py                 # PYTHON: Services package initializer
-│   │   │   ├── pdf_service.py              # PYTHON: PyMuPDF text extraction & corrupted/empty PDF validation
-│   │   │   ├── ai_service.py               # PYTHON: Gemini 2.5 Flash structured parsing, questions & grading
-│   │   │   ├── vector_service.py           # PYTHON: gemini-embedding-001 (768-dim) & cosine similarity math
-│   │   │   ├── sandbox_service.py          # PYTHON: Safe technical scenario & code evaluation rubric engine
-│   │   │   └── demo_store.py               # PYTHON: Acme Cloud demo workspace & in-memory fallback store
-│   │   └── api/
-│   │       ├── __init__.py                 # PYTHON: API package initializer
-│   │       ├── v1_router.py                # PYTHON: Unified /api/v1/* endpoint dispatcher
-│   │       ├── auth_routes.py              # PYTHON: Employer session, workspace settings & RBAC endpoints
-│   │       ├── job_routes.py               # PYTHON: Job CRUD, AI job polish & public job detail routes
-│   │       ├── application_routes.py       # PYTHON: PDF upload, Supabase storage, hybrid match & 70+ gate
-│   │       ├── assessment_routes.py        # PYTHON: Timed 12-min exam delivery & server-enforced submission
-│   │       └── dashboard_routes.py         # PYTHON: Ranked leaderboard, signed PDF URLs, analytics & billing
-│   └── tests/
-│       ├── __init__.py                     # PYTHON: Test package initializer
-│       └── test_api.py                     # PYTHON: Automated pytest unit & integration test suite
-└── frontend/                               # TYPESCRIPT ONLY (.ts / .tsx)
-    ├── package.json                        # JSON: Frontend dependencies (next, react, lucide-react, supabase)
-    ├── tsconfig.json                       # JSON: Strict TypeScript compiler configuration
-    ├── .env.local.example                  # ENV: Public API URL & Supabase Anon key template
-    ├── lib/
-    │   ├── supabase.ts                     # TYPESCRIPT: Browser Supabase Auth client
-    │   ├── api-client.ts                   # TYPESCRIPT: Typed HTTP client calling /api/v1/*
-    │   ├── config.ts                       # TYPESCRIPT: App & environment helpers
-    │   ├── api.ts                          # TYPESCRIPT: Authenticated fetch & CSV export helpers
-    │   └── types.ts                        # TYPESCRIPT: Shared interfaces (Job, Candidate, Assessment, Leaderboard)
-    ├── components/
-    │   ├── AuthForm.tsx                    # TSX: Employer Sign-In / Sign-Up component
-    │   ├── Navbar.tsx                      # TSX: VeltrixHire navigation bar
-    │   ├── JobBuilderModal.tsx             # TSX: Create Job modal with 'AI Polish Description' trigger
-    │   ├── CandidateDrawer.tsx             # TSX: Slide-over AI critique, integrity log & signed CV download
-    │   ├── KanbanBoard.tsx                 # TSX: Candidate pipeline stages (Testing, Shortlisted, Rejected)
-    │   ├── CodeSandboxEditor.tsx           # TSX: Distraction-free technical verification code scratchpad
-    │   └── UpgradeModal.tsx                # TSX: SaaS Free Pilot vs Pro ($49/mo | BDT 4,999/mo) modal
-    └── app/
-        ├── layout.tsx                      # TSX: Root Next.js App Router layout & fonts
-        ├── page.tsx                        # TSX: High-converting landing page + 'Explore live demo' CTA
-        ├── login/
-        │   └── page.tsx                    # TSX: Employer authentication page
-        ├── assessment/
-        │   └── [id]/
-        │       └── page.tsx                # TSX: Live 12-minute candidate verification & anti-cheat room
-        ├── demo/
-        │   └── page.tsx                    # TSX: Pre-seeded Acme Cloud read-only interactive preview
-        ├── jobs/
-        │   ├── page.tsx                    # TSX: Public open engineering roles directory
-        │   └── [id]/
-        │       └── page.tsx                # TSX: Public job listing & drag-and-drop PDF upload flow
-        └── dashboard/
-            ├── layout.tsx                  # TSX: Protected Employer workspace wrapper
-            ├── page.tsx                    # TSX: Active jobs overview, analytics & quick links
-            ├── analytics/
-            │   └── page.tsx                # TSX: Hiring funnel & AI token latency analytics
-            ├── team/
-            │   └── page.tsx                # TSX: Multi-tenant RBAC team & Calendly settings
-            ├── jobs/
-            │   ├── new/
-            │   │   └── page.tsx            # TSX: Dedicated job pipeline builder page
-            │   └── [id]/
-            │       └── page.tsx            # TSX: Ranked candidate leaderboard & slide-over inspection
-            └── billing/
-                └── page.tsx                # TSX: Subscription tiers & usage entitlement management
+│   │   ├── main.py                # FastAPI entrypoint, CORS, /health, router registration
+│   │   ├── core/                  # Settings, scrypt/HMAC security, RBAC, sliding-window rate limiter
+│   │   ├── models/schemas.py      # Pydantic v2 request/response contracts
+│   │   ├── routers/               # public.py, jobs.py, assessments.py, workspace.py
+│   │   └── services/              # pdf_parser, vector, ai_engine, sandbox_runner, sandbox, email, store
+│   ├── scripts/seed_demo.py       # Idempotent demo seeder CLI for Supabase or local store
+│   └── tests/                     # test_core.py (stdlib unittest) & test_api_fastapi.py (TestClient)
+├── frontend/                      # TypeScript + Next.js 16 + React 19 + Tailwind CSS v4
+│   ├── app/                       # App Router pages & BFF proxy routes (/api/v1/*, /api/auth/local)
+│   ├── components/                # DashboardWorkspace, KanbanBoard, CandidateDrawer, CodeSandboxEditor, etc.
+│   ├── lib/                       # Strict TS client, Supabase SSR helpers, server handlers & sandbox bridge
+│   └── tests/                     # 29 Node/TypeScript unit & integration tests
+├── supabase/schema.sql            # PostgreSQL + pgvector HNSW schema, RPC, triggers, RLS, audit_logs
+└── readme-images/                 # 15 product screenshots & engineering architecture diagrams
 ```
 
 ---
 
-## Quick Local Setup
+## How to Run This Project Locally (All Modes)
 
-### 1. Cloud Setup (Supabase + Gemini)
-1. Create a Supabase project, open **SQL Editor**, and run [`supabase/schema.sql`](./supabase/schema.sql).
-2. Copy your Project URL, Publishable/Anon Key, and Service Role Key (**Project Settings → API**).
-3. Create a Gemini API key .
+### Prerequisites
+- **Node.js 22+** and **npm 10+**
+- **Python 3.11 or 3.12** (built-in `python3` runs the local sandbox and core tests immediately; `pip` / `uv` activates the standalone FastAPI microservice)
 
-### 2. Backend (`/backend`)
-```bash
-cd backend
-cp .env.example .env
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-Run automated tests:
-```bash
-cd backend
-pytest -v
-```
+---
 
-### 3. Frontend (`/frontend`)
+### Mode 1 — Single-Command Zero-Config Full-Stack Mode (Recommended Quickstart)
+
+Runs Next.js (frontend + edge BFF routes), built-in signed local authentication, Acme Cloud Systems demo workspace (`3` roles, `14` candidates), and real local **Python 3 AST-isolated sandbox execution** on a single port (`3000`) with **zero external accounts or API keys required**:
+
 ```bash
-cd frontend
-cp .env.local.example .env.local
+git clone https://github.com/shabbirmai124/VeltrixHire-Autonomous-Multi-Tenant-AI-Recruitment-Skill-Verification-SaaS.git
+cd VeltrixHire-Autonomous-Multi-Tenant-AI-Recruitment-Skill-Verification-SaaS
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` (or jump straight into `http://localhost:3000/demo` for the pre-seeded interactive demo). When `NEXT_PUBLIC_API_URL` is omitted, the frontend automatically serves the integrated `/api/v1/*` Next.js API routes.
+Open `http://localhost:3000`:
+- **Landing & Simulator**: `http://localhost:3000/`
+- **No-Login Interactive Demo**: `http://localhost:3000/demo`
+- **Public Job Board**: `http://localhost:3000/jobs`
+- **Employer Sign-In**: `http://localhost:3000/login` → click **Enter Seeded Demo Workspace (Acme Cloud Systems)** (or use credentials `talent@acmecloud.dev` / `VeltrixDemo2026!`)
 
 ---
 
-## Cloud Deployment (Render + Vercel)
+### Mode 2 — Split Python FastAPI Backend (Port `8000`) + Next.js Frontend (Port `3000`)
 
-1. **Backend on Render**: Connect this repo using [`render.yaml`](./render.yaml) (Root Directory: `backend`, Docker runtime) and set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `FRONTEND_ORIGIN`, and `APP_PUBLIC_URL`.
-2. **Frontend on Vercel**: Import this repo with Root Directory `frontend`, set `NEXT_PUBLIC_API_URL` to your live Render URL plus `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and deploy.
-3. **(Optional) Seed Demo Data in Supabase**:
+Run the Python FastAPI service and Next.js frontend as decoupled services (all `/api/auth/local` and `/api/v1/*` calls proxy cleanly from Next.js to FastAPI):
+
+```bash
+# Terminal 1 — Start Python FastAPI Microservice (Port 8000)
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+# Terminal 2 — Start Next.js Frontend pointing to FastAPI (Port 3000)
+cd frontend
+PYTHON_BACKEND_URL=http://127.0.0.1:8000 npm run dev
+```
+
+FastAPI interactive OpenAPI docs are available at `http://127.0.0.1:8000/docs` and health at `http://127.0.0.1:8000/health`.
+
+---
+
+### Mode 3 — Full Cloud Production Mode (Supabase + Gemini + E2B + Resend)
+
+1. Copy `.env.example` to `frontend/.env.local` and `backend/.env.example` to `backend/.env`.
+2. In your Supabase project **SQL Editor**, run [`supabase/schema.sql`](./supabase/schema.sql).
+3. Populate `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `GEMINI_API_KEY` (plus optional `E2B_API_KEY` and `RESEND_API_KEY`).
+4. Optionally seed sample roles & candidates into Supabase Postgres:
    ```bash
    cd backend
-   python seed_demo.py
+   python -m scripts.seed_demo
    ```
+5. Start both services using Mode 2 commands.
+
+---
+
+### Mode 4 — Docker Backend Container (`backend/Dockerfile`)
+
+```bash
+cd backend
+docker build -t veltrixhire-api .
+docker run --rm -p 8000:8000 --env-file .env veltrixhire-api
+```
+
+---
+
+## Environment Variables Reference
+
+| Variable | Scope | Purpose | Required in Local Demo? |
+| :--- | :--- | :--- | :--- |
+| `PYTHON_BACKEND_URL` | Frontend Server | Routes `/api/v1/*` and `/api/auth/local` to Python FastAPI (`http://127.0.0.1:8000`) | Optional |
+| `LOCAL_SESSION_SECRET` | Both | HMAC-SHA256 secret signing `HttpOnly` local session cookies (shared when split) | Auto-generated in dev |
+| `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_URL` | Frontend & Backend | Supabase project URL (`https://<ref>.supabase.co`) | Optional |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_ANON_KEY` | Frontend & Backend | Public Supabase client key | Optional |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server Only | Privileged server key for signed PDF links, vector RPC, and storage uploads | Optional |
+| `GEMINI_API_KEY` | Server Only | Enables `gemini-2.5-flash` CV parsing, question synthesis, grading & `768`-dim embeddings | Optional (uses deterministic engine if unset) |
+| `E2B_API_KEY` | Server Only | Upgrades Python sandbox execution from local AST isolation to E2B Cloud MicroVMs | Optional |
+| `RESEND_API_KEY` & `RESEND_FROM_EMAIL` | Server Only | Sends automated assessment invites and shortlist notifications | Optional |
+| `FRONTEND_ORIGIN` / `APP_PUBLIC_URL` | Backend | Allowed CORS origins and assessment invite deep links | Defaults to `http://localhost:3000` |
+
+---
+
+## API Surface Reference
+
+- `GET /health` & `GET /api/v1/health` — Runtime health and integration readiness
+- `GET/POST /api/auth/local` — Signed `scrypt` / HMAC local authentication (`demo`, `login`, `signup`, `logout`)
+- `GET /api/v1/demo/workspace` & `GET /api/v1/demo/jobs/:id` — Public read-only demo workspace & leaderboards
+- `GET /api/v1/public/jobs` & `GET /api/v1/public/jobs/:id` — Public active roles board with search/location filters
+- `POST /api/v1/jobs/:id/apply` — Multipart PDF/DOCX resume ingestion, alignment scoring & assessment gating
+- `GET /api/v1/assessments/:id`, `POST .../start`, `POST .../telemetry`, `POST .../run-code`, `POST .../submit` — Live assessment lifecycle & Python/TypeScript sandbox
+- `GET/POST/PATCH/DELETE /api/v1/jobs`, `POST /api/v1/jobs/polish`, `GET .../leaderboard`, `GET .../export.csv`, `POST .../semantic-search` — Multi-tenant job pipelines
+- `GET /api/v1/candidates`, `PATCH /api/v1/applications/:id/stage`, `POST /api/v1/applications/bulk-stage`, `GET/POST .../notes`, `GET .../resume-url` — Talent pool & dossier actions
+- `GET /api/v1/analytics/overview`, `GET/PATCH /api/v1/team/settings`, `GET/POST/PATCH/DELETE /api/v1/team/members`, `GET /api/v1/audit-logs`, `GET /api/v1/audit-logs/export.csv`, `GET/POST /api/v1/billing/*` — Analytics, RBAC, audit compliance & billing
+
+---
+
+## Free Cloud Hosting Guide ($0/month Stack)
+
+Deploy the entire **Next.js 16 + Python 3.12 FastAPI + PostgreSQL/pgvector + Gemini AI** architecture at **$0/month**:
+
+| Service | Free Tier Plan | Hosts | Free Tier Limits |
+| :--- | :--- | :--- | :--- |
+| **Supabase** | Free Tier | PostgreSQL 16 + `pgvector`, Employer Auth, Private PDF Storage | 500 MB DB, 1 GB storage, 50k MAU |
+| **Render** | Free Web Service (Docker) | Python 3.12 FastAPI (`render.yaml` + `backend/Dockerfile`) | 512 MB RAM, sleeps after 15m idle |
+| **Vercel** | Hobby Free Tier | Next.js 16 Frontend (`frontend/` root directory), global CDN | Unlimited personal deployments |
+| **Google AI Studio** | Free API Tier | `gemini-2.5-flash` & `gemini-embedding-001` | Generous free RPM/TPM quota |
+| **Resend** | Free Tier | Candidate assessment invites & shortlist emails (optional) | 3,000 emails/month |
+| **UptimeRobot** | Free Monitor | Pings Render `/health` every 14 mins to eliminate cold starts | 50 monitors |
+
+### Deployment Walkthrough
+1. **Provision Supabase (2 mins)**: Create a free project → open **SQL Editor** → execute [`supabase/schema.sql`](./supabase/schema.sql) → add `https://your-app.vercel.app/auth/callback` under **Authentication → URL Configuration → Redirect URLs**.
+2. **Deploy Python Backend to Render (3 mins)**: Create a new **Web Service** on Render from your GitHub repo (or use Blueprint [`render.yaml`](./render.yaml)) → **Root Directory**: `backend`, **Runtime**: `Docker`, **Health Check Path**: `/health`, **Plan**: `Free`. Add `ENVIRONMENT=production`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `FRONTEND_ORIGIN=https://your-app.vercel.app`, `APP_PUBLIC_URL=https://your-app.vercel.app`, and a strong random `LOCAL_SESSION_SECRET`.
+3. **Deploy Next.js Frontend to Vercel (2 mins)**: Import repository on Vercel → set **Root Directory** to `frontend` → set `NEXT_PUBLIC_APP_NAME=VeltrixHire`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PYTHON_BACKEND_URL=https://your-render-api.onrender.com` (and optionally `LOCAL_SESSION_SECRET` matching Render if supporting fallback local auth).
+4. **Keep Free Backend Warm (1 min)**: Create a free HTTP monitor on UptimeRobot targeting `https://your-render-api.onrender.com/health` every 14 minutes.
+
+---
+
+## Automated Testing, Linting & CI Quality Gates
+
+```bash
+# Run ALL TypeScript (29/29) + Python core & integration tests from repo root
+npm test
+
+# Run Python backend unit/integration suite directly
+npm run test:python
+# Or with pytest inside backend/.venv:
+pytest -v
+
+# Strict Next.js route typegen + TypeScript check + ESLint + Production Build
+npm run typecheck
+npm run lint
+npm run build
+```
+
+Both **`CI / Backend (FastAPI + pytest)`** and **`CI / Frontend (Next.js + TypeScript + ESLint)`** run automatically on every push and pull request via [`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
+
+---
+
+## Author
+
+**Md Shabbir Mia**
+- Email: [`shabbirmia520@gmail.com`](mailto:shabbirmia520@gmail.com)
+- GitHub: [@shabbirmai124](https://github.com/shabbirmai124)

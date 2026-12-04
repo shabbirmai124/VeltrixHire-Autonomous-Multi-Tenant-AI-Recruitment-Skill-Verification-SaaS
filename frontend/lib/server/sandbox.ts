@@ -1,6 +1,10 @@
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import type { CodeExecutionResult } from "@/lib/types";
 
 const MAX_CODE_CHARS = 8000;
+const PYTHON_SANDBOX_TIMEOUT_MS = 2500;
 
 export class SandboxValidationError extends Error {
   status: number;
@@ -10,12 +14,100 @@ export class SandboxValidationError extends Error {
   }
 }
 
-function checkDelimiters(code: string): string | null {
+function resolvePythonRunnerPath(): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), "backend/app/services/sandbox_runner.py"),
+    path.resolve(process.cwd(), "../backend/app/services/sandbox_runner.py"),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function runLocalPythonSandbox(
+  runnerPath: string,
+  code: string
+): Promise<CodeExecutionResult | null> {
+  return new Promise((resolve) => {
+    const childEnv: NodeJS.ProcessEnv = {
+      PATH: process.env.PATH || "/usr/bin:/bin",
+      NODE_ENV: process.env.NODE_ENV || "production",
+    };
+    const child = spawn("python3", [runnerPath], {
+      env: childEnv,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.kill("SIGKILL");
+      resolve({
+        language: "python",
+        execution_mode: "python3_sandbox",
+        syntax_valid: true,
+        stdout: "",
+        stderr: "Execution timed out after 2.5s limit.",
+        exit_code: 124,
+        defined_symbols: [],
+      });
+    }, PYTHON_SANDBOX_TIMEOUT_MS);
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      if (stdout.length < 16000) stdout += chunk.toString("utf-8");
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      if (stderr.length < 8000) stderr += chunk.toString("utf-8");
+    });
+
+    child.on("error", () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(null);
+    });
+
+    child.on("close", (exitCode: number | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        const parsed = JSON.parse(stdout) as Partial<CodeExecutionResult>;
+        resolve({
+          language: "python",
+          execution_mode: String(parsed.execution_mode || "python3_sandbox"),
+          syntax_valid: Boolean(parsed.syntax_valid),
+          stdout: String(parsed.stdout || ""),
+          stderr: String(parsed.stderr || ""),
+          exit_code: Number(parsed.exit_code ?? exitCode ?? 0),
+          defined_symbols: Array.isArray(parsed.defined_symbols)
+            ? parsed.defined_symbols.map((s) => String(s))
+            : [],
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+
+    child.stdin.write(JSON.stringify({ code }));
+    child.stdin.end();
+  });
+}
+
+function checkDelimiters(code: string, lang: "python" | "typescript"): string | null {
   const stack: Array<{ ch: string; line: number }> = [];
   const pairs: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
   const closing: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
   let inSingle = false;
   let inDouble = false;
+  let inTemplate = false;
   let inTripleSingle = false;
   let inTripleDouble = false;
   let inLineComment = false;
@@ -24,9 +116,8 @@ function checkDelimiters(code: string): string | null {
 
   for (let i = 0; i < code.length; i += 1) {
     const ch = code[i];
+    const next = i + 1 < code.length ? code[i + 1] : "";
     const prev = i > 0 ? code[i - 1] : "";
-    const pair2 = code.slice(i, i + 2);
-    const triple = code.slice(i, i + 3);
 
     if (ch === "\n") {
       line += 1;
@@ -35,46 +126,96 @@ function checkDelimiters(code: string): string | null {
       inLineComment = false;
       continue;
     }
+
+    if (inLineComment) {
+      continue;
+    }
+
     if (inBlockComment) {
-      if (pair2 === "*/") {
+      if (ch === "*" && next === "/") {
         inBlockComment = false;
         i += 1;
       }
       continue;
     }
-    if (inLineComment) continue;
 
-    if (!inSingle && !inDouble && !inTripleDouble && triple === "'''" && prev !== "\\") {
-      inTripleSingle = !inTripleSingle;
-      i += 2;
-      continue;
-    }
-    if (!inSingle && !inDouble && !inTripleSingle && triple === '"""' && prev !== "\\") {
-      inTripleDouble = !inTripleDouble;
-      i += 2;
-      continue;
-    }
-    if (inTripleSingle || inTripleDouble) continue;
-
-    if (!inSingle && !inDouble && pair2 === "/*") {
-      inBlockComment = true;
-      i += 1;
-      continue;
-    }
-    if (!inSingle && !inDouble && (ch === "#" || pair2 === "//")) {
-      inLineComment = true;
+    if (inTripleSingle) {
+      if (code.startsWith("'''", i) && prev !== "\\") {
+        inTripleSingle = false;
+        i += 2;
+      }
       continue;
     }
 
-    if (ch === "'" && !inDouble && prev !== "\\") {
-      inSingle = !inSingle;
+    if (inTripleDouble) {
+      if (code.startsWith('"""', i) && prev !== "\\") {
+        inTripleDouble = false;
+        i += 2;
+      }
       continue;
     }
-    if (ch === '"' && !inSingle && prev !== "\\") {
-      inDouble = !inDouble;
+
+    if (inTemplate) {
+      if (ch === "`" && prev !== "\\") {
+        inTemplate = false;
+      }
       continue;
     }
-    if (inSingle || inDouble) continue;
+
+    if (inSingle) {
+      if (ch === "'" && prev !== "\\") {
+        inSingle = false;
+      }
+      continue;
+    }
+
+    if (inDouble) {
+      if (ch === '"' && prev !== "\\") {
+        inDouble = false;
+      }
+      continue;
+    }
+
+    if (lang === "python") {
+      if (ch === "#") {
+        inLineComment = true;
+        continue;
+      }
+      if (code.startsWith('"""', i)) {
+        inTripleDouble = true;
+        i += 2;
+        continue;
+      }
+      if (code.startsWith("'''", i)) {
+        inTripleSingle = true;
+        i += 2;
+        continue;
+      }
+    } else {
+      if (ch === "/" && next === "/") {
+        inLineComment = true;
+        i += 1;
+        continue;
+      }
+      if (ch === "/" && next === "*") {
+        inBlockComment = true;
+        i += 1;
+        continue;
+      }
+      if (ch === "`") {
+        inTemplate = true;
+        continue;
+      }
+    }
+
+    if (ch === "'") {
+      inSingle = true;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+      continue;
+    }
 
     if (pairs[ch]) {
       stack.push({ ch, line });
@@ -97,39 +238,46 @@ function analyzePythonSyntax(code: string): {
   message: string;
   symbols: string[];
 } {
-  const delimErr = checkDelimiters(code);
+  const delimErr = checkDelimiters(code, "python");
   if (delimErr) {
     return { valid: false, message: delimErr, symbols: [] };
   }
 
   const lines = code.split(/\r?\n/);
-  let inDocstring: "'''" | '"""' | null = null;
+  let inDocstring: '"""' | "'''" | null = null;
   for (let idx = 0; idx < lines.length; idx += 1) {
-    const rawLine = lines[idx];
+    const trimmed = lines[idx].trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+
     if (inDocstring) {
-      if (rawLine.includes(inDocstring)) {
+      if (trimmed.includes(inDocstring)) {
         inDocstring = null;
       }
       continue;
     }
-    const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    if (trimmed.startsWith('"""') && !trimmed.slice(3).includes('"""')) {
-      inDocstring = '"""';
+
+    if (trimmed.startsWith('"""')) {
+      const rest = trimmed.slice(3);
+      if (!rest.includes('"""')) {
+        inDocstring = '"""';
+      }
       continue;
     }
-    if (trimmed.startsWith("'''") && !trimmed.slice(3).includes("'''")) {
-      inDocstring = "'''";
+    if (trimmed.startsWith("'''")) {
+      const rest = trimmed.slice(3);
+      if (!rest.includes("'''")) {
+        inDocstring = "'''";
+      }
       continue;
     }
-    const withoutComment = trimmed.replace(/\s+#.*$/, "").trim();
+
     if (
       /^(def|async\s+def|class|if|elif|else|for|while|try|except|finally|with)\b/.test(
-        withoutComment
+        trimmed
       ) &&
-      !withoutComment.endsWith(":") &&
-      !withoutComment.endsWith("\\") &&
-      !withoutComment.includes("(") // multi-line signature allowed
+      !trimmed.endsWith(":") &&
+      !trimmed.endsWith("\\") &&
+      !trimmed.includes("(")
     ) {
       return {
         valid: false,
@@ -157,7 +305,7 @@ function analyzeTypeScriptSyntax(code: string): {
   message: string;
   symbols: string[];
 } {
-  const delimErr = checkDelimiters(code);
+  const delimErr = checkDelimiters(code, "typescript");
   if (delimErr) {
     return { valid: false, message: delimErr, symbols: [] };
   }
@@ -198,25 +346,20 @@ export async function executeCandidateCode(
     );
   }
 
-  const check =
-    lang === "python"
-      ? analyzePythonSyntax(cleaned)
-      : analyzeTypeScriptSyntax(cleaned);
-
-  if (!check.valid) {
-    return {
-      language: lang,
-      execution_mode: "syntax_error",
-      syntax_valid: false,
-      stdout: "",
-      stderr: check.message,
-      exit_code: 1,
-      defined_symbols: [],
-    };
-  }
-
   const e2bKey = process.env.E2B_API_KEY?.trim() || "";
   if (e2bKey && lang === "python") {
+    const preCheck = analyzePythonSyntax(cleaned);
+    if (!preCheck.valid) {
+      return {
+        language: lang,
+        execution_mode: "syntax_error",
+        syntax_valid: false,
+        stdout: "",
+        stderr: preCheck.message,
+        exit_code: 1,
+        defined_symbols: [],
+      };
+    }
     try {
       const createRes = await fetch("https://api.e2b.dev/sandboxes", {
         method: "POST",
@@ -225,7 +368,6 @@ export async function executeCandidateCode(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ templateID: "code-interpreter-v1" }),
-        signal: AbortSignal.timeout(10_000),
       });
       if (createRes.ok) {
         const sb = (await createRes.json()) as {
@@ -240,12 +382,10 @@ export async function executeCandidateCode(
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ code: cleaned, language: "python" }),
-            signal: AbortSignal.timeout(10_000),
           });
           await fetch(`https://api.e2b.dev/sandboxes/${sandboxId}`, {
             method: "DELETE",
             headers: { "X-API-Key": e2bKey },
-            signal: AbortSignal.timeout(5_000),
           }).catch(() => undefined);
 
           if (execRes.ok) {
@@ -268,14 +408,41 @@ export async function executeCandidateCode(
                 stdout || "(Executed in E2B Cloud Sandbox with no stdout)",
               stderr,
               exit_code: body.error ? 1 : 0,
-              defined_symbols: check.symbols,
+              defined_symbols: preCheck.symbols,
             };
           }
         }
       }
     } catch {
-      // Fall back to syntax_verified mode
+      // Fall back to local Python 3 AST-isolated sandbox
     }
+  }
+
+  if (lang === "python") {
+    const runnerPath = resolvePythonRunnerPath();
+    if (runnerPath) {
+      const pyResult = await runLocalPythonSandbox(runnerPath, cleaned);
+      if (pyResult) {
+        return pyResult;
+      }
+    }
+  }
+
+  const check =
+    lang === "python"
+      ? analyzePythonSyntax(cleaned)
+      : analyzeTypeScriptSyntax(cleaned);
+
+  if (!check.valid) {
+    return {
+      language: lang,
+      execution_mode: "syntax_error",
+      syntax_valid: false,
+      stdout: "",
+      stderr: check.message,
+      exit_code: 1,
+      defined_symbols: [],
+    };
   }
 
   const lineCount = cleaned.split(/\r?\n/).length;
@@ -285,7 +452,7 @@ export async function executeCandidateCode(
     language: lang,
     execution_mode: "syntax_verified",
     syntax_valid: true,
-    stdout: `Syntax verified (${lineCount} lines, symbols: ${symbolText}). Set E2B_API_KEY to execute untrusted candidate code inside an isolated E2B microVM.`,
+    stdout: `Syntax verified (${lineCount} lines, symbols: ${symbolText}).`,
     stderr: "",
     exit_code: 0,
     defined_symbols: check.symbols,

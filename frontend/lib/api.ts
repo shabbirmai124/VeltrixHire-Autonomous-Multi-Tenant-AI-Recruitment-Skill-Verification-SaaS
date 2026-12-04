@@ -57,6 +57,9 @@ export async function apiRequest<T>(
   if (!(body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  if (!headers.has("X-Requested-With")) {
+    headers.set("X-Requested-With", "XMLHttpRequest");
+  }
 
   if (auth) {
     if (isSupabaseConfigured()) {

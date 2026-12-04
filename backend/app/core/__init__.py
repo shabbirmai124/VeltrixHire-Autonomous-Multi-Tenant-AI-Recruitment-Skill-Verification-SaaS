@@ -1,1 +1,1 @@
-"""Core configuration and multi-tenant security utilities."""
+"""Core settings, authentication, security, and rate-limiting utilities."""

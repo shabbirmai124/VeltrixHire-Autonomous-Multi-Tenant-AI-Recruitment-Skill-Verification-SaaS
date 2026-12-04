@@ -6,15 +6,22 @@ import {
 } from "@/lib/server/sandbox";
 
 describe("code sandbox syntax verification", () => {
-  it("verifies valid Python code and extracts defined symbols", async () => {
+  it("executes valid Python code via real Python 3 sandbox and extracts defined symbols", async () => {
     const res = await executeCandidateCode(
       "python",
-      "def idempotency_key(req_id: str) -> str:\n    return f'tx:{req_id}'\n\nclass RetryPolicy:\n    pass"
+      "def idempotency_key(req_id: str) -> str:\n    return f'tx:{req_id}'\n\nclass RetryPolicy:\n    pass\n\nprint(idempotency_key('ord_42'))"
     );
     assert.equal(res.language, "python");
     assert.equal(res.syntax_valid, true);
     assert.equal(res.exit_code, 0);
+    assert.equal(res.execution_mode, "python3_sandbox");
+    assert.equal(res.stdout, "tx:ord_42");
     assert.deepEqual(res.defined_symbols, ["idempotency_key", "RetryPolicy"]);
+
+    const blocked = await executeCandidateCode("python", "import os\nprint(os.getcwd())");
+    assert.equal(blocked.exit_code, 1);
+    assert.equal(blocked.execution_mode, "sandbox_policy_blocked");
+    assert.ok(blocked.stderr.includes("Blocked import"));
   });
 
   it("verifies valid TypeScript code and extracts functions/interfaces", async () => {

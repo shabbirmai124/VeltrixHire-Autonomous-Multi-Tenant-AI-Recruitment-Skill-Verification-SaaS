@@ -1,170 +1,182 @@
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import time
 from dataclasses import dataclass
-from functools import lru_cache
-from typing import Any, Literal
-
-from fastapi import Header, HTTPException, status
+from typing import Any
+from urllib.parse import unquote, urlparse
 
 from app.core.config import get_settings
 
-WorkspaceRole = Literal["owner", "recruiter", "reviewer"]
+LOCAL_SESSION_COOKIE = "veltrix_local_session"
+SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
+
+_CSV_FORMULA_RE = re.compile(r"^[=+\-@\t\r]")
 
 
-@dataclass(slots=True)
+class ApiHttpError(Exception):
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
+
+
+@dataclass
 class AuthenticatedEmployer:
     id: str
     actor_user_id: str
-    actor_email: str
-    role: WorkspaceRole
     email: str
+    actor_email: str
     company_name: str
+    role: str  # "owner" | "recruiter" | "reviewer"
     plan_tier: str
     max_screenings: int
     screenings_used: int
-    calendly_url: str | None = None
+    calendly_url: str | None
 
 
-@lru_cache(maxsize=1)
-def get_supabase_admin() -> Any | None:
-    settings = get_settings()
-    if not settings.supabase_configured:
+def sanitize_external_url(raw_url: str | None) -> str | None:
+    if not raw_url:
         return None
-    from supabase import create_client
-
-    return create_client(settings.supabase_url.strip(), settings.supabase_service_role_key.strip())
-
-
-def require_role(employer: AuthenticatedEmployer, *allowed: WorkspaceRole) -> None:
-    if employer.role not in allowed:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Action requires one of roles {list(allowed)}; your workspace role is '{employer.role}'.",
-        )
-
-
-def get_current_employer(
-    authorization: str | None = Header(default=None),
-) -> AuthenticatedEmployer:
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required. Provide a valid Bearer access token.",
-        )
-
-    token = authorization[7:].strip()
-    if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Empty Bearer token.",
-        )
-
-    supabase = get_supabase_admin()
-    if supabase is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Sign in with Supabase configured to access employer routes.",
-        )
-
-    user_res = supabase.auth.get_user(token)
-    user = getattr(user_res, "user", None)
-    if not user or not getattr(user, "id", None):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired Supabase session token.",
-        )
-
-    user_id = str(user.id)
-    actor_email = str(getattr(user, "email", "") or "").strip().lower()
-    metadata = getattr(user, "user_metadata", None) or {}
-    fallback_company = str(metadata.get("company_name") or "My Company").strip()
-
-    member_row: dict[str, Any] | None = None
+    trimmed = raw_url.strip()
+    if not trimmed:
+        return None
     try:
-        m_resp = (
-            supabase.table("employer_members")
-            .select("id, employer_id, user_id, email, role, status")
-            .eq("user_id", user_id)
-            .maybe_single()
-            .execute()
-        )
-        member_row = getattr(m_resp, "data", None)
-        if not member_row and actor_email:
-            e_resp = (
-                supabase.table("employer_members")
-                .select("id, employer_id, user_id, email, role, status")
-                .eq("email", actor_email)
-                .maybe_single()
-                .execute()
-            )
-            member_row = getattr(e_resp, "data", None)
-            if member_row:
-                supabase.table("employer_members").update(
-                    {"user_id": user_id, "status": "active"}
-                ).eq("id", member_row["id"]).execute()
+        parsed = urlparse(trimmed)
     except Exception:
-        member_row = None
+        return None
+    if parsed.scheme.lower() in {"http", "https"} and parsed.netloc:
+        return trimmed
+    return None
 
-    workspace_id = str(member_row["employer_id"]) if member_row else user_id
-    role: WorkspaceRole = (member_row.get("role") if member_row else None) or "owner"  # type: ignore[assignment]
 
-    emp_resp = (
-        supabase.table("employers")
-        .select("id, company_name, email, plan_tier, max_screenings, screenings_used, calendly_url")
-        .eq("id", workspace_id)
-        .maybe_single()
-        .execute()
+def escape_csv_cell(val: Any) -> str:
+    raw = "" if val is None else str(val)
+    safe = f"'{raw}" if _CSV_FORMULA_RE.match(raw) else raw
+    escaped = safe.replace('"', '""')
+    return f'"{escaped}"'
+
+
+def hash_local_password(password: str, salt_hex: str | None = None) -> tuple[str, str]:
+    salt = bytes.fromhex(salt_hex) if salt_hex else os.urandom(16)
+    derived = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt,
+        n=16384,
+        r=8,
+        p=1,
+        dklen=64,
     )
-    emp_row = getattr(emp_resp, "data", None)
+    return salt.hex(), derived.hex()
 
-    if not emp_row:
-        ins_resp = (
-            supabase.table("employers")
-            .insert(
-                {
-                    "id": user_id,
-                    "company_name": fallback_company or "My Company",
-                    "email": actor_email,
-                    "plan_tier": "free_pilot",
-                    "max_screenings": 15,
-                    "screenings_used": 0,
-                }
-            )
-            .execute()
+
+def verify_local_password(password: str, salt_hex: str, expected_hash_hex: str) -> bool:
+    try:
+        _, derived_hex = hash_local_password(password, salt_hex)
+        return hmac.compare_digest(
+            bytes.fromhex(derived_hex),
+            bytes.fromhex(expected_hash_hex),
         )
-        data = getattr(ins_resp, "data", None) or []
-        emp_row = data[0] if data else None
-        workspace_id = user_id
-        role = "owner"
+    except Exception:
+        return False
 
-    if not emp_row:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Could not resolve employer workspace.",
-        )
 
-    return AuthenticatedEmployer(
-        id=str(emp_row["id"]),
-        actor_user_id=user_id,
-        actor_email=actor_email or str(emp_row.get("email") or ""),
-        role=role,
-        email=str(emp_row.get("email") or actor_email),
-        company_name=str(emp_row.get("company_name") or fallback_company),
-        plan_tier=str(emp_row.get("plan_tier") or "free_pilot"),
-        max_screenings=int(emp_row.get("max_screenings") or 15),
-        screenings_used=int(emp_row.get("screenings_used") or 0),
-        calendly_url=emp_row.get("calendly_url"),
+def _b64url_encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(text: str) -> bytes:
+    pad = "=" * ((4 - len(text) % 4) % 4)
+    return base64.urlsafe_b64decode(text + pad)
+
+
+def sign_local_session_token(payload: dict[str, Any]) -> str:
+    settings = get_settings()
+    full_payload = {
+        **payload,
+        "exp": int(time.time()) + SESSION_TTL_SECONDS,
+    }
+    body = _b64url_encode(json.dumps(full_payload, separators=(",", ":")).encode("utf-8"))
+    sig = _b64url_encode(
+        hmac.new(
+            settings.local_session_secret.encode("utf-8"),
+            body.encode("utf-8"),
+            hashlib.sha256,
+        ).digest()
     )
+    return f"{body}.{sig}"
 
 
-def require_job_owner(supabase: Any, job_id: str, employer_id: str) -> dict[str, Any]:
-    resp = supabase.table("jobs").select("*").eq("id", job_id).maybe_single().execute()
-    job = getattr(resp, "data", None)
-    if not job:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
-    if str(job["employer_id"]) != employer_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to access this job.",
+def verify_local_session_token(token: str) -> dict[str, Any] | None:
+    try:
+        body, sig = token.split(".", 1)
+    except ValueError:
+        return None
+    settings = get_settings()
+    expected_sig = _b64url_encode(
+        hmac.new(
+            settings.local_session_secret.encode("utf-8"),
+            body.encode("utf-8"),
+            hashlib.sha256,
+        ).digest()
+    )
+    if not hmac.compare_digest(sig.encode("utf-8"), expected_sig.encode("utf-8")):
+        return None
+    try:
+        payload = json.loads(_b64url_decode(body).decode("utf-8"))
+    except Exception:
+        return None
+    if int(payload.get("exp", 0)) < int(time.time()):
+        return None
+    return payload
+
+
+def extract_cookie_value(cookie_header: str | None, name: str) -> str | None:
+    if not cookie_header:
+        return None
+    for part in cookie_header.split(";"):
+        if "=" not in part:
+            continue
+        k, v = part.split("=", 1)
+        if k.strip() == name:
+            return unquote(v.strip())
+    return None
+
+
+def require_role(employer: AuthenticatedEmployer, *allowed: str) -> None:
+    if employer.role not in allowed:
+        raise ApiHttpError(
+            403,
+            f"Action requires one of roles {list(allowed)}; your workspace role is '{employer.role}'.",
         )
-    return job
+
+
+def assert_cookie_mutation_safe(
+    auth_header: str | None,
+    x_requested_with: str | None,
+    origin: str | None,
+    expected_host: str | None,
+) -> None:
+    if auth_header and auth_header.lower().startswith("bearer "):
+        return
+    origin_matches = False
+    clean_expected = (expected_host or "").split(",")[0].strip().lower()
+    if origin:
+        try:
+            origin_host = urlparse(origin).netloc.lower()
+        except Exception as exc:
+            raise ApiHttpError(403, "Malformed Origin header.") from exc
+        if clean_expected and origin_host != clean_expected:
+            raise ApiHttpError(403, "Cross-origin state-changing request rejected.")
+        origin_matches = bool(clean_expected and origin_host == clean_expected)
+
+    if (x_requested_with or "").lower() != "xmlhttprequest" and not origin_matches:
+        raise ApiHttpError(
+            403,
+            "Missing X-Requested-With header or matching Origin for session mutation.",
+        )
