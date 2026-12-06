@@ -7,7 +7,9 @@ import json
 import os
 import re
 import time
+import uuid
 from dataclasses import dataclass
+from threading import Lock
 from typing import Any
 from urllib.parse import unquote, urlparse
 
@@ -17,6 +19,9 @@ LOCAL_SESSION_COOKIE = "veltrix_local_session"
 SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
 
 _CSV_FORMULA_RE = re.compile(r"^[=+\-@\t\r]")
+_REVOKED_LOCK = Lock()
+_REVOKED_TOKENS: dict[str, int] = {}
+_DELETED_EMPLOYERS: set[str] = set()
 
 
 class ApiHttpError(Exception):
@@ -95,10 +100,31 @@ def _b64url_decode(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + pad)
 
 
+def mark_employer_deleted(employer_id: str) -> None:
+    if employer_id:
+        with _REVOKED_LOCK:
+            _DELETED_EMPLOYERS.add(employer_id)
+
+
+def clear_deleted_employer_marker(employer_id: str) -> None:
+    if employer_id:
+        with _REVOKED_LOCK:
+            _DELETED_EMPLOYERS.discard(employer_id)
+
+
+def is_employer_deleted(employer_id: str) -> bool:
+    with _REVOKED_LOCK:
+        return employer_id in _DELETED_EMPLOYERS
+
+
 def sign_local_session_token(payload: dict[str, Any]) -> str:
     settings = get_settings()
+    employer_id = str(payload.get("employer_id", ""))
+    if employer_id:
+        clear_deleted_employer_marker(employer_id)
     full_payload = {
         **payload,
+        "jti": str(uuid.uuid4()),
         "exp": int(time.time()) + SESSION_TTL_SECONDS,
     }
     body = _b64url_encode(json.dumps(full_payload, separators=(",", ":")).encode("utf-8"))
@@ -113,6 +139,8 @@ def sign_local_session_token(payload: dict[str, Any]) -> str:
 
 
 def verify_local_session_token(token: str) -> dict[str, Any] | None:
+    if not token or "." not in token:
+        return None
     try:
         body, sig = token.split(".", 1)
     except ValueError:
@@ -131,9 +159,35 @@ def verify_local_session_token(token: str) -> dict[str, Any] | None:
         payload = json.loads(_b64url_decode(body).decode("utf-8"))
     except Exception:
         return None
-    if int(payload.get("exp", 0)) < int(time.time()):
+    now = int(time.time())
+    if int(payload.get("exp", 0)) < now:
         return None
+    jti = payload.get("jti")
+    emp_id = str(payload.get("employer_id", ""))
+    with _REVOKED_LOCK:
+        if jti and jti in _REVOKED_TOKENS:
+            return None
+        if emp_id and emp_id in _DELETED_EMPLOYERS:
+            return None
     return payload
+
+
+def revoke_local_session_token(token: str | None) -> bool:
+    if not token:
+        return False
+    payload = verify_local_session_token(token)
+    if not payload:
+        return False
+    jti = str(payload.get("jti") or token)
+    exp = int(payload.get("exp", int(time.time()) + SESSION_TTL_SECONDS))
+    now = int(time.time())
+    with _REVOKED_LOCK:
+        if len(_REVOKED_TOKENS) > 500:
+            expired_keys = [k for k, v in _REVOKED_TOKENS.items() if v <= now]
+            for k in expired_keys:
+                _REVOKED_TOKENS.pop(k, None)
+        _REVOKED_TOKENS[jti] = exp
+    return True
 
 
 def extract_cookie_value(cookie_header: str | None, name: str) -> str | None:
@@ -146,6 +200,16 @@ def extract_cookie_value(cookie_header: str | None, name: str) -> str | None:
         if k.strip() == name:
             return unquote(v.strip())
     return None
+
+
+def extract_local_session_token(
+    auth_header: str | None, cookie_header: str | None = None
+) -> str | None:
+    if auth_header and auth_header.lower().startswith("bearer "):
+        bearer = auth_header.split(" ", 1)[1].strip()
+        if bearer:
+            return bearer
+    return extract_cookie_value(cookie_header, LOCAL_SESSION_COOKIE)
 
 
 def require_role(employer: AuthenticatedEmployer, *allowed: str) -> None:

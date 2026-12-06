@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import {
-  extractCookieValue,
+  extractLocalSessionToken,
   hashLocalPassword,
   LOCAL_SESSION_COOKIE,
+  revokeLocalSessionToken,
   signLocalSessionToken,
   verifyLocalPassword,
   verifyLocalSessionToken,
@@ -155,17 +156,10 @@ export async function GET(req: NextRequest) {
   }
   const proxied = await proxyToPythonAuth(req);
   if (proxied) return proxied;
-  const authHeader = req.headers.get("authorization");
-  let token: string | null = null;
-  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
-    token = authHeader.slice(7).trim();
-  }
-  if (!token) {
-    token = extractCookieValue(
-      req.headers.get("cookie"),
-      LOCAL_SESSION_COOKIE
-    );
-  }
+  const token = extractLocalSessionToken(
+    req.headers.get("authorization"),
+    req.headers.get("cookie")
+  );
   const payload = verifyLocalSessionToken(token);
   if (!payload) {
     return NextResponse.json({ authenticated: false, mode: "local" });
@@ -183,19 +177,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (getSupabaseAdminClient()) {
-    return NextResponse.json(
-      { detail: "Supabase authentication is active in this environment." },
-      { status: 400 }
-    );
-  }
-
   const csrfFailure = assertLocalAuthCsrf(req);
   if (csrfFailure) return csrfFailure;
 
   const rawBody = await req.text().catch(() => "");
-  const proxied = await proxyToPythonAuth(req, rawBody);
-  if (proxied) return proxied;
 
   let body: {
     action?: string;
@@ -210,9 +195,36 @@ export async function POST(req: NextRequest) {
   }
   const action = (body.action ?? "").trim();
 
-  if (action === "login" || action === "signup") {
+  if (action === "password_reset") {
     const ip = extractClientIp(req.headers);
-    const limit = checkSlidingWindowRateLimit(`auth:${ip}`, 20, 60_000);
+    const limit = checkSlidingWindowRateLimit(`pwreset:${ip}`, 3, 3_600_000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        {
+          detail: `Too many password reset requests. Try again in ${limit.retryAfterSeconds}s.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        }
+      );
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (getSupabaseAdminClient()) {
+    return NextResponse.json(
+      { detail: "Supabase authentication is active in this environment." },
+      { status: 400 }
+    );
+  }
+
+  const proxied = await proxyToPythonAuth(req, rawBody);
+  if (proxied) return proxied;
+
+  if (action === "login" || action === "signup" || action === "demo") {
+    const ip = extractClientIp(req.headers);
+    const limit = checkSlidingWindowRateLimit(`auth:${ip}`, 5, 60_000);
     if (!limit.allowed) {
       return NextResponse.json(
         {
@@ -227,6 +239,11 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "logout") {
+    const activeToken = extractLocalSessionToken(
+      req.headers.get("authorization"),
+      req.headers.get("cookie")
+    );
+    revokeLocalSessionToken(activeToken);
     const res = NextResponse.json({ ok: true });
     const secure = isHttpsRequest(req);
     res.cookies.set(LOCAL_SESSION_COOKIE, "", {
@@ -259,7 +276,6 @@ export async function POST(req: NextRequest) {
     });
     const res = NextResponse.json({
       ok: true,
-      token,
       employer: {
         id: demoAccount.employer_id,
         email: demoAccount.email,
@@ -330,7 +346,6 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json(
       {
         ok: true,
-        token,
         employer: {
           id: employerId,
           email,
@@ -366,7 +381,6 @@ export async function POST(req: NextRequest) {
 
     const res = NextResponse.json({
       ok: true,
-      token,
       employer: {
         id: account.employer_id,
         email: account.email,

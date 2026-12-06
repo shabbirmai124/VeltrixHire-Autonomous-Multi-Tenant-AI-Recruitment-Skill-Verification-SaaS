@@ -24,6 +24,26 @@ export default function ForgotPasswordPage() {
 
     setLoading(true);
     try {
+      const rateLimitCheck = await fetch("/api/auth/local", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+        body: JSON.stringify({ action: "password_reset" }),
+      });
+      if (!rateLimitCheck.ok) {
+        const limitPayload = (await rateLimitCheck.json().catch(() => ({}))) as {
+          detail?: string;
+        };
+        setError(
+          limitPayload.detail ??
+            "Too many password reset attempts. Please try again later."
+        );
+        return;
+      }
+
       const supabase = createClient();
       const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
         email.trim(),

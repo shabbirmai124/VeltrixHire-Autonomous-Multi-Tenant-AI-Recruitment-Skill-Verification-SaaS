@@ -45,7 +45,6 @@ async def v1_health() -> dict[str, object]:
         "status": "ok",
         "app_name": settings.app_name,
         "version": settings.app_version,
-        "environment": settings.environment,
         "runtime": "python-fastapi",
         "integrations": {
             "supabase_configured": settings.supabase_configured,

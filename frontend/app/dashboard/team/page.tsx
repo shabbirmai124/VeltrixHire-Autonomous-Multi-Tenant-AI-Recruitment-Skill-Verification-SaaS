@@ -2,17 +2,27 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Trash2, UserPlus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, ArrowLeft, Loader2, Trash2, UserPlus } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
-import { ApiError, apiRequest } from "@/lib/api";
+import {
+  ApiError,
+  apiRequest,
+  clearLegacyLocalTokenStorage,
+} from "@/lib/api";
+import { isSupabaseConfigured } from "@/lib/config";
+import { createClient } from "@/lib/supabase/client";
 import type { TeamMember, WorkspaceSettings } from "@/lib/types";
 
 export default function TeamSettingsPage() {
+  const router = useRouter();
   const { pushToast } = useToast();
   const [settings, setSettings] = useState<WorkspaceSettings | null>(null);
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
+  const [confirmDeleteWorkspace, setConfirmDeleteWorkspace] = useState(false);
+  const [deletingWorkspace, setDeletingWorkspace] = useState(false);
 
   const [companyName, setCompanyName] = useState("");
   const [calendlyUrl, setCalendlyUrl] = useState("");
@@ -143,6 +153,32 @@ export default function TeamSettingsPage() {
         err instanceof ApiError ? err.detail : "Could not remove member.",
         "error"
       );
+    }
+  }
+
+  async function handleDeleteWorkspace() {
+    setDeletingWorkspace(true);
+    try {
+      await apiRequest("/api/v1/account", {
+        method: "DELETE",
+        auth: true,
+      });
+      clearLegacyLocalTokenStorage();
+      if (isSupabaseConfigured()) {
+        const supabase = createClient();
+        await supabase.auth.signOut().catch(() => undefined);
+      }
+      pushToast("Workspace and personal data deleted.", "success");
+      router.push("/signup");
+      router.refresh();
+    } catch (err) {
+      pushToast(
+        err instanceof ApiError
+          ? err.detail
+          : "Could not delete workspace.",
+        "error"
+      );
+      setDeletingWorkspace(false);
     }
   }
 
@@ -332,6 +368,56 @@ export default function TeamSettingsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {settings && isOwner && (
+        <section className="rounded-lg border border-rose-200 bg-rose-50/50 p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-sm font-semibold text-rose-950">
+                <AlertTriangle className="h-4 w-4 text-rose-700" />
+                Delete workspace &amp; personal data
+              </div>
+              <p className="text-xs leading-relaxed text-rose-900">
+                Permanently deletes this employer workspace, account
+                credentials, published jobs, candidate applications, assessment
+                records, and uploaded resumes.
+              </p>
+            </div>
+
+            {!confirmDeleteWorkspace ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteWorkspace(true)}
+                className="inline-flex shrink-0 items-center justify-center rounded-md border border-rose-300 bg-white px-4 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+              >
+                Delete workspace
+              </button>
+            ) : (
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  disabled={deletingWorkspace}
+                  onClick={() => setConfirmDeleteWorkspace(false)}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingWorkspace}
+                  onClick={() => void handleDeleteWorkspace()}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-rose-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-800 disabled:opacity-60"
+                >
+                  {deletingWorkspace && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  )}
+                  Confirm permanent delete
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
       )}
     </div>
   );

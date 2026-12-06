@@ -26,9 +26,8 @@ export async function GET() {
       } else {
         backendError = `HTTP ${res.status}`;
       }
-    } catch (err) {
-      backendError =
-        err instanceof Error ? err.message : "Backend server unreachable";
+    } catch {
+      backendError = "Backend service unreachable";
     }
   } else {
     backendStatus = buildV1HealthPayload();
@@ -42,7 +41,7 @@ export async function GET() {
       supabaseConfigured: frontendSupabaseConfigured,
     },
     backend: {
-      url: externalApiUrl || "Integrated Next.js API (/api/v1)",
+      mode: externalApiUrl ? "external" : "integrated",
       reachable: backendReachable,
       health: backendStatus,
       error: backendError,

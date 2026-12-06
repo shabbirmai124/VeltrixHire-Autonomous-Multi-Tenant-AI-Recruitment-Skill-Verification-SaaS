@@ -2,17 +2,21 @@ from __future__ import annotations
 
 import uuid
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
+from app.core.rate_limit import check_sliding_window_rate_limit, extract_client_ip
 from app.core.security import (
     ApiHttpError,
     AuthenticatedEmployer,
     LOCAL_SESSION_COOKIE,
     SESSION_TTL_SECONDS,
     escape_csv_cell,
-    extract_cookie_value,
+    extract_local_session_token,
     hash_local_password,
+    mark_employer_deleted,
     require_role,
+    revoke_local_session_token,
     sanitize_external_url,
     sign_local_session_token,
     verify_local_password,
@@ -52,14 +56,42 @@ def _assert_valid_stage(raw: str) -> str:
     return raw
 
 
+VALID_PAYMENT_METHODS = {"bkash", "nagad", "bank_transfer", "stripe"}
+
+
+def _is_https_request(request: Request) -> bool:
+    proto = (request.headers.get("x-forwarded-proto") or "").lower()
+    origin = (request.headers.get("origin") or "").lower()
+    host = (
+        request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    ).lower()
+    return (
+        request.url.scheme == "https"
+        or "https" in proto
+        or origin.startswith("https://")
+        or host.endswith(".run.app")
+    )
+
+
+def _attach_session_cookie(request: Request, response: Response, token: str) -> None:
+    is_https = _is_https_request(request)
+    response.set_cookie(
+        key=LOCAL_SESSION_COOKIE,
+        value=token,
+        httponly=True,
+        max_age=SESSION_TTL_SECONDS,
+        secure=is_https,
+        samesite="none" if is_https else "lax",
+        path="/",
+    )
+
+
 @router.get("/api/auth/local")
 async def get_local_session(request: Request) -> dict[str, object]:
-    auth_header = request.headers.get("authorization")
-    raw: str | None = None
-    if auth_header and auth_header.lower().startswith("bearer "):
-        raw = auth_header[7:].strip()
-    if not raw:
-        raw = extract_cookie_value(request.headers.get("cookie"), LOCAL_SESSION_COOKIE)
+    raw = extract_local_session_token(
+        request.headers.get("authorization"),
+        request.headers.get("cookie"),
+    )
     payload = verify_local_session_token(raw) if raw else None
     if not payload:
         return {"authenticated": False, "mode": "local", "employer": None, "user": None}
@@ -80,11 +112,47 @@ async def get_local_session(request: Request) -> dict[str, object]:
 @router.post("/api/auth/local")
 async def post_local_auth(
     request: Request, body: LocalAuthRequest, response: Response
-) -> dict[str, object]:
+) -> Any:
     store = get_memory_store()
+    if body.action == "password_reset":
+        ip = extract_client_ip(dict(request.headers))
+        rl = check_sliding_window_rate_limit(f"pwreset:{ip}", 3, 3600.0)
+        if not rl.allowed:
+            return JSONResponse(
+                {
+                    "detail": f"Too many password reset attempts. Retry in {rl.retry_after_seconds}s."
+                },
+                status_code=429,
+                headers={"Retry-After": str(rl.retry_after_seconds)},
+            )
+        return {"ok": True}
+
     if body.action == "logout":
-        response.delete_cookie(LOCAL_SESSION_COOKIE, path="/")
+        active_token = extract_local_session_token(
+            request.headers.get("authorization"),
+            request.headers.get("cookie"),
+        )
+        revoke_local_session_token(active_token)
+        is_https = _is_https_request(request)
+        response.delete_cookie(
+            LOCAL_SESSION_COOKIE,
+            path="/",
+            secure=is_https,
+            samesite="none" if is_https else "lax",
+        )
         return {"ok": True, "authenticated": False}
+
+    if body.action in {"login", "signup", "demo"}:
+        ip = extract_client_ip(dict(request.headers))
+        rl = check_sliding_window_rate_limit(f"auth:{ip}", 5, 60.0)
+        if not rl.allowed:
+            return JSONResponse(
+                {
+                    "detail": f"Too many authentication attempts. Retry in {rl.retry_after_seconds}s."
+                },
+                status_code=429,
+                headers={"Retry-After": str(rl.retry_after_seconds)},
+            )
 
     if body.action == "demo":
         acc = store.accounts.get(DEMO_ACCOUNT_EMAIL)
@@ -99,14 +167,7 @@ async def post_local_auth(
                 "role": "owner",
             }
         )
-        response.set_cookie(
-            key=LOCAL_SESSION_COOKIE,
-            value=token,
-            httponly=True,
-            max_age=SESSION_TTL_SECONDS,
-            samesite="lax",
-            path="/",
-        )
+        _attach_session_cookie(request, response, token)
         employer_obj = {
             "id": acc["employer_id"],
             "email": acc["email"],
@@ -177,14 +238,7 @@ async def post_local_auth(
             "role": "owner",
         }
     )
-    response.set_cookie(
-        key=LOCAL_SESSION_COOKIE,
-        value=token,
-        httponly=True,
-        max_age=SESSION_TTL_SECONDS,
-        samesite="lax",
-        path="/",
-    )
+    _attach_session_cookie(request, response, token)
     employer_obj = {
         "id": emp_id,
         "email": email,
@@ -587,12 +641,19 @@ async def billing_upgrade_request(
     employer: AuthenticatedEmployer = Depends(require_csrf_safe_mutation),
 ):
     require_role(employer, "owner")
-    if len(body.contact_phone.strip()) < 6:
+    method = (body.payment_method or "bkash").strip().lower()
+    if method not in VALID_PAYMENT_METHODS:
+        raise ApiHttpError(
+            400,
+            "Invalid payment method. Choose bkash, nagad, bank_transfer, or stripe.",
+        )
+    phone = body.contact_phone.strip()[:32]
+    if len(phone) < 6:
         raise ApiHttpError(400, "Provide a valid contact phone number.")
     store = get_memory_store()
     req_item = {
         "id": str(uuid.uuid4()),
-        "payment_method": body.payment_method or "bkash",
+        "payment_method": method,
         "status": "pending",
         "message": "Upgrade request received. Our onboarding team will verify and unlock Veltrix Pro unlimited quotas shortly.",
         "created_at": utc_now_iso(),
@@ -767,3 +828,46 @@ async def remove_team_member(
         member_id,
     )
     return Response(status_code=204)
+
+
+@router.delete("/api/v1/account")
+async def delete_account(
+    request: Request,
+    response: Response,
+    employer: AuthenticatedEmployer = Depends(require_csrf_safe_mutation),
+) -> dict[str, object]:
+    require_role(employer, "owner")
+    store = get_memory_store()
+    owned_job_ids = {
+        j["id"] for j in store.jobs.values() if j["employer_id"] == employer.id
+    }
+    for jid in owned_job_ids:
+        store.jobs.pop(jid, None)
+    for app_id, app_row in list(store.applications.items()):
+        if app_row["job_id"] in owned_job_ids:
+            store.applications.pop(app_id, None)
+            store.assessments.pop(app_id, None)
+            store.notes.pop(app_id, None)
+    store.team_members.pop(employer.id, None)
+    store.audit_logs = [
+        entry for entry in store.audit_logs if entry["employer_id"] != employer.id
+    ]
+    for email_key, acc in list(store.accounts.items()):
+        if acc["employer_id"] == employer.id:
+            store.accounts.pop(email_key, None)
+    store.employers.pop(employer.id, None)
+    mark_employer_deleted(employer.id)
+
+    active_token = extract_local_session_token(
+        request.headers.get("authorization"),
+        request.headers.get("cookie"),
+    )
+    revoke_local_session_token(active_token)
+    is_https = _is_https_request(request)
+    response.delete_cookie(
+        LOCAL_SESSION_COOKIE,
+        path="/",
+        secure=is_https,
+        samesite="none" if is_https else "lax",
+    )
+    return {"ok": True, "deleted_employer_id": employer.id}

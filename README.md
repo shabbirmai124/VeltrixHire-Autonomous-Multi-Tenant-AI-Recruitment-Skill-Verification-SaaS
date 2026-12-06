@@ -227,7 +227,9 @@ Open `http://localhost:3000`:
 - **Landing & Simulator**: `http://localhost:3000/`
 - **No-Login Interactive Demo**: `http://localhost:3000/demo`
 - **Public Job Board**: `http://localhost:3000/jobs`
-- **Employer Sign-In**: `http://localhost:3000/login` → click **Enter Seeded Demo Workspace (Acme Cloud Systems)** (or use credentials `talent@acmecloud.dev` / `VeltrixDemo2026!`)
+- **Employer Sign-In**: `http://localhost:3000/login` → click **Enter Seeded Demo Workspace (Acme Cloud Systems)** (or sign in with `talent@acmecloud.dev` / the `DEMO_ACCOUNT_PASSWORD` configured in your environment)
+
+> **Security & Secret Rotation Notice:** If any demo password, session signing key, or third-party API key (`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `E2B_API_KEY`, `RESEND_API_KEY`, `LOCAL_SESSION_SECRET`) was previously committed to version control or shared in logs, it remains in git history—**rotate those secrets immediately** across all providers and set `LOCAL_SESSION_SECRET` cleanly in environment variables before deploying.
 
 ---
 

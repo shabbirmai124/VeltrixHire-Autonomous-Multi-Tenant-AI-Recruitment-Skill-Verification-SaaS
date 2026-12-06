@@ -294,10 +294,15 @@ as $$
         a.technical_score,
         a.final_score
     from public.applications a
+    join public.jobs j on j.id = a.job_id
     where a.job_id = target_job_id
       and a.resume_embedding is not null
+      and (
+          public.is_workspace_member(j.employer_id)
+          or current_setting('role', true) = 'service_role'
+      )
     order by a.resume_embedding <=> query_embedding asc
-    limit match_limit;
+    limit least(greatest(coalesce(match_limit, 25), 1), 50);
 $$;
 
 -- 13. Helper for Workspace Membership Check

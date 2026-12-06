@@ -12,25 +12,12 @@ export class ApiError extends Error {
   }
 }
 
-const LOCAL_TOKEN_KEY = "veltrix_local_token";
+const LEGACY_LOCAL_TOKEN_KEY = "veltrix_local_token";
 
-export function getStoredLocalToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.sessionStorage.getItem(LOCAL_TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setStoredLocalToken(token: string | null): void {
+export function clearLegacyLocalTokenStorage(): void {
   if (typeof window === "undefined") return;
   try {
-    if (token) {
-      window.sessionStorage.setItem(LOCAL_TOKEN_KEY, token);
-    } else {
-      window.sessionStorage.removeItem(LOCAL_TOKEN_KEY);
-    }
+    window.sessionStorage.removeItem(LEGACY_LOCAL_TOKEN_KEY);
   } catch {
     // ignore storage restriction
   }
@@ -61,19 +48,12 @@ export async function apiRequest<T>(
     headers.set("X-Requested-With", "XMLHttpRequest");
   }
 
-  if (auth) {
-    if (isSupabaseConfigured()) {
-      const token = await getAccessToken();
-      if (!token) {
-        throw new ApiError(401, "Your employer session has expired. Please sign in again.");
-      }
-      headers.set("Authorization", `Bearer ${token}`);
-    } else {
-      const localToken = getStoredLocalToken();
-      if (localToken && !headers.has("Authorization")) {
-        headers.set("Authorization", `Bearer ${localToken}`);
-      }
+  if (auth && isSupabaseConfigured()) {
+    const token = await getAccessToken();
+    if (!token) {
+      throw new ApiError(401, "Your employer session has expired. Please sign in again.");
     }
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -97,6 +77,10 @@ export async function apiRequest<T>(
     throw new ApiError(response.status, detail);
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   return (await response.json()) as T;
 }
 
@@ -104,18 +88,15 @@ export async function downloadAuthenticatedCsv(
   path: string,
   filename: string
 ): Promise<void> {
-  const headers = new Headers();
+  const headers = new Headers({
+    "X-Requested-With": "XMLHttpRequest",
+  });
   if (isSupabaseConfigured()) {
     const token = await getAccessToken();
     if (!token) {
       throw new ApiError(401, "Please sign in again to export CSV.");
     }
     headers.set("Authorization", `Bearer ${token}`);
-  } else {
-    const localToken = getStoredLocalToken();
-    if (localToken) {
-      headers.set("Authorization", `Bearer ${localToken}`);
-    }
   }
   const response = await fetch(`${API_BASE_URL}${path}`, {
     credentials: "include",

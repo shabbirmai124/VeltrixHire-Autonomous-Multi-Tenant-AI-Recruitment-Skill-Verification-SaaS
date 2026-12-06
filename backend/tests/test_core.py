@@ -17,8 +17,11 @@ from app.core.rate_limit import (  # noqa: E402
     reset_rate_limits,
 )
 from app.core.security import (  # noqa: E402
+    clear_deleted_employer_marker,
     escape_csv_cell,
     hash_local_password,
+    mark_employer_deleted,
+    revoke_local_session_token,
     sanitize_external_url,
     sign_local_session_token,
     verify_local_password,
@@ -82,6 +85,16 @@ class PythonBackendCoreTests(unittest.TestCase):
         self.assertIsNotNone(decoded)
         assert decoded is not None
         self.assertEqual(decoded["employer_id"], DEMO_EMPLOYER_ID)
+        self.assertTrue(revoke_local_session_token(token))
+        self.assertIsNone(verify_local_session_token(token))
+
+        second_token = sign_local_session_token(
+            {"employer_id": "emp-del-check", "email": "del@acme.dev", "role": "owner"}
+        )
+        self.assertIsNotNone(verify_local_session_token(second_token))
+        mark_employer_deleted("emp-del-check")
+        self.assertIsNone(verify_local_session_token(second_token))
+        clear_deleted_employer_marker("emp-del-check")
 
     def test_pdf_and_docx_resume_extraction(self) -> None:
         with self.assertRaises(ResumeValidationError):

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import os
+import secrets
 from dataclasses import dataclass
 from functools import lru_cache
+
+_EPHEMERAL_SESSION_SECRET = secrets.token_hex(32)
 
 
 @dataclass(frozen=True)
@@ -58,10 +61,26 @@ def get_settings() -> Settings:
     except ValueError:
         dims = 768
 
+    environment = os.getenv("ENVIRONMENT", "development").strip() or "development"
+    supabase_service_role_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    configured_session_secret = os.getenv("LOCAL_SESSION_SECRET", "").strip()
+
+    if environment.lower() == "production" and not supabase_service_role_key:
+        if len(configured_session_secret) < 32:
+            raise RuntimeError(
+                "ENVIRONMENT=production requires LOCAL_SESSION_SECRET (min 32 characters) or SUPABASE_SERVICE_ROLE_KEY."
+            )
+
+    local_session_secret = (
+        configured_session_secret
+        or supabase_service_role_key
+        or _EPHEMERAL_SESSION_SECRET
+    )
+
     return Settings(
         app_name=os.getenv("APP_NAME", "VeltrixHire").strip() or "VeltrixHire",
         app_version=os.getenv("APP_VERSION", "0.3.0").strip() or "0.3.0",
-        environment=os.getenv("ENVIRONMENT", "development").strip() or "development",
+        environment=environment,
         frontend_origin=os.getenv("FRONTEND_ORIGIN", "http://localhost:3000").strip(),
         app_public_url=os.getenv("APP_PUBLIC_URL", "http://localhost:3000").strip(),
         supabase_url=(
@@ -73,7 +92,7 @@ def get_settings() -> Settings:
             or os.getenv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
             or ""
         ).strip(),
-        supabase_service_role_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
+        supabase_service_role_key=supabase_service_role_key,
         supabase_storage_bucket=os.getenv("SUPABASE_STORAGE_BUCKET", "resumes").strip()
         or "resumes",
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
@@ -90,9 +109,5 @@ def get_settings() -> Settings:
             "RESEND_FROM_EMAIL", "VeltrixHire <onboarding@resend.dev>"
         ).strip(),
         stripe_payment_link=os.getenv("STRIPE_PAYMENT_LINK", "").strip(),
-        local_session_secret=(
-            os.getenv("LOCAL_SESSION_SECRET")
-            or os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-            or "veltrixhire-local-preview-signing-key-2026"
-        ).strip(),
+        local_session_secret=local_session_secret,
     )

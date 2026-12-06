@@ -7,6 +7,7 @@ import {
   handleBillingUpgradeRequest,
   handleBulkUpdateStage,
   handleCreateJob,
+  handleDeleteAccount,
   handleDeleteJob,
   handleDemoJob,
   handleDemoWorkspace,
@@ -39,6 +40,7 @@ import {
   HttpError,
   mapErrorToResponse,
 } from "@/lib/server/handlers";
+import { LOCAL_SESSION_COOKIE } from "@/lib/server/local-auth";
 import {
   checkSlidingWindowRateLimit,
   extractClientIp,
@@ -50,8 +52,11 @@ type RouteContext = {
 };
 
 function errorJson(err: unknown) {
-  const { status, detail } = mapErrorToResponse(err);
-  return NextResponse.json({ detail }, { status });
+  const { status, detail, correlation_id } = mapErrorToResponse(err);
+  return NextResponse.json(
+    correlation_id ? { detail, correlation_id } : { detail },
+    { status }
+  );
 }
 
 function enforceRateLimit(
@@ -525,6 +530,21 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
     const cookieHeader = req.headers.get("cookie");
     const [p0, p1, p2] = path;
 
+    if (path.length === 1 && p0 === "account") {
+      const deleted = await handleDeleteAccount(authHeader, cookieHeader);
+      const res = NextResponse.json(deleted);
+      const proto = (req.headers.get("x-forwarded-proto") ?? "").toLowerCase();
+      const secure = req.nextUrl.protocol === "https:" || proto.includes("https");
+      res.cookies.set(LOCAL_SESSION_COOKIE, "", {
+        httpOnly: true,
+        sameSite: secure ? "none" : "lax",
+        secure,
+        partitioned: secure ? true : undefined,
+        path: "/",
+        maxAge: 0,
+      });
+      return res;
+    }
     if (path.length === 2 && p0 === "jobs" && p1) {
       await handleDeleteJob(authHeader, p1, cookieHeader);
       return new NextResponse(null, { status: 204 });

@@ -14,7 +14,12 @@ import {
   sendShortlistAlertEmail,
 } from "@/lib/server/email";
 import { buildV1HealthPayload } from "@/lib/server/health";
-import { authenticateEmployerLocal } from "@/lib/server/local-auth";
+import {
+  authenticateEmployerLocal,
+  extractLocalSessionToken,
+  markEmployerDeleted,
+  revokeLocalSessionToken,
+} from "@/lib/server/local-auth";
 import {
   extractResumeDocument,
   ResumeValidationError,
@@ -705,6 +710,8 @@ export async function handleCreateJob(
         calendly_url: safeCalendly,
         description,
         required_skills: skills,
+        pass_threshold: passThreshold,
+        assessment_minutes: assessmentMinutes,
         job_embedding: jobEmbedding,
         is_active: true,
       })
@@ -916,6 +923,15 @@ export async function handleUpdateJob(
       }
       updates.required_skills = sk;
     }
+    if (body.pass_threshold !== undefined) {
+      updates.pass_threshold = clampPassThreshold(body.pass_threshold, 70);
+    }
+    if (body.assessment_minutes !== undefined) {
+      updates.assessment_minutes = clampAssessmentMinutes(
+        body.assessment_minutes,
+        12
+      );
+    }
 
     if (
       updates.title !== undefined ||
@@ -963,8 +979,14 @@ export async function handleUpdateJob(
       required_skills: Array.isArray(updated.required_skills)
         ? (updated.required_skills as string[])
         : [],
-      pass_threshold: clampPassThreshold(body.pass_threshold, 70),
-      assessment_minutes: clampAssessmentMinutes(body.assessment_minutes, 12),
+      pass_threshold: clampPassThreshold(
+        updated.pass_threshold as number | undefined,
+        70
+      ),
+      assessment_minutes: clampAssessmentMinutes(
+        updated.assessment_minutes as number | undefined,
+        12
+      ),
       is_active: Boolean(updated.is_active),
       applicant_count: 0,
       qualified_count: 0,
@@ -3271,6 +3293,13 @@ export async function handleBillingStatus(
   };
 }
 
+const VALID_PAYMENT_METHODS = new Set([
+  "bkash",
+  "nagad",
+  "bank_transfer",
+  "stripe",
+]);
+
 export async function handleBillingUpgradeRequest(
   authHeader: string | null,
   body: {
@@ -3287,20 +3316,30 @@ export async function handleBillingUpgradeRequest(
   );
   requireRole(employer, "owner");
 
-  const phone = (body.contact_phone ?? "").trim();
+  const paymentMethod = (body.payment_method ?? "bkash").trim().toLowerCase();
+  if (!VALID_PAYMENT_METHODS.has(paymentMethod)) {
+    throw new HttpError(
+      400,
+      "Invalid payment method. Choose bkash, nagad, bank_transfer, or stripe."
+    );
+  }
+
+  const phone = (body.contact_phone ?? "").trim().slice(0, 32);
   if (phone.length < 6) {
     throw new HttpError(400, "Provide a valid contact phone number.");
   }
+  const txRef = body.transaction_reference?.trim().slice(0, 80) || null;
+  const notes = body.notes?.trim().slice(0, 500) || null;
 
   if (supabase) {
     const { data: row, error } = await supabase
       .from("billing_requests")
       .insert({
         employer_id: employer.id,
-        payment_method: body.payment_method || "bkash",
+        payment_method: paymentMethod,
         contact_phone: phone,
-        transaction_reference: body.transaction_reference?.trim() || null,
-        notes: body.notes?.trim() || null,
+        transaction_reference: txRef,
+        notes,
         status: "pending",
       })
       .select("*")
@@ -3323,7 +3362,7 @@ export async function handleBillingUpgradeRequest(
   const store = getMemoryStore();
   const reqItem: UpgradeRequestResult = {
     id: crypto.randomUUID(),
-    payment_method: body.payment_method || "bkash",
+    payment_method: paymentMethod,
     status: "pending",
     message:
       "Upgrade request received. Our onboarding team will verify and unlock Veltrix Pro unlimited quotas shortly.",
@@ -3772,17 +3811,115 @@ export async function handleExportAuditCsv(
   return [header, ...rows].join("\n");
 }
 
+export async function handleDeleteAccount(
+  authHeader: string | null,
+  cookieHeader?: string | null
+): Promise<{ ok: true; deleted_employer_id: string }> {
+  const { supabase, employer } = await authenticateEmployer(
+    authHeader,
+    cookieHeader
+  );
+  requireRole(employer, "owner");
+
+  if (supabase) {
+    const { data: jobs } = await supabase
+      .from("jobs")
+      .select("id")
+      .eq("employer_id", employer.id);
+    const jobIds = (jobs ?? []).map((j) => String(j.id));
+
+    if (jobIds.length > 0) {
+      const { data: apps } = await supabase
+        .from("applications")
+        .select("id, resume_storage_path")
+        .in("job_id", jobIds);
+      const storagePaths = (apps ?? [])
+        .map((a) => a.resume_storage_path as string | null)
+        .filter((p): p is string => Boolean(p));
+      if (storagePaths.length > 0) {
+        const cfg = getSupabaseServerConfig();
+        if (cfg) {
+          await supabase.storage
+            .from(cfg.bucket)
+            .remove(storagePaths)
+            .catch(() => undefined);
+        }
+      }
+      await supabase.from("jobs").delete().eq("employer_id", employer.id);
+    }
+
+    await supabase.from("audit_logs").delete().eq("employer_id", employer.id);
+    await supabase
+      .from("billing_requests")
+      .delete()
+      .eq("employer_id", employer.id);
+    await supabase
+      .from("employer_members")
+      .delete()
+      .eq("employer_id", employer.id);
+    await supabase.from("employers").delete().eq("id", employer.id);
+    await supabase.auth.admin
+      .deleteUser(employer.actor_user_id)
+      .catch(() => undefined);
+
+    return { ok: true, deleted_employer_id: employer.id };
+  }
+
+  const store = getMemoryStore();
+  const ownedJobIds = new Set(
+    Array.from(store.jobs.values())
+      .filter((j) => j.employer_id === employer.id)
+      .map((j) => j.id)
+  );
+
+  for (const jobId of ownedJobIds) {
+    store.jobs.delete(jobId);
+  }
+  for (const [appId, app] of Array.from(store.applications.entries())) {
+    if (ownedJobIds.has(app.job_id)) {
+      store.applications.delete(appId);
+      store.assessments.delete(appId);
+      store.notes.delete(appId);
+    }
+  }
+  store.teamMembers.delete(employer.id);
+  store.auditLogs = store.auditLogs.filter(
+    (entry) => entry.employer_id !== employer.id
+  );
+  for (const [email, acc] of Array.from(store.accounts.entries())) {
+    if (acc.employer_id === employer.id) {
+      store.accounts.delete(email);
+    }
+  }
+  store.employers.delete(employer.id);
+  markEmployerDeleted(employer.id);
+
+  const activeToken = extractLocalSessionToken(authHeader, cookieHeader);
+  revokeLocalSessionToken(activeToken);
+
+  return { ok: true, deleted_employer_id: employer.id };
+}
+
 export function mapErrorToResponse(err: unknown): {
   status: number;
   detail: string;
+  correlation_id?: string;
 } {
   if (err instanceof HttpError || err instanceof AuthHttpError) {
     return { status: err.status, detail: err.message };
   }
+  const correlationId = crypto.randomUUID();
   if (err instanceof Error) {
-    console.error("[VeltrixHire API] Unhandled internal error:", err.name);
+    console.error(
+      `[VeltrixHire API] [${correlationId}] Unhandled internal error:`,
+      err.name
+    );
   }
-  return { status: 500, detail: "Internal server error." };
+  return {
+    status: 500,
+    detail: "Internal server error.",
+    correlation_id: correlationId,
+  };
 }
 
 export { toLeaderboardCandidate };

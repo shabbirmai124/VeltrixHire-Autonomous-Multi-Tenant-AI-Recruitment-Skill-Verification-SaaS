@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { WorkspaceAuthNotice } from "@/components/ui/WorkspaceAuthNotice";
-import { getStoredLocalToken, setStoredLocalToken } from "@/lib/api";
+import { clearLegacyLocalTokenStorage } from "@/lib/api";
 
 interface LocalEmployerSession {
   email: string;
@@ -17,15 +17,10 @@ export function LocalDashboardGate() {
 
   useEffect(() => {
     let active = true;
-    const token = getStoredLocalToken();
-    const headers = new Headers();
-    if (token) {
-      headers.set("Authorization", `Bearer ${token}`);
-    }
+    clearLegacyLocalTokenStorage();
 
     fetch("/api/auth/local", {
       credentials: "include",
-      headers,
       cache: "no-store",
     })
       .then(async (res) => {
@@ -40,7 +35,6 @@ export function LocalDashboardGate() {
         if (data?.authenticated && data.employer) {
           setEmployer(data.employer);
         } else {
-          setStoredLocalToken(null);
           setEmployer(null);
         }
       })

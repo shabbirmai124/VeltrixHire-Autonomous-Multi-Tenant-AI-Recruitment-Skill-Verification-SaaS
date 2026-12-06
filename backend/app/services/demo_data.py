@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import secrets
 from typing import Any
 
 from app.core.security import hash_local_password
@@ -7,7 +9,9 @@ from app.services.vector import deterministic_embedding
 
 DEMO_EMPLOYER_ID = "00000000-0000-4000-8000-000000000001"
 DEMO_ACCOUNT_EMAIL = "talent@acmecloud.dev"
-DEMO_ACCOUNT_PASSWORD = "VeltrixDemo2026!"
+DEMO_ACCOUNT_PASSWORD = (
+    os.getenv("DEMO_ACCOUNT_PASSWORD", "").strip() or secrets.token_hex(16)
+)
 
 DEMO_JOB_BACKEND_ID = "11111111-1111-4111-8111-111111111111"
 DEMO_JOB_FRONTEND_ID = "22222222-2222-4222-8222-222222222222"

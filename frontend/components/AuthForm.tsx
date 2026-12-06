@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { setStoredLocalToken } from "@/lib/api";
+import { clearLegacyLocalTokenStorage } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import { APP_NAME } from "@/lib/config";
 
@@ -55,9 +55,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
         );
         return;
       }
-      if (payload.token) {
-        setStoredLocalToken(payload.token);
-      }
+      clearLegacyLocalTokenStorage();
       navigating = true;
       setSuccessMessage("Demo session ready — opening workspace...");
       router.push("/dashboard");
@@ -111,9 +109,7 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
           setErrorMessage(payload.detail ?? "Authentication request failed.");
           return;
         }
-        if (payload.token) {
-          setStoredLocalToken(payload.token);
-        }
+        clearLegacyLocalTokenStorage();
         navigating = true;
         setSuccessMessage(
           isSignup

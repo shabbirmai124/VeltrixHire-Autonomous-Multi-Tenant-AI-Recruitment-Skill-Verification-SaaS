@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
-import type { AuthenticatedEmployer } from "@/lib/server/supabase-backend";
+import { AuthHttpError, type AuthenticatedEmployer } from "@/lib/server/supabase-backend";
 import { getMemoryStore } from "@/lib/server/store";
 
 export const LOCAL_SESSION_COOKIE = "veltrix_local_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface LocalSessionPayload {
+  jti: string;
   employer_id: string;
   actor_user_id: string;
   email: string;
@@ -16,11 +17,70 @@ export interface LocalSessionPayload {
 
 declare global {
   var __veltrixSessionSecret: string | undefined;
+  var __veltrixRevokedTokens: Map<string, number> | undefined;
+  var __veltrixDeletedEmployers: Set<string> | undefined;
+}
+
+function getRevokedTokenMap(): Map<string, number> {
+  if (!globalThis.__veltrixRevokedTokens) {
+    globalThis.__veltrixRevokedTokens = new Map<string, number>();
+  }
+  return globalThis.__veltrixRevokedTokens;
+}
+
+function getDeletedEmployerSet(): Set<string> {
+  if (!globalThis.__veltrixDeletedEmployers) {
+    globalThis.__veltrixDeletedEmployers = new Set<string>();
+  }
+  return globalThis.__veltrixDeletedEmployers;
+}
+
+export function markEmployerDeleted(employerId: string): void {
+  if (employerId) {
+    getDeletedEmployerSet().add(employerId);
+  }
+}
+
+export function clearDeletedEmployerMarker(employerId: string): void {
+  if (employerId) {
+    getDeletedEmployerSet().delete(employerId);
+  }
+}
+
+function pruneRevokedTokens(nowMs = Date.now()): void {
+  const revoked = getRevokedTokenMap();
+  if (revoked.size <= 500) return;
+  for (const [jti, exp] of revoked.entries()) {
+    if (exp <= nowMs) {
+      revoked.delete(jti);
+    }
+  }
 }
 
 function getSessionSecret(): string {
   const configured = process.env.LOCAL_SESSION_SECRET?.trim();
-  if (configured) return configured;
+  const isProdEnv = process.env.ENVIRONMENT?.trim().toLowerCase() === "production";
+  const hasSupabase = Boolean(
+    process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  );
+
+  if (configured) {
+    if (isProdEnv && configured.length < 32) {
+      throw new AuthHttpError(
+        500,
+        "LOCAL_SESSION_SECRET must be at least 32 characters in production."
+      );
+    }
+    return configured;
+  }
+
+  if (isProdEnv && !hasSupabase) {
+    throw new AuthHttpError(
+      500,
+      "LOCAL_SESSION_SECRET is required when ENVIRONMENT=production without Supabase."
+    );
+  }
+
   if (!globalThis.__veltrixSessionSecret) {
     globalThis.__veltrixSessionSecret = crypto.randomBytes(32).toString("hex");
   }
@@ -49,10 +109,12 @@ export function verifyLocalPassword(
 }
 
 export function signLocalSessionToken(
-  payload: Omit<LocalSessionPayload, "exp">
+  payload: Omit<LocalSessionPayload, "exp" | "jti">
 ): string {
+  clearDeletedEmployerMarker(payload.employer_id);
   const fullPayload: LocalSessionPayload = {
     ...payload,
+    jti: crypto.randomUUID(),
     exp: Date.now() + SESSION_TTL_MS,
   };
   const encoded = Buffer.from(JSON.stringify(fullPayload), "utf8").toString(
@@ -89,13 +151,31 @@ export function verifyLocalSessionToken(
     const parsed = JSON.parse(
       Buffer.from(encoded, "base64url").toString("utf8")
     ) as LocalSessionPayload;
-    if (!parsed.employer_id || !parsed.email || parsed.exp < Date.now()) {
+    const nowMs = Date.now();
+    if (!parsed.employer_id || !parsed.email || parsed.exp < nowMs) {
+      return null;
+    }
+    if (parsed.jti && getRevokedTokenMap().has(parsed.jti)) {
+      return null;
+    }
+    if (getDeletedEmployerSet().has(parsed.employer_id)) {
       return null;
     }
     return parsed;
   } catch {
     return null;
   }
+}
+
+export function revokeLocalSessionToken(
+  token: string | null | undefined
+): boolean {
+  const payload = verifyLocalSessionToken(token);
+  if (!payload) return false;
+  const key = payload.jti || token!;
+  pruneRevokedTokens();
+  getRevokedTokenMap().set(key, payload.exp);
+  return true;
 }
 
 export function extractCookieValue(
@@ -115,23 +195,31 @@ export function extractCookieValue(
   return null;
 }
 
+export function extractLocalSessionToken(
+  authHeader: string | null,
+  cookieHeader?: string | null
+): string | null {
+  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  return extractCookieValue(cookieHeader, LOCAL_SESSION_COOKIE);
+}
+
 export function authenticateEmployerLocal(
   authHeader: string | null,
   cookieHeader?: string | null
 ): AuthenticatedEmployer | null {
-  let token: string | null = null;
-  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
-    token = authHeader.slice(7).trim();
-  }
-  if (!token) {
-    token = extractCookieValue(cookieHeader, LOCAL_SESSION_COOKIE);
-  }
+  const token = extractLocalSessionToken(authHeader, cookieHeader);
   const session = verifyLocalSessionToken(token);
   if (!session) return null;
 
   const store = getMemoryStore();
   let emp = store.employers.get(session.employer_id);
   if (!emp) {
+    if (getDeletedEmployerSet().has(session.employer_id)) {
+      return null;
+    }
     emp = {
       id: session.employer_id,
       company_name: session.company_name,
