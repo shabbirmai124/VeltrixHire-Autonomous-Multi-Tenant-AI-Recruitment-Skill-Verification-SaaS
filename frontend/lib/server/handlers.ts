@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isSupabaseConfigured } from "@/lib/config";
 import {
   evaluateResume,
   generateAssessmentQuestions,
@@ -182,6 +183,9 @@ async function authenticateEmployer(
   if (supabase) {
     const employer = await authenticateEmployerFromSupabase(supabase, authHeader);
     return { supabase, employer };
+  }
+  if (isSupabaseConfigured()) {
+    throw new HttpError(503, "Authentication service unavailable.");
   }
   const localEmployer = authenticateEmployerLocal(authHeader, cookieHeader);
   if (!localEmployer) {

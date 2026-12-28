@@ -62,20 +62,28 @@ def get_settings() -> Settings:
         dims = 768
 
     environment = os.getenv("ENVIRONMENT", "development").strip() or "development"
+    supabase_url = (
+        os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL") or ""
+    ).strip()
     supabase_service_role_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     configured_session_secret = os.getenv("LOCAL_SESSION_SECRET", "").strip()
 
-    if environment.lower() == "production" and not supabase_service_role_key:
-        if len(configured_session_secret) < 32:
-            raise RuntimeError(
-                "ENVIRONMENT=production requires LOCAL_SESSION_SECRET (min 32 characters) or SUPABASE_SERVICE_ROLE_KEY."
-            )
+    if bool(supabase_url) != bool(supabase_service_role_key):
+        raise RuntimeError(
+            "Set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for Supabase "
+            "or leave both unset for local authentication."
+        )
 
-    local_session_secret = (
-        configured_session_secret
-        or supabase_service_role_key
-        or _EPHEMERAL_SESSION_SECRET
-    )
+    if (
+        environment.lower() == "production"
+        and not supabase_service_role_key
+        and len(configured_session_secret) < 32
+    ):
+        raise RuntimeError(
+            "Local production authentication requires LOCAL_SESSION_SECRET (min 32 characters)."
+        )
+
+    local_session_secret = configured_session_secret or _EPHEMERAL_SESSION_SECRET
 
     return Settings(
         app_name=os.getenv("APP_NAME", "VeltrixHire").strip() or "VeltrixHire",
@@ -83,9 +91,7 @@ def get_settings() -> Settings:
         environment=environment,
         frontend_origin=os.getenv("FRONTEND_ORIGIN", "http://localhost:3000").strip(),
         app_public_url=os.getenv("APP_PUBLIC_URL", "http://localhost:3000").strip(),
-        supabase_url=(
-            os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL") or ""
-        ).strip(),
+        supabase_url=supabase_url,
         supabase_anon_key=(
             os.getenv("SUPABASE_ANON_KEY")
             or os.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY")

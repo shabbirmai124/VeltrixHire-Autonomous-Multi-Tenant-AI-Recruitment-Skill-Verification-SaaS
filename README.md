@@ -21,6 +21,7 @@ VeltrixHire replaces brittle keyword-matching Applicant Tracking Systems (ATS) w
 7. [API Surface Reference](#api-surface-reference)
 8. [Free Cloud Hosting Guide ($0/month Stack)](#free-cloud-hosting-guide-0month-stack)
 9. [Automated Testing, Linting & CI Quality Gates](#automated-testing-linting--ci-quality-gates)
+10. [Employer authentication, credentials and request flow](./docs/authentication.md)
 
 ---
 
@@ -34,7 +35,13 @@ VeltrixHire replaces brittle keyword-matching Applicant Tracking Systems (ATS) w
 
 ### Dual Execution Architecture
 1. **Standalone Zero-Config Local Mode (`http://localhost:3000`)**: Boots in one command (`npm run dev`) with signed `HttpOnly` HMAC session cookies (`scrypt`), pre-seeded **Acme Cloud Systems** sample data (`3` engineering roles, `14` candidates, and a live `pending` timed assessment), and real local **Python 3 AST-isolated sandbox execution** (`backend/app/services/sandbox_runner.py`) with zero API keys required.
-2. **Split Cloud Microservice Mode (`Next.js` + `Python FastAPI` + `Supabase`)**: Run the FastAPI microservice (`uvicorn app.main:app --port 8000`) independently (locally or in Docker/Render) and set `PYTHON_BACKEND_URL=http://127.0.0.1:8000` (or your Render URL). Next.js transparently forwards `/api/auth/local` and `/api/v1/*` to FastAPI with full **Supabase PostgreSQL + `pgvector`**, **Google Gemini**, **E2B Cloud MicroVMs**, and **Resend** support.
+2. **Split mode** (`Next.js` + `FastAPI`): Set `PYTHON_BACKEND_URL=http://127.0.0.1:8000` to forward workspace requests to FastAPI. FastAPI verifies either its own local cookie or a Supabase access token, depending on configuration. Its jobs router still uses in-memory storage.
+
+### Employer authentication
+
+Local signup and login use salted scrypt hashes and a seven-day signed `HttpOnly` cookie. Supabase users sign in through the browser SDK. Protected API calls send the Supabase access token as a bearer credential for server verification.
+
+**Upgrading a FastAPI client?** Keep the session cookie instead of reading `response.token`. Send `X-Requested-With: XMLHttpRequest` on local authentication POSTs and cookie-authenticated writes. See [the authentication guide](./docs/authentication.md) for the request sequence, credential handling, role differences and a runnable smoke test.
 
 ---
 
@@ -134,7 +141,7 @@ Summarizes all five defensive controls: `<untrusted_candidate_cv>` XML prompt fe
 ### 10. GitHub Actions Dual-Job CI & Automated Quality Gates
 ![GitHub Actions CI and Automated Test Suite](./readme-images/10-ci-test-quality-gates.png)
 
-Documents the continuous integration pipeline in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) verifying both **`CI / Backend (FastAPI + pytest)`** and **`CI / Frontend (Next.js + TypeScript + ESLint)`** on every push and pull request.
+Documents the continuous integration pipeline in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) verifying both **`CI / Backend (FastAPI + pytest)`** and **`CI / Frontend (Next.js + TypeScript + ESLint)`** on pushes and pull requests targeting `main` or `master`.
 
 ---
 
@@ -197,7 +204,7 @@ Enables hiring panels to compare up to 3 shortlisted engineers side-by-side acro
 │   ├── app/                       # App Router pages & BFF proxy routes (/api/v1/*, /api/auth/local)
 │   ├── components/                # DashboardWorkspace, KanbanBoard, CandidateDrawer, CodeSandboxEditor, etc.
 │   ├── lib/                       # Strict TS client, Supabase SSR helpers, server handlers & sandbox bridge
-│   └── tests/                     # 29 Node/TypeScript unit & integration tests
+│   └── tests/                     # Node/TypeScript unit & integration tests
 ├── supabase/schema.sql            # PostgreSQL + pgvector HNSW schema, RPC, triggers, RLS, audit_logs
 └── readme-images/                 # 15 product screenshots & engineering architecture diagrams
 ```
@@ -227,7 +234,7 @@ Open `http://localhost:3000`:
 - **Landing & Simulator**: `http://localhost:3000/`
 - **No-Login Interactive Demo**: `http://localhost:3000/demo`
 - **Public Job Board**: `http://localhost:3000/jobs`
-- **Employer Sign-In**: `http://localhost:3000/login` → click **Enter Seeded Demo Workspace (Acme Cloud Systems)** (or sign in with `talent@acmecloud.dev` / the `DEMO_ACCOUNT_PASSWORD` configured in your environment)
+- **Employer Sign-In**: `http://localhost:3000/login` → click **Enter Seeded Demo Workspace (Acme Cloud Systems)** (or sign in with `demo@acmecloud.dev` and the `DEMO_ACCOUNT_PASSWORD` configured for standalone Next.js)
 
 > **Security & Secret Rotation Notice:** If any demo password, session signing key, or third-party API key (`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `E2B_API_KEY`, `RESEND_API_KEY`, `LOCAL_SESSION_SECRET`) was previously committed to version control or shared in logs, it remains in git history—**rotate those secrets immediately** across all providers and set `LOCAL_SESSION_SECRET` cleanly in environment variables before deploying.
 
@@ -235,7 +242,7 @@ Open `http://localhost:3000`:
 
 ### Mode 2 — Split Python FastAPI Backend (Port `8000`) + Next.js Frontend (Port `3000`)
 
-Run the Python FastAPI service and Next.js frontend as decoupled services (all `/api/auth/local` and `/api/v1/*` calls proxy cleanly from Next.js to FastAPI):
+Run FastAPI and Next.js in separate terminals. For split local mode, the seeded account is `talent@acmecloud.dev`. The demo button works without a password.
 
 ```bash
 # Terminal 1 — Start Python FastAPI Microservice (Port 8000)
@@ -254,17 +261,12 @@ FastAPI interactive OpenAPI docs are available at `http://127.0.0.1:8000/docs` a
 
 ---
 
-### Mode 3 — Full Cloud Production Mode (Supabase + Gemini + E2B + Resend)
+### Mode 3 — Split mode with Supabase Auth
 
-1. Copy `.env.example` to `frontend/.env.local` and `backend/.env.example` to `backend/.env`.
-2. In your Supabase project **SQL Editor**, run [`supabase/schema.sql`](./supabase/schema.sql).
-3. Populate `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `GEMINI_API_KEY` (plus optional `E2B_API_KEY` and `RESEND_API_KEY`).
-4. Optionally seed sample roles & candidates into Supabase Postgres:
-   ```bash
-   cd backend
-   python -m scripts.seed_demo
-   ```
-5. Start both services using Mode 2 commands.
+1. In `frontend/.env.local` set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `PYTHON_BACKEND_URL`. Leave `NEXT_PUBLIC_API_URL` unset to use the Next.js proxy.
+2. Copy `backend/.env.example` to `backend/.env` and set both `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Keep service credentials on FastAPI. Load that file with `uvicorn app.main:app --env-file .env --reload --port 8000` from `backend/`.
+3. Apply [the database schema](./supabase/schema.sql) and register your frontend's `/auth/callback` and `/reset-password` URLs in Supabase.
+4. Start Next.js from `frontend/` with `npm run dev`. Review [workspace roles and persistence](./docs/authentication.md#authorization-and-limits) before using shared workspaces.
 
 ---
 
@@ -283,7 +285,7 @@ docker run --rm -p 8000:8000 --env-file .env veltrixhire-api
 | Variable | Scope | Purpose | Required in Local Demo? |
 | :--- | :--- | :--- | :--- |
 | `PYTHON_BACKEND_URL` | Frontend Server | Routes `/api/v1/*` and `/api/auth/local` to Python FastAPI (`http://127.0.0.1:8000`) | Optional |
-| `LOCAL_SESSION_SECRET` | Both | HMAC-SHA256 secret signing `HttpOnly` local session cookies (shared when split) | Auto-generated in dev |
+| `LOCAL_SESSION_SECRET` | Both | Dedicated HMAC-SHA256 signing secret per local issuer | Auto-generated in dev |
 | `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_URL` | Frontend & Backend | Supabase project URL (`https://<ref>.supabase.co`) | Optional |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_ANON_KEY` | Frontend & Backend | Public Supabase client key | Optional |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server Only | Privileged server key for signed PDF links, vector RPC, and storage uploads | Optional |
@@ -297,7 +299,7 @@ docker run --rm -p 8000:8000 --env-file .env veltrixhire-api
 ## API Surface Reference
 
 - `GET /health` & `GET /api/v1/health` — Runtime health and integration readiness
-- `GET/POST /api/auth/local` — Signed `scrypt` / HMAC local authentication (`demo`, `login`, `signup`, `logout`)
+- `GET/POST /api/auth/local` — Inspect the session or use `demo`, `login`, `signup` and `logout` in [local mode](./docs/authentication.md)
 - `GET /api/v1/demo/workspace` & `GET /api/v1/demo/jobs/:id` — Public read-only demo workspace & leaderboards
 - `GET /api/v1/public/jobs` & `GET /api/v1/public/jobs/:id` — Public active roles board with search/location filters
 - `POST /api/v1/jobs/:id/apply` — Multipart PDF/DOCX resume ingestion, alignment scoring & assessment gating
@@ -322,9 +324,9 @@ Deploy the entire **Next.js 16 + Python 3.12 FastAPI + PostgreSQL/pgvector + Gem
 | **UptimeRobot** | Free Monitor | Pings Render `/health` every 14 mins to eliminate cold starts | 50 monitors |
 
 ### Deployment Walkthrough
-1. **Provision Supabase (2 mins)**: Create a free project → open **SQL Editor** → execute [`supabase/schema.sql`](./supabase/schema.sql) → add `https://your-app.vercel.app/auth/callback` under **Authentication → URL Configuration → Redirect URLs**.
-2. **Deploy Python Backend to Render (3 mins)**: Create a new **Web Service** on Render from your GitHub repo (or use Blueprint [`render.yaml`](./render.yaml)) → **Root Directory**: `backend`, **Runtime**: `Docker`, **Health Check Path**: `/health`, **Plan**: `Free`. Add `ENVIRONMENT=production`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `FRONTEND_ORIGIN=https://your-app.vercel.app`, `APP_PUBLIC_URL=https://your-app.vercel.app`, and a strong random `LOCAL_SESSION_SECRET`.
-3. **Deploy Next.js Frontend to Vercel (2 mins)**: Import repository on Vercel → set **Root Directory** to `frontend` → set `NEXT_PUBLIC_APP_NAME=VeltrixHire`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PYTHON_BACKEND_URL=https://your-render-api.onrender.com` (and optionally `LOCAL_SESSION_SECRET` matching Render if supporting fallback local auth).
+1. **Provision Supabase (2 mins)**: Create a free project → open **SQL Editor** → execute [`supabase/schema.sql`](./supabase/schema.sql) → add `https://your-app.vercel.app/auth/callback` and `https://your-app.vercel.app/reset-password` under **Authentication → URL Configuration → Redirect URLs**.
+2. **Deploy Python Backend to Render (3 mins)**: Create a new **Web Service** on Render from your GitHub repo (or use Blueprint [`render.yaml`](./render.yaml)) → **Root Directory**: `backend`, **Runtime**: `Docker`, **Health Check Path**: `/health`, **Plan**: `Free`. Add `ENVIRONMENT=production`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `FRONTEND_ORIGIN=https://your-app.vercel.app` and `APP_PUBLIC_URL=https://your-app.vercel.app`.
+3. **Deploy Next.js Frontend to Vercel (2 mins)**: Import repository on Vercel → set **Root Directory** to `frontend` → set `NEXT_PUBLIC_APP_NAME=VeltrixHire`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PYTHON_BACKEND_URL=https://your-render-api.onrender.com`.
 4. **Keep Free Backend Warm (1 min)**: Create a free HTTP monitor on UptimeRobot targeting `https://your-render-api.onrender.com/health` every 14 minutes.
 
 ---
@@ -332,7 +334,7 @@ Deploy the entire **Next.js 16 + Python 3.12 FastAPI + PostgreSQL/pgvector + Gem
 ## Automated Testing, Linting & CI Quality Gates
 
 ```bash
-# Run ALL TypeScript (29/29) + Python core & integration tests from repo root
+# Run TypeScript and Python tests from the repository root
 npm test
 
 # Run Python backend unit/integration suite directly
@@ -346,7 +348,7 @@ npm run lint
 npm run build
 ```
 
-Both **`CI / Backend (FastAPI + pytest)`** and **`CI / Frontend (Next.js + TypeScript + ESLint)`** run automatically on every push and pull request via [`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
+Both **`CI / Backend (FastAPI + pytest)`** and **`CI / Frontend (Next.js + TypeScript + ESLint)`** run automatically on pushes and pull requests targeting `main` or `master` via [`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
 
 ---
 

@@ -5,12 +5,13 @@ from typing import Any
 
 from fastapi import Depends, Header, Request
 
+from app.core.config import get_settings
 from app.core.security import (
     ApiHttpError,
     AuthenticatedEmployer,
-    LOCAL_SESSION_COOKIE,
     assert_cookie_mutation_safe,
-    extract_cookie_value,
+    extract_bearer_token,
+    extract_local_session_token,
     verify_local_session_token,
 )
 from app.services.store import get_memory_store, get_supabase_admin_client
@@ -56,15 +57,21 @@ def to_leaderboard_candidate(
 
 
 def _authenticate_from_supabase(authorization: str | None) -> AuthenticatedEmployer:
-    if not authorization or not authorization.lower().startswith("bearer "):
+    token = extract_bearer_token(authorization)
+    if not token:
         raise ApiHttpError(401, "Missing Bearer token.")
-    token = authorization.split(" ", 1)[1].strip()
     supabase = get_supabase_admin_client()
     if supabase is None:
-        raise ApiHttpError(500, "Supabase admin client unavailable.")
-    user_resp = supabase.auth.get_user(token)
+        raise ApiHttpError(503, "Authentication service unavailable.")
+    try:
+        user_resp = supabase.auth.get_user(token)
+    except Exception as exc:  # noqa: BLE001 - SDK and transport failures must fail closed.
+        # Keep provider diagnostics and credentials out of client responses.
+        if getattr(exc, "status", None) in (400, 401, 403, 422):
+            raise ApiHttpError(401, "Invalid or expired session token.") from None
+        raise ApiHttpError(503, "Authentication service unavailable.") from None
     user = getattr(user_resp, "user", None)
-    if user is None:
+    if not getattr(user, "id", None):
         raise ApiHttpError(401, "Invalid or expired session token.")
 
     user_id = str(user.id)
@@ -109,14 +116,11 @@ def get_current_employer(
     request: Request,
     authorization: str | None = Header(default=None),
 ) -> AuthenticatedEmployer:
-    supabase = get_supabase_admin_client()
-    if supabase is not None:
+    # Configuration selects the provider. An outage must never enable local auth.
+    if get_settings().supabase_configured:
         return _authenticate_from_supabase(authorization)
 
-    cookie_header = request.headers.get("cookie")
-    raw_token = extract_cookie_value(cookie_header, LOCAL_SESSION_COOKIE)
-    if not raw_token and authorization and authorization.lower().startswith("bearer "):
-        raw_token = authorization.split(" ", 1)[1].strip()
+    raw_token = extract_local_session_token(authorization, request.headers.get("cookie"))
     if not raw_token:
         raise ApiHttpError(401, "Sign in to access your employer workspace.")
 
@@ -144,16 +148,21 @@ def get_current_employer(
     )
 
 
-def require_csrf_safe_mutation(
-    request: Request,
-    employer: AuthenticatedEmployer = Depends(get_current_employer),
-) -> AuthenticatedEmployer:
+def check_cookie_mutation(request: Request) -> None:
     assert_cookie_mutation_safe(
-        request.headers.get("authorization"),
         request.headers.get("x-requested-with"),
         request.headers.get("origin"),
         request.headers.get("x-forwarded-host") or request.headers.get("host"),
     )
+
+
+def require_csrf_safe_mutation(
+    request: Request,
+    employer: AuthenticatedEmployer = Depends(get_current_employer),
+) -> AuthenticatedEmployer:
+    # get_current_employer has already validated any explicit Authorization header.
+    if request.headers.get("authorization") is None:
+        check_cookie_mutation(request)
     return employer
 
 

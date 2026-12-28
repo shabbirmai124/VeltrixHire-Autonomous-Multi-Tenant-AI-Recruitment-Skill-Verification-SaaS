@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
+
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.rate_limit import check_sliding_window_rate_limit, extract_client_ip
 from app.core.security import (
-    ApiHttpError,
-    AuthenticatedEmployer,
     LOCAL_SESSION_COOKIE,
     SESSION_TTL_SECONDS,
+    ApiHttpError,
+    AuthenticatedEmployer,
     escape_csv_cell,
     extract_local_session_token,
     hash_local_password,
@@ -36,6 +38,7 @@ from app.routers.jobs import _require_job_owner
 from app.services.auth_dep import (
     PASS_GATE_THRESHOLD,
     VALID_STAGES,
+    check_cookie_mutation,
     get_current_employer,
     require_csrf_safe_mutation,
     to_leaderboard_candidate,
@@ -88,12 +91,14 @@ def _attach_session_cookie(request: Request, response: Response, token: str) -> 
 
 @router.get("/api/auth/local")
 async def get_local_session(request: Request) -> dict[str, object]:
+    if get_settings().supabase_configured:
+        return {"authenticated": False, "mode": "supabase"}
     raw = extract_local_session_token(
         request.headers.get("authorization"),
         request.headers.get("cookie"),
     )
     payload = verify_local_session_token(raw) if raw else None
-    if not payload:
+    if not payload or payload["employer_id"] not in get_memory_store().employers:
         return {"authenticated": False, "mode": "local", "employer": None, "user": None}
     employer_obj = {
         "id": payload["employer_id"],
@@ -113,19 +118,10 @@ async def get_local_session(request: Request) -> dict[str, object]:
 async def post_local_auth(
     request: Request, body: LocalAuthRequest, response: Response
 ) -> Any:
-    store = get_memory_store()
-    if body.action == "password_reset":
-        ip = extract_client_ip(dict(request.headers))
-        rl = check_sliding_window_rate_limit(f"pwreset:{ip}", 3, 3600.0)
-        if not rl.allowed:
-            return JSONResponse(
-                {
-                    "detail": f"Too many password reset attempts. Retry in {rl.retry_after_seconds}s."
-                },
-                status_code=429,
-                headers={"Retry-After": str(rl.retry_after_seconds)},
-            )
-        return {"ok": True}
+    if get_settings().supabase_configured:
+        raise ApiHttpError(400, "Supabase authentication is active in this environment.")
+    # All actions here set or clear a browser cookie, including sign-in.
+    check_cookie_mutation(request)
 
     if body.action == "logout":
         active_token = extract_local_session_token(
@@ -154,6 +150,7 @@ async def post_local_auth(
                 headers={"Retry-After": str(rl.retry_after_seconds)},
             )
 
+    store = get_memory_store()
     if body.action == "demo":
         acc = store.accounts.get(DEMO_ACCOUNT_EMAIL)
         if not acc:
@@ -177,13 +174,12 @@ async def post_local_auth(
         return {
             "ok": True,
             "authenticated": True,
-            "token": token,
             "employer": employer_obj,
             "user": employer_obj,
         }
 
     email = (body.email or "").strip().lower()
-    password = body.password or ""
+    password = body.password.get_secret_value() if body.password else ""
     if not email or "@" not in email:
         raise ApiHttpError(400, "Enter a valid email address.")
     if len(password) < 6:
@@ -248,7 +244,6 @@ async def post_local_auth(
     return {
         "ok": True,
         "authenticated": True,
-        "token": token,
         "employer": employer_obj,
         "user": employer_obj,
     }
