@@ -33,7 +33,6 @@ from app.services.pdf_parser import (  # noqa: E402
     extract_resume_document,
 )
 from app.services.sandbox import SandboxValidationError, execute_candidate_code  # noqa: E402
-from app.services.sandbox_runner import execute_python_isolated  # noqa: E402
 from app.services.vector import (  # noqa: E402
     compute_final_score,
     compute_hybrid_match_score,
@@ -125,7 +124,9 @@ class PythonBackendCoreTests(unittest.TestCase):
         self.assertIn("Distributed Systems", extracted_docx.raw_text)
 
     def test_python_sandbox_real_execution_and_ast_safety(self) -> None:
-        runner_res = execute_python_isolated(
+        # Keep the runner's process-wide CPU limit off the test process.
+        runner_res = execute_candidate_code(
+            "python",
             "def add_tx(a: int, b: int) -> int:\n    return a + b\nprint(add_tx(19, 23))"
         )
         self.assertTrue(runner_res["syntax_valid"])
