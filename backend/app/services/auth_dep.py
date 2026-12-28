@@ -76,35 +76,47 @@ def _authenticate_from_supabase(authorization: str | None) -> AuthenticatedEmplo
 
     user_id = str(user.id)
     email = str(user.email or "")
-    meta = getattr(user, "user_metadata", None) or {}
-    company_name = str(meta.get("company_name") or (email.split("@")[0] if email else "Workspace")).strip()
-
-    emp_res = supabase.table("employers").select("*").eq("id", user_id).maybe_single().execute()
-    emp_data = getattr(emp_res, "data", None)
-    if not emp_data:
-        inserted = (
-            supabase.table("employers")
-            .insert(
-                {
-                    "id": user_id,
-                    "company_name": company_name,
-                    "email": email,
-                    "plan_tier": "free_pilot",
-                    "max_screenings": 15,
-                    "screenings_used": 0,
-                }
-            )
+    try:
+        memberships = (
+            supabase.table("employer_members")
+            .select("employer_id, role")
+            .eq("user_id", user_id)
+            .eq("status", "active")
+            .limit(2)
             .execute()
+        ).data
+        if not isinstance(memberships, list):
+            raise ApiHttpError(503, "Workspace membership unavailable.")
+        if len(memberships) > 1:
+            raise ApiHttpError(409, "Multiple active teams. Ask a workspace owner to remove the extra membership.")
+
+        workspace_id, role = user_id, "owner"
+        if memberships:
+            workspace_id = memberships[0].get("employer_id")
+            role = memberships[0].get("role")
+            if not workspace_id or role not in {"reviewer", "recruiter"}:
+                raise ApiHttpError(403, "Invalid workspace membership.")
+
+        # The auth.users trigger provisions the personal workspace on signup.
+        result = (
+            supabase.table("employers").select("*")
+            .eq("id", workspace_id).maybe_single().execute()
         )
-        emp_data = (inserted.data or [{}])[0]
+        emp_data = getattr(result, "data", None)
+    except ApiHttpError:
+        raise
+    except Exception:  # noqa: BLE001 - provider errors cannot select an owner workspace.
+        raise ApiHttpError(503, "Workspace membership unavailable.") from None
+    if not emp_data or str(emp_data.get("id")) != workspace_id:
+        raise ApiHttpError(403, "Workspace unavailable.")
 
     return AuthenticatedEmployer(
-        id=str(emp_data.get("id", user_id)),
+        id=workspace_id,
         actor_user_id=user_id,
         email=str(emp_data.get("email", email)),
         actor_email=email,
-        company_name=str(emp_data.get("company_name", company_name)),
-        role="owner",
+        company_name=str(emp_data.get("company_name") or "My Company"),
+        role=role,
         plan_tier=str(emp_data.get("plan_tier", "free_pilot")),
         max_screenings=int(emp_data.get("max_screenings", 15)),
         screenings_used=int(emp_data.get("screenings_used", 0)),

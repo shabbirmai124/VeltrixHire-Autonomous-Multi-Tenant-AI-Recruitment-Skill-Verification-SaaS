@@ -65,46 +65,32 @@ export async function authenticateEmployerFromSupabase(
   const user = userRes.user;
   const userId = user.id;
   const actorEmail = (user.email ?? "").trim().toLowerCase();
-  const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
-  const fallbackCompany = String(metadata.company_name || "My Company").trim();
-
-  let memberRow: {
-    id: string;
-    employer_id: string;
-    role: string;
-  } | null = null;
-
-  try {
-    const { data: mData } = await supabase
-      .from("employer_members")
-      .select("id, employer_id, user_id, email, role, status")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (mData) {
-      memberRow = mData;
-    } else if (actorEmail) {
-      const { data: eData } = await supabase
-        .from("employer_members")
-        .select("id, employer_id, user_id, email, role, status")
-        .eq("email", actorEmail)
-        .maybeSingle();
-      if (eData) {
-        memberRow = eData;
-        await supabase
-          .from("employer_members")
-          .update({ user_id: userId, status: "active" })
-          .eq("id", eData.id);
-      }
-    }
-  } catch {
-    memberRow = null;
+  // Only an accepted membership bound to this verified user can select a team.
+  const { data: members, error: membershipError } = await supabase
+    .from("employer_members")
+    .select("employer_id, role")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .limit(2);
+  if (membershipError || !Array.isArray(members)) {
+    throw new AuthHttpError(503, "Workspace membership unavailable.");
+  }
+  if (members.length > 1) {
+    throw new AuthHttpError(409, "Multiple active teams. Ask a workspace owner to remove the extra membership.");
   }
 
-  let workspaceId = memberRow ? String(memberRow.employer_id) : userId;
-  let role = (memberRow?.role || "owner") as "owner" | "recruiter" | "reviewer";
+  let workspaceId = userId;
+  let role: AuthenticatedEmployer["role"] = "owner";
+  if (members.length === 1) {
+    const member = members[0];
+    if (!member.employer_id || !["reviewer", "recruiter"].includes(member.role)) {
+      throw new AuthHttpError(403, "Invalid workspace membership.");
+    }
+    workspaceId = member.employer_id;
+    role = member.role;
+  }
 
-  const { data: empRow } = await supabase
+  const { data: row, error: workspaceError } = await supabase
     .from("employers")
     .select(
       "id, company_name, email, plan_tier, max_screenings, screenings_used, calendly_url"
@@ -112,27 +98,11 @@ export async function authenticateEmployerFromSupabase(
     .eq("id", workspaceId)
     .maybeSingle();
 
-  let row = empRow;
-  if (!row) {
-    const { data: inserted } = await supabase
-      .from("employers")
-      .insert({
-        id: userId,
-        company_name: fallbackCompany || "My Company",
-        email: actorEmail,
-        plan_tier: "free_pilot",
-        max_screenings: 15,
-        screenings_used: 0,
-      })
-      .select("*")
-      .single();
-    row = inserted;
-    workspaceId = userId;
-    role = "owner";
+  if (workspaceError) {
+    throw new AuthHttpError(503, "Workspace lookup unavailable.");
   }
-
-  if (!row) {
-    throw new AuthHttpError(500, "Could not resolve employer workspace.");
+  if (!row || row.id !== workspaceId) {
+    throw new AuthHttpError(403, "Workspace unavailable.");
   }
 
   return {
@@ -141,7 +111,7 @@ export async function authenticateEmployerFromSupabase(
     actor_email: actorEmail || String(row.email || ""),
     role,
     email: String(row.email || actorEmail),
-    company_name: String(row.company_name || fallbackCompany),
+    company_name: String(row.company_name || "My Company"),
     plan_tier: String(row.plan_tier || "free_pilot"),
     max_screenings: Number(row.max_screenings ?? 15),
     screenings_used: Number(row.screenings_used ?? 0),

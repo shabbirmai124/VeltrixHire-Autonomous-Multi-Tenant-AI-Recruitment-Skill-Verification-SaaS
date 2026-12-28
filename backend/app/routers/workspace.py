@@ -35,6 +35,7 @@ from app.models.schemas import (
     WorkspaceSettingsUpdateRequest,
 )
 from app.routers.jobs import _require_job_owner
+from app.services import team
 from app.services.auth_dep import (
     PASS_GATE_THRESHOLD,
     VALID_STAGES,
@@ -676,6 +677,7 @@ async def get_team_settings(
         "company_name": employer.company_name,
         "email": employer.email,
         "role": employer.role,
+        "can_delete_account": employer.role == "owner" and not get_settings().supabase_configured,
         "plan_tier": employer.plan_tier,
         "calendly_url": employer.calendly_url,
     }
@@ -687,11 +689,7 @@ async def update_team_settings(
     employer: AuthenticatedEmployer = Depends(require_csrf_safe_mutation),
 ):
     require_role(employer, "owner")
-    store = get_memory_store()
-    emp = store.employers.get(employer.id)
-    if not emp:
-        raise ApiHttpError(404, "Employer workspace not found.")
-
+    changes = {}
     if body.calendly_url is not None:
         if body.calendly_url.strip():
             safe = sanitize_external_url(body.calendly_url)
@@ -699,12 +697,23 @@ async def update_team_settings(
                 raise ApiHttpError(
                     400, "Default scheduling link must start with http:// or https://."
                 )
-            emp["calendly_url"] = safe
+            changes["calendly_url"] = safe
         else:
-            emp["calendly_url"] = None
+            changes["calendly_url"] = None
 
     if body.company_name is not None and body.company_name.strip():
-        emp["company_name"] = body.company_name.strip()
+        changes["company_name"] = body.company_name.strip()
+
+    store = get_memory_store()
+    if get_settings().supabase_configured:
+        if not changes:
+            return await get_team_settings(employer)
+        emp = team.update_profile(employer.id, changes)
+    else:
+        emp = store.employers.get(employer.id)
+        if not emp:
+            raise ApiHttpError(404, "Employer workspace not found.")
+        emp.update(changes)
 
     record_audit_event(
         store,
@@ -721,6 +730,7 @@ async def update_team_settings(
         "company_name": emp["company_name"],
         "email": emp["email"],
         "role": employer.role,
+        "can_delete_account": employer.role == "owner" and not get_settings().supabase_configured,
         "plan_tier": emp["plan_tier"],
         "calendly_url": emp.get("calendly_url"),
     }
@@ -730,6 +740,8 @@ async def update_team_settings(
 async def list_team_members(
     employer: AuthenticatedEmployer = Depends(get_current_employer),
 ):
+    if get_settings().supabase_configured:
+        return team.list_members(employer.id)
     return get_memory_store().team_members.get(employer.id, [])
 
 
@@ -744,6 +756,9 @@ async def invite_team_member(
         raise ApiHttpError(400, "Provide a valid teammate email address.")
     if email == employer.email.lower():
         raise ApiHttpError(400, "You are already the owner of this workspace.")
+
+    if get_settings().supabase_configured:
+        return team.invite(employer.id, email, body.role)
 
     store = get_memory_store()
     members = store.team_members.setdefault(employer.id, [])
@@ -781,6 +796,8 @@ async def update_team_member_role(
     require_role(employer, "owner")
     if body.role not in {"recruiter", "reviewer"}:
         raise ApiHttpError(400, "Role must be recruiter or reviewer.")
+    if get_settings().supabase_configured:
+        return team.change_member(employer.id, member_id, body.role)
     store = get_memory_store()
     members = store.team_members.get(employer.id, [])
     target = next((m for m in members if m["id"] == member_id), None)
@@ -806,6 +823,9 @@ async def remove_team_member(
     employer: AuthenticatedEmployer = Depends(require_csrf_safe_mutation),
 ):
     require_role(employer, "owner")
+    if get_settings().supabase_configured:
+        team.change_member(employer.id, member_id, None)
+        return Response(status_code=204)
     store = get_memory_store()
     members = store.team_members.get(employer.id, [])
     target = next((m for m in members if m["id"] == member_id), None)
@@ -832,6 +852,11 @@ async def delete_account(
     employer: AuthenticatedEmployer = Depends(require_csrf_safe_mutation),
 ) -> dict[str, object]:
     require_role(employer, "owner")
+    if get_settings().supabase_configured:
+        # Purging only the local store cannot confirm deletion of a cloud account.
+        raise ApiHttpError(
+            501, "Cloud account deletion is unavailable through FastAPI. Contact the administrator."
+        )
     store = get_memory_store()
     owned_job_ids = {
         j["id"] for j in store.jobs.values() if j["employer_id"] == employer.id

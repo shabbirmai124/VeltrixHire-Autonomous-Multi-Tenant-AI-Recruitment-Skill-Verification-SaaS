@@ -28,6 +28,7 @@ try:
         verify_local_session_token,
     )
     from app.main import app
+    from app.services import team
     from app.services.demo_data import DEMO_JOB_BACKEND_ID, DEMO_PENDING_ASSESSMENT_ID
     from app.services.store import reset_memory_store
 
@@ -214,15 +215,74 @@ class FastAPIIntegrationTests(unittest.TestCase):
             provider.auth.get_user.return_value = SimpleNamespace(
                 user=SimpleNamespace(id="employer-1", email="owner@example.test")
             )
-            table = provider.table.return_value
-            table.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value.data = {
-                "id": "employer-1"
-            }
+            table = Mock()
+            members = Mock()
+            provider.table.side_effect = {
+                "employer_members": members,
+                "employers": table,
+            }.__getitem__
+            query = members.select.return_value.eq.return_value.eq.return_value.limit.return_value
+            query.execute.return_value.data = []
+            profile = table.select.return_value.eq.return_value.maybe_single.return_value
+            profile.execute.return_value.data = {"id": "employer-1"}
             jobs = self.client.get("/api/v1/jobs", headers=auth)
             self.assertEqual(jobs.status_code, 200)
             self.assertEqual(jobs.json(), [])
             provider.auth.get_user.assert_called_with("test-access-token")
             table.select.return_value.eq.assert_called_once_with("id", "employer-1")
+
+            members.select.return_value.eq.assert_called_once_with("user_id", "employer-1")
+            members.select.return_value.eq.return_value.eq.assert_called_once_with(
+                "status", "active"
+            )
+
+            self.assertEqual(self.client.delete("/api/v1/account", headers=auth).status_code, 501)
+            membership = {"employer_id": "workspace-2", "role": "reviewer"}
+            query.execute.return_value.data = [membership]
+            profile.execute.return_value.data = {"id": "workspace-2"}
+            settings = self.client.get("/api/v1/team/settings", headers=auth)
+            self.assertEqual(settings.json()["role"], "reviewer")
+            self.assertEqual(settings.json()["id"], "workspace-2")
+            invite = {"email": "member@example.test", "role": "reviewer"}
+            for role in ("reviewer", "recruiter"):
+                membership["role"] = role
+                denied = self.client.post("/api/v1/team/invite", headers=auth, json=invite)
+                self.assertEqual(denied.status_code, 403)
+            membership["role"] = "owner"
+            self.assertEqual(self.client.get("/api/v1/jobs", headers=auth).status_code, 403)
+            query.execute.return_value.data = [membership, membership]
+            self.assertEqual(self.client.get("/api/v1/jobs", headers=auth).status_code, 409)
+            query.execute.side_effect = TimeoutError()
+            self.assertEqual(self.client.get("/api/v1/jobs", headers=auth).status_code, 503)
+
+    def test_team_changes_are_scoped_to_the_owners_workspace(self) -> None:
+        with patch("app.services.team.get_supabase_admin_client") as admin:
+            table = admin.return_value.table.return_value
+            stored = {
+                "id": "member-1",
+                "employer_id": "workspace-1",
+                "user_id": None,
+                "email": "person@example.test",
+                "role": "reviewer",
+                "status": "invited",
+                "created_at": "2026-01-01T00:00:00Z",
+            }
+            table.insert.return_value.execute.return_value.data = [stored]
+            invitation = team.invite("workspace-1", stored["email"], "reviewer")
+            self.assertEqual(invitation["status"], "invited")
+            self.assertNotIn("user_id", invitation)
+            admin.return_value.table.assert_called_with("employer_members")
+            for role in ("reviewer", None):
+                operation = table.update.return_value if role else table.delete.return_value
+                result = operation.eq.return_value.eq.return_value.execute.return_value
+                result.data = []
+                with self.assertRaises(ApiHttpError) as error:
+                    team.change_member("workspace-2", "member-1", role)
+                self.assertEqual(error.exception.status, 404)
+                operation.eq.assert_called_once_with("employer_id", "workspace-2")
+                operation.eq.return_value.eq.assert_called_once_with("id", "member-1")
+                result.data = [stored]
+                self.assertEqual(team.change_member("workspace-1", "member-1", role), invitation)
 
     def test_incomplete_provider_config_is_rejected(self) -> None:
         self.addCleanup(get_settings.cache_clear)

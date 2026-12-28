@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Loader2, Trash2, UserPlus } from "lucide-react";
+import { WorkspaceInvitations } from "@/components/WorkspaceInvitations";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import {
@@ -106,7 +107,7 @@ export default function TeamSettingsPage() {
       });
       setMembers((prev) => [...prev, added]);
       setInviteEmail("");
-      pushToast(`Invited ${added.email} as ${added.role}.`, "success");
+      pushToast(`Added ${added.email} to the roster as ${added.role}.`, "success");
     } catch (err) {
       pushToast(
         err instanceof ApiError ? err.detail : "Could not send invite.",
@@ -204,6 +205,8 @@ export default function TeamSettingsPage() {
         </p>
       </div>
 
+      {settings && isSupabaseConfigured() && <WorkspaceInvitations workspace={settings} />}
+
       {loading ? (
         <Skeleton className="h-48 w-full" />
       ) : !settings ? (
@@ -276,6 +279,13 @@ export default function TeamSettingsPage() {
             <h2 className="border-b border-slate-200 pb-3 text-sm font-semibold text-slate-950">
               Team members
             </h2>
+            {isOwner && (
+              <p className="text-xs leading-relaxed text-slate-600">
+                {isSupabaseConfigured()
+                  ? "Invitations appear here for teammates signed in with the verified email you enter. No email is sent."
+                  : "Local preview saves this roster in memory. Joining a team requires Supabase."}
+              </p>
+            )}
 
             {isOwner && (
               <form
@@ -370,7 +380,12 @@ export default function TeamSettingsPage() {
         </div>
       )}
 
-      {settings && isOwner && (
+      {settings && isOwner && settings.can_delete_account === false && (
+        <p className="text-sm text-slate-600">
+          Contact your administrator to delete this cloud workspace and its associated records.
+        </p>
+      )}
+      {settings && isOwner && settings.can_delete_account !== false && (
         <section className="rounded-lg border border-rose-200 bg-rose-50/50 p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">

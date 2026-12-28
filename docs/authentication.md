@@ -71,7 +71,40 @@ In standalone mode, [the Next.js route](../frontend/app/api/v1/%5B...path%5D/rou
 
 The [database schema](../supabase/schema.sql) creates employer profiles, defines workspace membership and enables row-level security. A privileged service-role client can bypass these policies. Server code must check workspace ownership and permissions before using it.
 
-**Role handling differs by server.** The Next.js Supabase resolver looks up `employer_members` by user ID or email. FastAPI currently resolves an employer by the verified user ID and gives that user the owner role for their own workspace. Its [jobs router](../backend/app/routers/jobs.py) filters the in-memory store by employer ID, including when Supabase verifies identity. Verify team membership and persistence separately before relying on the split deployment for shared workspaces.
+### Team access
+
+[Next.js](../frontend/lib/server/supabase-backend.ts) and [FastAPI](../backend/app/services/auth_dep.py) check for active membership by verified Supabase user ID on each protected request. The authenticated actor ID stays separate from the employer ID. A failed membership query stops the request. An email match alone cannot establish access.
+
+| Identity | Workspace and permissions |
+| --- | --- |
+| No active team membership | The user owns the personal workspace created by the signup trigger. |
+| Active recruiter | Can manage job postings and candidate stages for the linked team. |
+| Active reviewer | Can review candidates and add notes. Cannot edit jobs or move candidates between stages. |
+| Multiple active teams | The API returns `409`. A workspace owner or administrator must resolve conflicting memberships. |
+| Missing profile or unsupported team role | The API denies access with `403`. |
+
+1. A workspace owner opens [Team access](../frontend/app/dashboard/team/page.tsx) and enters the teammate's email and role. [FastAPI's roster service](../backend/app/services/team.py) and the standalone Next.js handlers store the invitation in `employer_members`. This creates an in-app invitation. It sends no email.
+2. The teammate signs in with a confirmed email and uses [Join team](../frontend/components/WorkspaceInvitations.tsx). Postgres checks the signed-in user, confirmed email and pending invitation together. Each user can join one team at a time.
+3. **Leave team** removes that membership and reopens the user's personal workspace. Joining again requires a new invitation. Owners can change roles or remove members. The next API request resolves current permissions.
+
+**Deployment order.** Apply the updated [schema](../supabase/schema.sql) to a test project before deploying the new app. It includes the profile trigger, membership checks, invitation functions and updated row-level policies. Existing projects should check the following read-only queries for multiple active teams, unsupported team roles and missing personal profiles. Resolve unexpected rows with the owners before switching versions.
+
+```sql
+select user_id, count(*) as active_teams
+from public.employer_members
+where status = 'active' and user_id is not null
+group by user_id having count(*) > 1;
+
+select id, employer_id, role from public.employer_members
+where status = 'active' and (role not in ('reviewer', 'recruiter') or user_id is null);
+
+select u.id from auth.users u
+left join public.employers e on e.id = u.id where e.id is null;
+```
+
+**Storage limits.** FastAPI persists cloud profiles and team membership in Supabase. The [jobs router](../backend/app/routers/jobs.py) still uses process memory, as do candidate records and local audit events. The split cloud deployment requires an administrator to delete a cloud account. FastAPI returns `501` for that request to avoid falsely reporting a completed deletion. Local demo invitations only update the in-memory roster.
+
+### Request results
 
 | Result | Meaning |
 | --- | --- |
@@ -91,11 +124,13 @@ Local sign-in and sign-out require a matching Origin host or the XMLHttpRequest 
 
 ## Verify the flow
 
-From the repository root, after installing dependencies, run the [frontend tests](../frontend/tests/auth-route.test.ts) and [FastAPI tests](../backend/tests/test_api_fastapi.py).
+From the repository root, after installing dependencies, run the [frontend tests](../frontend/tests/auth-route.test.ts) and [FastAPI tests](../backend/tests/test_api_fastapi.py). The [PostgreSQL test](../supabase/tests/workspace.test.mjs) runs the full schema twice using PGlite and pgvector with simulated Supabase identity and storage objects. It uses a temporary database and requires no provider credentials.
 
 ```bash
 npm run test --workspace=frontend
 (cd backend && python -m pytest -v)
+npm --prefix supabase/tests ci
+npm --prefix supabase/tests test
 ```
 
 For a local smoke test, start the app without Supabase. Run this in the browser console on its own origin. It uses the seeded workspace and prints only status codes. Expect `200`, `200`, `200` and `401`.

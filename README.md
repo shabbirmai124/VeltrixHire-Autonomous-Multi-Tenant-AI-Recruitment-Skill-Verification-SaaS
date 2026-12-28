@@ -41,7 +41,9 @@ VeltrixHire replaces brittle keyword-matching Applicant Tracking Systems (ATS) w
 
 Local signup and login use salted scrypt hashes and a seven-day signed `HttpOnly` cookie. Supabase users sign in through the browser SDK. Protected API calls send the Supabase access token as a bearer credential for server verification.
 
-**Upgrading a FastAPI client?** Keep the session cookie instead of reading `response.token`. Send `X-Requested-With: XMLHttpRequest` on local authentication POSTs and cookie-authenticated writes. See [the authentication guide](./docs/authentication.md) for the request sequence, credential handling, role differences and a runnable smoke test.
+Supabase users can accept invitations under **Team access** with a confirmed email. Both servers resolve the active team by user ID. Apply [the updated schema](./supabase/schema.sql) before deploying and review the [membership checks](./docs/authentication.md#team-access).
+
+**Upgrading a FastAPI client?** Keep the session cookie instead of reading `response.token`. Send `X-Requested-With: XMLHttpRequest` on local authentication POSTs and cookie-authenticated writes. See [the authentication guide](./docs/authentication.md) for the request sequence, credential handling, team permissions and a runnable smoke test.
 
 ---
 
@@ -341,6 +343,10 @@ npm test
 npm run test:python
 # Or with pytest inside backend/.venv:
 pytest -v
+
+# Test the schema and team permissions in a disposable PostgreSQL database
+npm --prefix supabase/tests ci
+npm --prefix supabase/tests test
 
 # Strict Next.js route typegen + TypeScript check + ESLint + Production Build
 npm run typecheck

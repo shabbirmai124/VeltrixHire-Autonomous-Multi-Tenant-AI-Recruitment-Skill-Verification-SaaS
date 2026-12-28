@@ -3498,11 +3498,13 @@ export async function handleListTeamMembers(
   );
 
   if (supabase) {
-    const { data: rows } = await supabase
+    const { data: rows, error } = await supabase
       .from("employer_members")
       .select("id, employer_id, email, role, status, created_at")
       .eq("employer_id", employer.id)
       .order("created_at", { ascending: true });
+
+    if (error) throw new HttpError(503, "Team service unavailable.");
 
     return (rows ?? []).map((r) => ({
       id: String(r.id),
@@ -3646,6 +3648,7 @@ export async function handleUpdateTeamMemberRole(
     const { data: updated, error } = await supabase
       .from("employer_members")
       .update({ role: nextRole })
+      .eq("employer_id", employer.id)
       .eq("id", memberId)
       .select("*")
       .single();
@@ -3705,7 +3708,9 @@ export async function handleRemoveTeamMember(
       throw new HttpError(404, "Workspace member not found.");
     }
 
-    await supabase.from("employer_members").delete().eq("id", memberId);
+    const { error } = await supabase.from("employer_members").delete()
+      .eq("employer_id", employer.id).eq("id", memberId).select("id").single();
+    if (error) throw new HttpError(503, "Could not confirm removal of the teammate.");
     return;
   }
 
