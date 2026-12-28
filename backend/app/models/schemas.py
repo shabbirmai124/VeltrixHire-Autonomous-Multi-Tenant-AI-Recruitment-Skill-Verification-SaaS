@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from typing import Literal
-from pydantic import BaseModel, Field
+
+from pydantic import BaseModel, Field, SecretStr
 
 ApplicationStage = Literal[
     "Applied", "Testing", "Completed", "Shortlisted", "Rejected"
@@ -117,6 +118,6 @@ class BillingUpgradeRequest(BaseModel):
 class LocalAuthRequest(BaseModel):
     action: Literal["login", "signup", "demo", "logout"]
     email: str | None = None
-    password: str | None = None
+    password: SecretStr | None = None
     company_name: str | None = None
     companyName: str | None = None

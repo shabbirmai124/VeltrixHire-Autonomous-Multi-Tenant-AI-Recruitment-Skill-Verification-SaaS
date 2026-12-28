@@ -152,10 +152,14 @@ export function verifyLocalSessionToken(
       Buffer.from(encoded, "base64url").toString("utf8")
     ) as LocalSessionPayload;
     const nowMs = Date.now();
-    if (!parsed.employer_id || !parsed.email || parsed.exp < nowMs) {
+    if (
+      !parsed.employer_id || !parsed.email || !parsed.jti ||
+      !Number.isSafeInteger(parsed.exp) ||
+      parsed.exp <= nowMs || parsed.exp > nowMs + SESSION_TTL_MS
+    ) {
       return null;
     }
-    if (parsed.jti && getRevokedTokenMap().has(parsed.jti)) {
+    if (getRevokedTokenMap().has(parsed.jti)) {
       return null;
     }
     if (getDeletedEmployerSet().has(parsed.employer_id)) {
@@ -172,9 +176,8 @@ export function revokeLocalSessionToken(
 ): boolean {
   const payload = verifyLocalSessionToken(token);
   if (!payload) return false;
-  const key = payload.jti || token!;
   pruneRevokedTokens();
-  getRevokedTokenMap().set(key, payload.exp);
+  getRevokedTokenMap().set(payload.jti, payload.exp);
   return true;
 }
 
@@ -189,7 +192,11 @@ export function extractCookieValue(
     if (idx === -1) continue;
     const key = pair.slice(0, idx).trim();
     if (key === cookieName) {
-      return decodeURIComponent(pair.slice(idx + 1).trim());
+      try {
+        return decodeURIComponent(pair.slice(idx + 1).trim());
+      } catch {
+        return null;
+      }
     }
   }
   return null;
@@ -199,9 +206,9 @@ export function extractLocalSessionToken(
   authHeader: string | null,
   cookieHeader?: string | null
 ): string | null {
-  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
-    const bearer = authHeader.slice(7).trim();
-    if (bearer) return bearer;
+  if (authHeader !== null) {
+    if (!authHeader.toLowerCase().startsWith("bearer ")) return null;
+    return authHeader.slice(7).trim() || null;
   }
   return extractCookieValue(cookieHeader, LOCAL_SESSION_COOKIE);
 }

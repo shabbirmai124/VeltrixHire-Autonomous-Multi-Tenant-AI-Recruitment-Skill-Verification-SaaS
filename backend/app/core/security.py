@@ -160,14 +160,20 @@ def verify_local_session_token(token: str) -> dict[str, Any] | None:
     except Exception:
         return None
     now = int(time.time())
-    if int(payload.get("exp", 0)) < now:
+    if not isinstance(payload, dict):
         return None
+    exp = payload.get("exp")
     jti = payload.get("jti")
-    emp_id = str(payload.get("employer_id", ""))
+    emp_id = payload.get("employer_id")
+    # FastAPI issues Unix seconds. Never accept a millisecond expiry as seconds.
+    if type(exp) is not int or not now < exp <= now + SESSION_TTL_SECONDS:
+        return None
+    if not isinstance(jti, str) or not jti or not isinstance(emp_id, str) or not emp_id:
+        return None
     with _REVOKED_LOCK:
-        if jti and jti in _REVOKED_TOKENS:
+        if jti in _REVOKED_TOKENS:
             return None
-        if emp_id and emp_id in _DELETED_EMPLOYERS:
+        if emp_id in _DELETED_EMPLOYERS:
             return None
     return payload
 
@@ -178,8 +184,8 @@ def revoke_local_session_token(token: str | None) -> bool:
     payload = verify_local_session_token(token)
     if not payload:
         return False
-    jti = str(payload.get("jti") or token)
-    exp = int(payload.get("exp", int(time.time()) + SESSION_TTL_SECONDS))
+    jti = payload["jti"]
+    exp = payload["exp"]
     now = int(time.time())
     with _REVOKED_LOCK:
         if len(_REVOKED_TOKENS) > 500:
@@ -202,13 +208,18 @@ def extract_cookie_value(cookie_header: str | None, name: str) -> str | None:
     return None
 
 
+def extract_bearer_token(auth_header: str | None) -> str | None:
+    if not auth_header or not auth_header.lower().startswith("bearer "):
+        return None
+    return auth_header[7:].strip() or None
+
+
 def extract_local_session_token(
     auth_header: str | None, cookie_header: str | None = None
 ) -> str | None:
-    if auth_header and auth_header.lower().startswith("bearer "):
-        bearer = auth_header.split(" ", 1)[1].strip()
-        if bearer:
-            return bearer
+    # An explicit credential must stand on its own, including when invalid.
+    if auth_header is not None:
+        return extract_bearer_token(auth_header)
     return extract_cookie_value(cookie_header, LOCAL_SESSION_COOKIE)
 
 
@@ -221,25 +232,26 @@ def require_role(employer: AuthenticatedEmployer, *allowed: str) -> None:
 
 
 def assert_cookie_mutation_safe(
-    auth_header: str | None,
     x_requested_with: str | None,
     origin: str | None,
     expected_host: str | None,
 ) -> None:
-    if auth_header and auth_header.lower().startswith("bearer "):
-        return
-    origin_matches = False
     clean_expected = (expected_host or "").split(",")[0].strip().lower()
     if origin:
         try:
-            origin_host = urlparse(origin).netloc.lower()
-        except Exception as exc:
+            parsed = urlparse(origin)
+            origin_host = parsed.netloc.lower()
+        except ValueError as exc:
             raise ApiHttpError(403, "Malformed Origin header.") from exc
-        if clean_expected and origin_host != clean_expected:
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not origin_host
+            or origin_host != clean_expected
+        ):
             raise ApiHttpError(403, "Cross-origin state-changing request rejected.")
-        origin_matches = bool(clean_expected and origin_host == clean_expected)
+        return
 
-    if (x_requested_with or "").lower() != "xmlhttprequest" and not origin_matches:
+    if (x_requested_with or "").lower() != "xmlhttprequest":
         raise ApiHttpError(
             403,
             "Missing X-Requested-With header or matching Origin for session mutation.",

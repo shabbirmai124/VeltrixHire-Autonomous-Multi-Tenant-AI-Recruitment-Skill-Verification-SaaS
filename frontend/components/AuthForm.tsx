@@ -46,7 +46,6 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
       });
       const payload = (await response.json().catch(() => ({}))) as {
         detail?: string;
-        token?: string;
       };
       if (!response.ok) {
         setErrorStatus(response.status);
@@ -102,7 +101,6 @@ export function AuthForm({ mode, supabaseConfigured }: AuthFormProps) {
         });
         const payload = (await response.json().catch(() => ({}))) as {
           detail?: string;
-          token?: string;
         };
         if (!response.ok) {
           setErrorStatus(response.status);

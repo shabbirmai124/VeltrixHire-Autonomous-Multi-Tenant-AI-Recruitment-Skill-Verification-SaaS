@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import io
+import os
 import sys
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
@@ -12,8 +15,20 @@ if str(BACKEND_ROOT) not in sys.path:
 
 try:
     from fastapi.testclient import TestClient
-    from app.core.security import ApiHttpError, AuthenticatedEmployer, require_role
+
+    from app.core.config import get_settings
+    from app.core.rate_limit import reset_rate_limits
+    from app.core.security import (
+        LOCAL_SESSION_COOKIE,
+        SESSION_TTL_SECONDS,
+        ApiHttpError,
+        AuthenticatedEmployer,
+        require_role,
+        sign_local_session_token,
+        verify_local_session_token,
+    )
     from app.main import app
+    from app.services import team
     from app.services.demo_data import DEMO_JOB_BACKEND_ID, DEMO_PENDING_ASSESSMENT_ID
     from app.services.store import reset_memory_store
 
@@ -38,8 +53,10 @@ def _build_minimal_docx(text: str) -> bytes:
 @unittest.skipUnless(FASTAPI_AVAILABLE, "FastAPI is not installed in minimal stdlib runtime")
 class FastAPIIntegrationTests(unittest.TestCase):
     def setUp(self) -> None:
+        reset_rate_limits()
         reset_memory_store()
         self.client = TestClient(app)
+        self.addCleanup(self.client.close)
 
     def test_health_and_demo_workspace(self) -> None:
         res = self.client.get("/health")
@@ -84,11 +101,214 @@ class FastAPIIntegrationTests(unittest.TestCase):
             require_role(reviewer, "owner", "recruiter")
         self.assertEqual(ctx.exception.status, 403)
 
+    def test_local_cookie_lifecycle(self) -> None:
+        path = "/api/auth/local"
+        headers = {"X-Requested-With": "XMLHttpRequest"}
+        credentials = {"email": "owner@example.test", "password": "sample-only-123"}
+        for action in ("signup", "login"):
+            with self.subTest(action=action):
+                res = self.client.post(
+                    path, json={"action": action, **credentials}, headers=headers
+                )
+                self.assertEqual(res.status_code, 200)
+                self.assertNotIn("token", res.json())
+                self.assertNotIn(credentials["password"], res.text)
+                self.assertIn("HttpOnly", res.headers["set-cookie"])
+                self.assertIn(f"Max-Age={SESSION_TTL_SECONDS}", res.headers["set-cookie"])
+                token = res.cookies[LOCAL_SESSION_COOKIE]
+                self.assertNotIn(token, res.text)
+                session = self.client.get(path)
+                self.assertTrue(session.json()["authenticated"])
+                self.assertEqual(session.headers["cache-control"], "no-store")
+                self.assertEqual(self.client.get("/api/v1/jobs").status_code, 200)
+
+                denied = self.client.post(path, json={"action": "logout"})
+                self.assertEqual(denied.status_code, 403)
+                logout = self.client.post(path, json={"action": "logout"}, headers=headers)
+                self.assertEqual(logout.status_code, 200)
+                self.assertNotIn(LOCAL_SESSION_COOKIE, self.client.cookies)
+                self.assertFalse(self.client.get(path).json()["authenticated"])
+                self.assertIsNone(verify_local_session_token(token))
+
+    def test_local_auth_request_guards(self) -> None:
+        path = "/api/auth/local"
+        self.assertEqual(self.client.post(path, json={"action": "demo"}).status_code, 403)
+        rejected = self.client.post(
+            path,
+            json={"action": "demo"},
+            headers={"Origin": "https://other.example", "X-Requested-With": "XMLHttpRequest"},
+        )
+        self.assertEqual(rejected.status_code, 403)
+        self.assertNotIn("set-cookie", rejected.headers)
+        malformed = self.client.post(
+            path,
+            json={"action": "login", "password": ["sensitive-input"]},
+            headers={"Origin": "http://testserver"},
+        )
+        self.assertEqual(malformed.status_code, 422)
+        self.assertNotIn("sensitive-input", malformed.text)
+        self.assertEqual(malformed.headers["cache-control"], "no-store")
+
+    def test_expiry_and_explicit_authorization(self) -> None:
+        path = "/api/auth/local"
+        res = self.client.post(
+            path, json={"action": "demo"}, headers={"Origin": "http://testserver"}
+        )
+        token = res.cookies[LOCAL_SESSION_COOKIE]
+        for invalid in ("Bearer invalid", "Bearer ", "Basic invalid"):
+            headers = {"Authorization": invalid}
+            self.assertEqual(self.client.get("/api/v1/jobs", headers=headers).status_code, 401)
+            self.assertFalse(self.client.get(path, headers=headers).json()["authenticated"])
+        self.client.cookies.clear()
+        auth = {"Authorization": f"Bearer {token}"}
+        self.assertEqual(self.client.get("/api/v1/jobs", headers=auth).status_code, 200)
+        expires = verify_local_session_token(token)["exp"]
+        # Next.js timestamps are in milliseconds. Simulate a signed token with that unit.
+        with patch("app.core.security.time.time", return_value=expires * 1000):
+            foreign_token = sign_local_session_token({"employer_id": "sample"})
+        self.assertIsNone(verify_local_session_token(foreign_token))
+        with patch("app.core.security.time.time", return_value=expires):
+            self.assertEqual(self.client.get("/api/v1/jobs", headers=auth).status_code, 401)
+
+    def test_supabase_mode_never_falls_back_to_a_local_session(self) -> None:
+        path = "/api/auth/local"
+        headers = {"X-Requested-With": "XMLHttpRequest"}
+        self.client.post(path, json={"action": "demo"}, headers=headers)
+        self.assertTrue(self.client.get(path).json()["authenticated"])
+        self.addCleanup(get_settings.cache_clear)
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "SUPABASE_URL": "https://project.example",
+                    "SUPABASE_SERVICE_ROLE_KEY": "unit-test",
+                },
+            ),
+            patch("app.services.auth_dep.get_supabase_admin_client") as admin,
+        ):
+            get_settings.cache_clear()
+            self.assertNotEqual(get_settings().local_session_secret, "unit-test")
+            self.assertEqual(
+                self.client.get(path).json(), {"authenticated": False, "mode": "supabase"}
+            )
+            self.assertEqual(
+                self.client.post(path, json={"action": "demo"}, headers=headers).status_code, 400
+            )
+            self.assertEqual(self.client.get("/api/v1/jobs").status_code, 401)
+            auth = {"Authorization": "Bearer test-access-token"}
+            admin.return_value = None
+            self.assertEqual(self.client.get("/api/v1/jobs", headers=auth).status_code, 503)
+            provider = Mock()
+            admin.return_value = provider
+
+            class InvalidSession(Exception):
+                status = 401
+
+            provider.auth.get_user.side_effect = InvalidSession("provider diagnostic")
+            rejected = self.client.get("/api/v1/jobs", headers=auth)
+            self.assertEqual(rejected.status_code, 401)
+            self.assertNotIn("provider diagnostic", rejected.text)
+            provider.auth.get_user.side_effect = TimeoutError("provider timeout")
+            self.assertEqual(self.client.get("/api/v1/jobs", headers=auth).status_code, 503)
+            provider.table.assert_not_called()
+            provider.auth.get_user.side_effect = None
+            provider.auth.get_user.return_value = SimpleNamespace(
+                user=SimpleNamespace(id="employer-1", email="owner@example.test")
+            )
+            table = Mock()
+            members = Mock()
+            provider.table.side_effect = {
+                "employer_members": members,
+                "employers": table,
+            }.__getitem__
+            query = members.select.return_value.eq.return_value.eq.return_value.limit.return_value
+            query.execute.return_value.data = []
+            profile = table.select.return_value.eq.return_value.maybe_single.return_value
+            profile.execute.return_value.data = {"id": "employer-1"}
+            jobs = self.client.get("/api/v1/jobs", headers=auth)
+            self.assertEqual(jobs.status_code, 200)
+            self.assertEqual(jobs.json(), [])
+            provider.auth.get_user.assert_called_with("test-access-token")
+            table.select.return_value.eq.assert_called_once_with("id", "employer-1")
+
+            members.select.return_value.eq.assert_called_once_with("user_id", "employer-1")
+            members.select.return_value.eq.return_value.eq.assert_called_once_with(
+                "status", "active"
+            )
+
+            self.assertEqual(self.client.delete("/api/v1/account", headers=auth).status_code, 501)
+            membership = {"employer_id": "workspace-2", "role": "reviewer"}
+            query.execute.return_value.data = [membership]
+            profile.execute.return_value.data = {"id": "workspace-2"}
+            settings = self.client.get("/api/v1/team/settings", headers=auth)
+            self.assertEqual(settings.json()["role"], "reviewer")
+            self.assertEqual(settings.json()["id"], "workspace-2")
+            invite = {"email": "member@example.test", "role": "reviewer"}
+            for role in ("reviewer", "recruiter"):
+                membership["role"] = role
+                denied = self.client.post("/api/v1/team/invite", headers=auth, json=invite)
+                self.assertEqual(denied.status_code, 403)
+            membership["role"] = "owner"
+            self.assertEqual(self.client.get("/api/v1/jobs", headers=auth).status_code, 403)
+            query.execute.return_value.data = [membership, membership]
+            self.assertEqual(self.client.get("/api/v1/jobs", headers=auth).status_code, 409)
+            query.execute.side_effect = TimeoutError()
+            self.assertEqual(self.client.get("/api/v1/jobs", headers=auth).status_code, 503)
+
+    def test_team_changes_are_scoped_to_the_owners_workspace(self) -> None:
+        with patch("app.services.team.get_supabase_admin_client") as admin:
+            table = admin.return_value.table.return_value
+            stored = {
+                "id": "member-1",
+                "employer_id": "workspace-1",
+                "user_id": None,
+                "email": "person@example.test",
+                "role": "reviewer",
+                "status": "invited",
+                "created_at": "2026-01-01T00:00:00Z",
+            }
+            table.insert.return_value.execute.return_value.data = [stored]
+            invitation = team.invite("workspace-1", stored["email"], "reviewer")
+            self.assertEqual(invitation["status"], "invited")
+            self.assertNotIn("user_id", invitation)
+            admin.return_value.table.assert_called_with("employer_members")
+            for role in ("reviewer", None):
+                operation = table.update.return_value if role else table.delete.return_value
+                result = operation.eq.return_value.eq.return_value.execute.return_value
+                result.data = []
+                with self.assertRaises(ApiHttpError) as error:
+                    team.change_member("workspace-2", "member-1", role)
+                self.assertEqual(error.exception.status, 404)
+                operation.eq.assert_called_once_with("employer_id", "workspace-2")
+                operation.eq.return_value.eq.assert_called_once_with("id", "member-1")
+                result.data = [stored]
+                self.assertEqual(team.change_member("workspace-1", "member-1", role), invitation)
+
+    def test_incomplete_provider_config_is_rejected(self) -> None:
+        self.addCleanup(get_settings.cache_clear)
+        for url, key in (("https://project.example", ""), ("", "unit-test")):
+            with patch.dict(
+                os.environ,
+                {
+                    "SUPABASE_URL": url,
+                    "NEXT_PUBLIC_SUPABASE_URL": "",
+                    "SUPABASE_SERVICE_ROLE_KEY": key,
+                },
+            ):
+                get_settings.cache_clear()
+                with self.assertRaisesRegex(RuntimeError, "SUPABASE_URL"):
+                    get_settings()
+
     def test_auth_csrf_jobs_candidates_audit_and_live_python_assessment(self) -> None:
-        login = self.client.post("/api/auth/local", json={"action": "demo"})
+        login = self.client.post(
+            "/api/auth/local",
+            json={"action": "demo"},
+            headers={"X-Requested-With": "XMLHttpRequest"},
+        )
         self.assertEqual(login.status_code, 200)
         self.assertTrue(login.json()["authenticated"])
-        self.assertIn("token", login.json())
+        self.assertNotIn("token", login.json())
+        self.assertIn(LOCAL_SESSION_COOKIE, login.cookies)
 
         # Cookie mutation without X-Requested-With / Origin must return 403
         csrf_fail = self.client.post(

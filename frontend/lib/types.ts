@@ -200,6 +200,7 @@ export interface TeamMember {
 }
 
 export interface WorkspaceSettings {
+  can_delete_account?: boolean;
   id: string;
   company_name: string;
   email: string;

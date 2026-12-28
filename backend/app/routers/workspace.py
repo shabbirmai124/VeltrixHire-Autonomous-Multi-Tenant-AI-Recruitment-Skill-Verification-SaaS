@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
+
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.rate_limit import check_sliding_window_rate_limit, extract_client_ip
 from app.core.security import (
-    ApiHttpError,
-    AuthenticatedEmployer,
     LOCAL_SESSION_COOKIE,
     SESSION_TTL_SECONDS,
+    ApiHttpError,
+    AuthenticatedEmployer,
     escape_csv_cell,
     extract_local_session_token,
     hash_local_password,
@@ -33,9 +35,11 @@ from app.models.schemas import (
     WorkspaceSettingsUpdateRequest,
 )
 from app.routers.jobs import _require_job_owner
+from app.services import team
 from app.services.auth_dep import (
     PASS_GATE_THRESHOLD,
     VALID_STAGES,
+    check_cookie_mutation,
     get_current_employer,
     require_csrf_safe_mutation,
     to_leaderboard_candidate,
@@ -88,12 +92,14 @@ def _attach_session_cookie(request: Request, response: Response, token: str) -> 
 
 @router.get("/api/auth/local")
 async def get_local_session(request: Request) -> dict[str, object]:
+    if get_settings().supabase_configured:
+        return {"authenticated": False, "mode": "supabase"}
     raw = extract_local_session_token(
         request.headers.get("authorization"),
         request.headers.get("cookie"),
     )
     payload = verify_local_session_token(raw) if raw else None
-    if not payload:
+    if not payload or payload["employer_id"] not in get_memory_store().employers:
         return {"authenticated": False, "mode": "local", "employer": None, "user": None}
     employer_obj = {
         "id": payload["employer_id"],
@@ -113,19 +119,10 @@ async def get_local_session(request: Request) -> dict[str, object]:
 async def post_local_auth(
     request: Request, body: LocalAuthRequest, response: Response
 ) -> Any:
-    store = get_memory_store()
-    if body.action == "password_reset":
-        ip = extract_client_ip(dict(request.headers))
-        rl = check_sliding_window_rate_limit(f"pwreset:{ip}", 3, 3600.0)
-        if not rl.allowed:
-            return JSONResponse(
-                {
-                    "detail": f"Too many password reset attempts. Retry in {rl.retry_after_seconds}s."
-                },
-                status_code=429,
-                headers={"Retry-After": str(rl.retry_after_seconds)},
-            )
-        return {"ok": True}
+    if get_settings().supabase_configured:
+        raise ApiHttpError(400, "Supabase authentication is active in this environment.")
+    # All actions here set or clear a browser cookie, including sign-in.
+    check_cookie_mutation(request)
 
     if body.action == "logout":
         active_token = extract_local_session_token(
@@ -154,6 +151,7 @@ async def post_local_auth(
                 headers={"Retry-After": str(rl.retry_after_seconds)},
             )
 
+    store = get_memory_store()
     if body.action == "demo":
         acc = store.accounts.get(DEMO_ACCOUNT_EMAIL)
         if not acc:
@@ -177,13 +175,12 @@ async def post_local_auth(
         return {
             "ok": True,
             "authenticated": True,
-            "token": token,
             "employer": employer_obj,
             "user": employer_obj,
         }
 
     email = (body.email or "").strip().lower()
-    password = body.password or ""
+    password = body.password.get_secret_value() if body.password else ""
     if not email or "@" not in email:
         raise ApiHttpError(400, "Enter a valid email address.")
     if len(password) < 6:
@@ -248,7 +245,6 @@ async def post_local_auth(
     return {
         "ok": True,
         "authenticated": True,
-        "token": token,
         "employer": employer_obj,
         "user": employer_obj,
     }
@@ -681,6 +677,7 @@ async def get_team_settings(
         "company_name": employer.company_name,
         "email": employer.email,
         "role": employer.role,
+        "can_delete_account": employer.role == "owner" and not get_settings().supabase_configured,
         "plan_tier": employer.plan_tier,
         "calendly_url": employer.calendly_url,
     }
@@ -692,11 +689,7 @@ async def update_team_settings(
     employer: AuthenticatedEmployer = Depends(require_csrf_safe_mutation),
 ):
     require_role(employer, "owner")
-    store = get_memory_store()
-    emp = store.employers.get(employer.id)
-    if not emp:
-        raise ApiHttpError(404, "Employer workspace not found.")
-
+    changes = {}
     if body.calendly_url is not None:
         if body.calendly_url.strip():
             safe = sanitize_external_url(body.calendly_url)
@@ -704,12 +697,23 @@ async def update_team_settings(
                 raise ApiHttpError(
                     400, "Default scheduling link must start with http:// or https://."
                 )
-            emp["calendly_url"] = safe
+            changes["calendly_url"] = safe
         else:
-            emp["calendly_url"] = None
+            changes["calendly_url"] = None
 
     if body.company_name is not None and body.company_name.strip():
-        emp["company_name"] = body.company_name.strip()
+        changes["company_name"] = body.company_name.strip()
+
+    store = get_memory_store()
+    if get_settings().supabase_configured:
+        if not changes:
+            return await get_team_settings(employer)
+        emp = team.update_profile(employer.id, changes)
+    else:
+        emp = store.employers.get(employer.id)
+        if not emp:
+            raise ApiHttpError(404, "Employer workspace not found.")
+        emp.update(changes)
 
     record_audit_event(
         store,
@@ -726,6 +730,7 @@ async def update_team_settings(
         "company_name": emp["company_name"],
         "email": emp["email"],
         "role": employer.role,
+        "can_delete_account": employer.role == "owner" and not get_settings().supabase_configured,
         "plan_tier": emp["plan_tier"],
         "calendly_url": emp.get("calendly_url"),
     }
@@ -735,6 +740,8 @@ async def update_team_settings(
 async def list_team_members(
     employer: AuthenticatedEmployer = Depends(get_current_employer),
 ):
+    if get_settings().supabase_configured:
+        return team.list_members(employer.id)
     return get_memory_store().team_members.get(employer.id, [])
 
 
@@ -749,6 +756,9 @@ async def invite_team_member(
         raise ApiHttpError(400, "Provide a valid teammate email address.")
     if email == employer.email.lower():
         raise ApiHttpError(400, "You are already the owner of this workspace.")
+
+    if get_settings().supabase_configured:
+        return team.invite(employer.id, email, body.role)
 
     store = get_memory_store()
     members = store.team_members.setdefault(employer.id, [])
@@ -786,6 +796,8 @@ async def update_team_member_role(
     require_role(employer, "owner")
     if body.role not in {"recruiter", "reviewer"}:
         raise ApiHttpError(400, "Role must be recruiter or reviewer.")
+    if get_settings().supabase_configured:
+        return team.change_member(employer.id, member_id, body.role)
     store = get_memory_store()
     members = store.team_members.get(employer.id, [])
     target = next((m for m in members if m["id"] == member_id), None)
@@ -811,6 +823,9 @@ async def remove_team_member(
     employer: AuthenticatedEmployer = Depends(require_csrf_safe_mutation),
 ):
     require_role(employer, "owner")
+    if get_settings().supabase_configured:
+        team.change_member(employer.id, member_id, None)
+        return Response(status_code=204)
     store = get_memory_store()
     members = store.team_members.get(employer.id, [])
     target = next((m for m in members if m["id"] == member_id), None)
@@ -837,6 +852,11 @@ async def delete_account(
     employer: AuthenticatedEmployer = Depends(require_csrf_safe_mutation),
 ) -> dict[str, object]:
     require_role(employer, "owner")
+    if get_settings().supabase_configured:
+        # Purging only the local store cannot confirm deletion of a cloud account.
+        raise ApiHttpError(
+            501, "Cloud account deletion is unavailable through FastAPI. Contact the administrator."
+        )
     store = get_memory_store()
     owned_job_ids = {
         j["id"] for j in store.jobs.values() if j["employer_id"] == employer.id

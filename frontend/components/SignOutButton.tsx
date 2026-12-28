@@ -1,25 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ui/ToastProvider";
 import { LogOut, Loader2 } from "lucide-react";
 import { clearLegacyLocalTokenStorage } from "@/lib/api";
 import { isSupabaseConfigured } from "@/lib/config";
 import { createClient } from "@/lib/supabase/client";
 
 export function SignOutButton() {
-  const router = useRouter();
+  const { pushToast } = useToast();
   const [loading, setLoading] = useState(false);
 
   async function handleSignOut() {
+    if (loading) return;
     setLoading(true);
     try {
       clearLegacyLocalTokenStorage();
       if (isSupabaseConfigured()) {
         const supabase = createClient();
-        await supabase.auth.signOut();
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
       } else {
-        await fetch("/api/auth/local", {
+        const response = await fetch("/api/auth/local", {
           method: "POST",
           credentials: "include",
           headers: {
@@ -28,10 +30,14 @@ export function SignOutButton() {
           },
           body: JSON.stringify({ action: "logout" }),
         });
+        if (!response.ok || !(await response.json()).ok) {
+          throw new Error("Logout was not confirmed.");
+        }
       }
-      router.push("/login");
-      router.refresh();
-    } finally {
+      // Discard cached dashboard state only after the server confirms sign-out.
+      window.location.replace("/login");
+    } catch {
+      pushToast("Sign-out could not be confirmed. Please try again.", "error");
       setLoading(false);
     }
   }
@@ -48,7 +54,7 @@ export function SignOutButton() {
       ) : (
         <LogOut className="h-3.5 w-3.5" />
       )}
-      Sign out
+      {loading ? "Signing out…" : "Sign out"}
     </button>
   );
 }

@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { pythonRequestHeaders } from "@/lib/server/python-headers";
+import { isSupabaseConfigured } from "@/lib/config";
 import {
   extractLocalSessionToken,
   hashLocalPassword,
@@ -14,7 +16,7 @@ import {
   extractClientIp,
 } from "@/lib/server/rate-limit";
 import { DEMO_ACCOUNT_EMAIL, getMemoryStore } from "@/lib/server/store";
-import { getSupabaseAdminClient } from "@/lib/server/supabase-backend";
+import { getSupabaseServerConfig } from "@/lib/server/supabase-backend";
 
 const COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
@@ -120,29 +122,16 @@ async function proxyToPythonAuth(
     return null;
   }
 
-  const forwardHeaders = new Headers();
-  for (const name of [
-    "authorization",
-    "cookie",
-    "content-type",
-    "x-requested-with",
-    "origin",
-    "x-forwarded-host",
-    "host",
-  ]) {
-    const val = req.headers.get(name);
-    if (val) forwardHeaders.set(name, val);
-  }
-
   const upstream = await fetch(`${baseUrl}/api/auth/local`, {
     method: req.method,
-    headers: forwardHeaders,
+    headers: pythonRequestHeaders(req.headers),
+    redirect: "error",
     body: req.method === "GET" ? undefined : rawBody,
     cache: "no-store",
   });
 
   const respHeaders = new Headers();
-  for (const h of ["content-type", "set-cookie"]) {
+  for (const h of ["content-type", "set-cookie", "retry-after"]) {
     const val = upstream.headers.get(h);
     if (val) respHeaders.set(h, val);
   }
@@ -150,8 +139,8 @@ async function proxyToPythonAuth(
   return new NextResponse(buf, { status: upstream.status, headers: respHeaders });
 }
 
-export async function GET(req: NextRequest) {
-  if (getSupabaseAdminClient()) {
+async function readSession(req: NextRequest) {
+  if (isSupabaseConfigured() || getSupabaseServerConfig()) {
     return NextResponse.json({ authenticated: false, mode: "supabase" });
   }
   const proxied = await proxyToPythonAuth(req);
@@ -176,7 +165,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-export async function POST(req: NextRequest) {
+async function changeSession(req: NextRequest) {
   const csrfFailure = assertLocalAuthCsrf(req);
   if (csrfFailure) return csrfFailure;
 
@@ -193,7 +182,15 @@ export async function POST(req: NextRequest) {
   } catch {
     body = {};
   }
-  const action = (body.action ?? "").trim();
+  if (
+    !body || typeof body.action !== "string" ||
+    (body.email != null && typeof body.email !== "string") ||
+    (body.password != null && typeof body.password !== "string") ||
+    (body.companyName != null && typeof body.companyName !== "string")
+  ) {
+    return NextResponse.json({ detail: "Invalid authentication request." }, { status: 400 });
+  }
+  const action = body.action.trim();
 
   if (action === "password_reset") {
     const ip = extractClientIp(req.headers);
@@ -212,7 +209,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  if (getSupabaseAdminClient()) {
+  if (isSupabaseConfigured() || getSupabaseServerConfig()) {
     return NextResponse.json(
       { detail: "Supabase authentication is active in this environment." },
       { status: 400 }
@@ -393,4 +390,17 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ detail: "Unsupported auth action." }, { status: 400 });
+}
+
+function preventCaching(response: NextResponse) {
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+export async function GET(req: NextRequest) {
+  return preventCaching(await readSession(req));
+}
+
+export async function POST(req: NextRequest) {
+  return preventCaching(await changeSession(req));
 }

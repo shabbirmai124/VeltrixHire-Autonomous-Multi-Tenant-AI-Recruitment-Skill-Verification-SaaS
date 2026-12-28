@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { pythonRequestHeaders } from "@/lib/server/python-headers";
 import {
   handleAddNote,
   handleAnalyticsOverview,
@@ -156,24 +157,10 @@ async function maybeProxyToPythonBackend(
     targetUrl.searchParams.append(key, value);
   });
 
-  const forwardHeaders = new Headers();
-  const passthroughHeaders = [
-    "authorization",
-    "cookie",
-    "content-type",
-    "x-requested-with",
-    "origin",
-    "x-forwarded-host",
-    "host",
-  ];
-  for (const name of passthroughHeaders) {
-    const val = req.headers.get(name);
-    if (val) forwardHeaders.set(name, val);
-  }
-
   const init: RequestInit = {
     method: req.method,
-    headers: forwardHeaders,
+    headers: pythonRequestHeaders(req.headers),
+    redirect: "error",
     cache: "no-store",
   };
   if (req.method !== "GET" && req.method !== "HEAD") {

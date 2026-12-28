@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import logging
 import uuid
+
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -49,6 +52,8 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
         response = await call_next(request)
+        if request.url.path == "/api/auth/local":
+            response.headers["Cache-Control"] = "no-store"
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault(
             "Referrer-Policy", "strict-origin-when-cross-origin"
@@ -69,6 +74,13 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
     )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(request: Request, exc: RequestValidationError):
+        # Validation details can include raw input, even the entire login body.
+        if request.url.path == "/api/auth/local":
+            return JSONResponse({"detail": "Invalid authentication request."}, status_code=422)
+        return await request_validation_exception_handler(request, exc)
 
     @app.exception_handler(ApiHttpError)
     async def api_http_error_handler(_request: Request, exc: ApiHttpError):

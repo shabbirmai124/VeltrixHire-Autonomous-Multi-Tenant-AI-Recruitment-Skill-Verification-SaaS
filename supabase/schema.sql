@@ -232,7 +232,7 @@ create trigger trg_assessments_updated_at
     before update on public.assessments
     for each row execute function public.set_updated_at();
 
--- 11. Auto-create employer workspace row on Supabase Auth signup (unless invited member)
+-- 11. Create a personal workspace for every Supabase Auth signup
 create or replace function public.handle_new_employer()
 returns trigger
 language plpgsql
@@ -265,7 +265,37 @@ create trigger on_auth_user_created
     after insert on auth.users
     for each row execute function public.handle_new_employer();
 
--- 12. Semantic Vector Similarity RPC (Cosine Similarity in pgvector)
+-- 12. Helper for Workspace Membership Check
+create or replace function public.is_workspace_member(target_employer_id uuid)
+returns boolean
+language sql
+stable
+security definer set search_path = public
+as $$
+    select target_employer_id = auth.uid()
+        or exists (
+            select 1
+            from public.employer_members m
+            where m.employer_id = target_employer_id
+              and m.user_id = auth.uid()
+              and m.status = 'active'
+              and m.role in ('recruiter', 'reviewer')
+        );
+$$;
+
+-- Recruiters can edit jobs and stages. Reviewers retain read access and notes.
+create or replace function public.can_edit_workspace(target_employer_id uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+    select target_employer_id = auth.uid() or exists (
+        select 1 from public.employer_members m
+        where m.employer_id = target_employer_id and m.user_id = auth.uid()
+          and m.status = 'active' and m.role = 'recruiter'
+    );
+$$;
+
+-- 13. Semantic Vector Similarity RPC (Cosine Similarity in pgvector)
 create or replace function public.match_applications_for_job(
     target_job_id uuid,
     query_embedding vector(768),
@@ -305,23 +335,6 @@ as $$
     limit least(greatest(coalesce(match_limit, 25), 1), 50);
 $$;
 
--- 13. Helper for Workspace Membership Check
-create or replace function public.is_workspace_member(target_employer_id uuid)
-returns boolean
-language sql
-stable
-security definer set search_path = public
-as $$
-    select target_employer_id = auth.uid()
-        or exists (
-            select 1
-            from public.employer_members m
-            where m.employer_id = target_employer_id
-              and m.user_id = auth.uid()
-              and m.status = 'active'
-        );
-$$;
-
 -- 14. Row Level Security (Multi-Tenant Isolation)
 alter table public.employers enable row level security;
 alter table public.employer_members enable row level security;
@@ -353,7 +366,10 @@ drop policy if exists "Owners manage workspace roster" on public.employer_member
 create policy "Owners manage workspace roster"
     on public.employer_members for all
     using (auth.uid() = employer_id)
-    with check (auth.uid() = employer_id);
+    with check (
+        auth.uid() = employer_id and user_id is null
+        and status = 'invited' and role in ('recruiter', 'reviewer')
+    );
 
 drop policy if exists "Public can view active jobs" on public.jobs;
 create policy "Public can view active jobs"
@@ -363,13 +379,13 @@ create policy "Public can view active jobs"
 drop policy if exists "Employers can insert own jobs" on public.jobs;
 create policy "Employers can insert own jobs"
     on public.jobs for insert
-    with check (public.is_workspace_member(employer_id));
+    with check (public.can_edit_workspace(employer_id));
 
 drop policy if exists "Employers can update own jobs" on public.jobs;
 create policy "Employers can update own jobs"
     on public.jobs for update
-    using (public.is_workspace_member(employer_id))
-    with check (public.is_workspace_member(employer_id));
+    using (public.can_edit_workspace(employer_id))
+    with check (public.can_edit_workspace(employer_id));
 
 drop policy if exists "Employers can delete own jobs" on public.jobs;
 create policy "Employers can delete own jobs"
@@ -394,7 +410,7 @@ create policy "Employers can update applications for own jobs"
         exists (
             select 1 from public.jobs j
             where j.id = applications.job_id
-              and public.is_workspace_member(j.employer_id)
+              and public.can_edit_workspace(j.employer_id)
         )
     );
 
@@ -450,3 +466,62 @@ create policy "Workspace members insert audit logs"
 insert into storage.buckets (id, name, public)
 values ('resumes', 'resumes', false)
 on conflict (id) do nothing;
+
+-- 16. A verified user decides whether to join. No service keys reach the browser.
+create or replace function public.workspace_invitations()
+returns table (id uuid, company_name text, owner_email text, role text)
+language sql stable security definer set search_path = ''
+as $$
+    select m.id, e.company_name, e.email, m.role
+    from public.employer_members m
+    join public.employers e on e.id = m.employer_id
+    join auth.users u on u.id = auth.uid()
+    where u.email_confirmed_at is not null and lower(u.email) = lower(m.email)
+      and m.user_id is null and m.status = 'invited' and m.employer_id <> u.id
+      and m.role in ('recruiter', 'reviewer')
+    order by m.created_at desc;
+$$;
+
+create or replace function public.accept_workspace_invitation(invitation_id uuid)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+declare
+    actor uuid := auth.uid();
+begin
+    if actor is null then return false; end if;
+    -- Serialize simultaneous accept requests for one person across tabs.
+    perform pg_advisory_xact_lock(hashtextextended(actor::text, 0));
+    if exists (
+        select 1 from public.employer_members where user_id = actor and status = 'active'
+    ) then return false; end if;
+
+    update public.employer_members m
+    set user_id = actor, status = 'active'
+    from auth.users u
+    where m.id = invitation_id and m.user_id is null and m.status = 'invited'
+      and m.role in ('recruiter', 'reviewer') and m.employer_id <> actor
+      and u.id = actor and u.email_confirmed_at is not null
+      and lower(u.email) = lower(m.email);
+    return found;
+end;
+$$;
+
+create or replace function public.leave_workspace(workspace_id uuid)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+begin
+    delete from public.employer_members
+    where user_id = auth.uid() and employer_id = workspace_id
+      and status = 'active' and role in ('recruiter', 'reviewer');
+    return found;
+end;
+$$;
+
+revoke all on function public.workspace_invitations() from public, anon;
+revoke all on function public.accept_workspace_invitation(uuid) from public, anon;
+revoke all on function public.leave_workspace(uuid) from public, anon;
+grant execute on function public.workspace_invitations() to authenticated;
+grant execute on function public.accept_workspace_invitation(uuid) to authenticated;
+grant execute on function public.leave_workspace(uuid) to authenticated;
