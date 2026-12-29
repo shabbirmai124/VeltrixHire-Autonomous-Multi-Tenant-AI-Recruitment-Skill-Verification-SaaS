@@ -1,6 +1,7 @@
 {
   "name": "veltrixhire",
   "version": "0.3.0",
+  "license": "UNLICENSED",
   "private": true,
   "workspaces": [
     "frontend"

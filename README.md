@@ -401,6 +401,14 @@ Both **`CI / Backend (FastAPI + pytest)`** and **`CI / Frontend (Next.js + TypeS
 
 ---
 
+## License
+
+Copyright © 2026 **Md Shabbir Mia**. **All Rights Reserved.**
+
+This repository and software are proprietary. You may not use, copy, modify, distribute, sublicense, or deploy this software without prior explicit written permission from the copyright holder. See [`LICENSE`](./LICENSE) for full terms.
+
+---
+
 ## Author
 
 **Md Shabbir Mia**
