@@ -21,8 +21,11 @@ class Settings:
     supabase_storage_bucket: str
     gemini_api_key: str
     gemini_flash_model: str
+    gemini_reasoning_model: str
     gemini_embedding_model: str
     embedding_dimensions: int
+    ai_request_timeout_seconds: float
+    ai_max_retries: int
     e2b_api_key: str
     resend_api_key: str
     resend_from_email: str
@@ -55,11 +58,25 @@ class Settings:
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    dims_raw = os.getenv("EMBEDDING_DIMENSIONS", "768").strip() or "768"
+    dims_raw = (
+        os.getenv("AI_EMBEDDING_DIMENSIONS")
+        or os.getenv("EMBEDDING_DIMENSIONS")
+        or "768"
+    ).strip() or "768"
     try:
         dims = int(dims_raw)
     except ValueError:
         dims = 768
+
+    try:
+        timeout_sec = max(1.0, float(os.getenv("AI_REQUEST_TIMEOUT_SECONDS", "20")))
+    except ValueError:
+        timeout_sec = 20.0
+
+    try:
+        max_retries = max(0, min(3, int(os.getenv("AI_MAX_RETRIES", "1"))))
+    except ValueError:
+        max_retries = 1
 
     environment = os.getenv("ENVIRONMENT", "development").strip() or "development"
     supabase_service_role_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
@@ -68,14 +85,27 @@ def get_settings() -> Settings:
     if environment.lower() == "production" and not supabase_service_role_key:
         if len(configured_session_secret) < 32:
             raise RuntimeError(
-                "ENVIRONMENT=production requires LOCAL_SESSION_SECRET (min 32 characters) or SUPABASE_SERVICE_ROLE_KEY."
+                "ENVIRONMENT=production requires LOCAL_SESSION_SECRET (min 32 characters) when running without Supabase Auth."
             )
 
-    local_session_secret = (
-        configured_session_secret
-        or supabase_service_role_key
-        or _EPHEMERAL_SESSION_SECRET
-    )
+    # Never reuse the Supabase service role key as an HMAC session signing secret.
+    local_session_secret = configured_session_secret or _EPHEMERAL_SESSION_SECRET
+
+    fast_model = (
+        os.getenv("AI_MODEL_FAST")
+        or os.getenv("GEMINI_FLASH_MODEL")
+        or "gemini-3.5-flash-lite"
+    ).strip() or "gemini-3.5-flash-lite"
+    reasoning_model = (
+        os.getenv("AI_MODEL_REASONING")
+        or os.getenv("GEMINI_FLASH_MODEL")
+        or "gemini-helium"
+    ).strip() or "gemini-helium"
+    embed_model = (
+        os.getenv("AI_EMBEDDING_MODEL")
+        or os.getenv("GEMINI_EMBEDDING_MODEL")
+        or "gemini-embedding-2"
+    ).strip() or "gemini-embedding-2"
 
     return Settings(
         app_name=os.getenv("APP_NAME", "VeltrixHire").strip() or "VeltrixHire",
@@ -96,13 +126,12 @@ def get_settings() -> Settings:
         supabase_storage_bucket=os.getenv("SUPABASE_STORAGE_BUCKET", "resumes").strip()
         or "resumes",
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-        gemini_flash_model=os.getenv("GEMINI_FLASH_MODEL", "gemini-2.5-flash").strip()
-        or "gemini-2.5-flash",
-        gemini_embedding_model=os.getenv(
-            "GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"
-        ).strip()
-        or "gemini-embedding-001",
+        gemini_flash_model=fast_model,
+        gemini_reasoning_model=reasoning_model,
+        gemini_embedding_model=embed_model,
         embedding_dimensions=dims,
+        ai_request_timeout_seconds=timeout_sec,
+        ai_max_retries=max_retries,
         e2b_api_key=os.getenv("E2B_API_KEY", "").strip(),
         resend_api_key=os.getenv("RESEND_API_KEY", "").strip(),
         resend_from_email=os.getenv(

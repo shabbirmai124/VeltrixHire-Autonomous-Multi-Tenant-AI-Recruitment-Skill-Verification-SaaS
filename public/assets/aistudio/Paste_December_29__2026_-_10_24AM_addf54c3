@@ -1,0 +1,1791 @@
+# VeltrixHire 2.0 — Professional Upgrade & Complete Development Guide
+
+**Project:** VeltrixHire  
+**Founder & Developer:** Md Shabbir Mia  
+**Proposed version:** 2.0.0  
+**Product category:** AI-powered recruitment and technical assessment SaaS
+
+Shabbir, I have reviewed your complete 357-line README, including all 15 documented interfaces, backend architecture, AI scoring system, database, deployment instructions and testing strategy.
+
+Your project has considerable potential as a commercial SaaS product, an AI engineering portfolio project and a demonstration of your full-stack development capabilities.
+
+However, several architectural, security, AI evaluation and commercial issues need attention before accepting real customers.
+
+Everything below is provided entirely in text, as requested. The recommendations are based on your README and current official documentation. I could not independently access the repository's source code, so this is a documentation and architecture review. The proposed upgrades have not been implemented or tested.
+
+---
+
+# Part 1 — Professional project evaluation
+
+## 1.1 Current project assessment
+
+These are my provisional ratings based on the documented design, rather than measured production performance.
+
+| Category | Current assessment | Target |
+|---|---:|---:|
+| Business concept | 8.5/10 | 9.5/10 |
+| Technical architecture | 7.5/10 | 9.5/10 |
+| Frontend feature coverage | 8/10 | 9.5/10 |
+| Backend design | 7.5/10 | 9.5/10 |
+| AI integration | 7.5/10 | 9.5/10 |
+| AI evaluation methodology | 5.5/10 | 9/10 |
+| Database design | 7.5/10 | 9.5/10 |
+| Security design | 6/10 | 9.5/10 |
+| Scalability | 6/10 | 9/10 |
+| Commercial readiness | 5.5/10 | 9/10 |
+| Privacy and governance | 5/10 | 9/10 |
+| Documentation | 8/10 | 9.5/10 |
+| Portfolio potential | 9/10 | 10/10 |
+
+**Overall documented maturity — approximately 7/10.**
+
+I would currently position VeltrixHire as an **advanced MVP with a proposed production upgrade roadmap**.
+
+## 1.2 Your strongest existing features
+
+Preserve these capabilities throughout development.
+
+- Multi-tenant employer workspaces.
+- Python FastAPI and TypeScript architecture.
+- Semantic résumé matching.
+- PostgreSQL and pgvector integration.
+- AI-assisted technical question generation.
+- Timed coding assessments.
+- Candidate comparison.
+- Recruiter dashboards.
+- Kanban recruitment pipelines.
+- Role-based access control.
+- Private résumé storage.
+- Audit logging.
+- Interactive demonstration workspace.
+- Automated testing and CI.
+- Local development without mandatory paid services.
+
+Your priority should now be improving reliability, assessment quality, security and customer experience.
+
+---
+
+# Part 2 — Professional branding upgrade
+
+## 2.1 Recommended product name
+
+Keep **VeltrixHire** as your primary brand.
+
+### Recommended product title
+
+**VeltrixHire — AI Recruitment & Technical Skills Assessment Platform**
+
+### Recommended tagline
+
+> Discover talent. Assess real skills. Make better hiring decisions.
+
+### Alternative premium taglines
+
+- From applications to demonstrated ability.
+- Hire with evidence. Build with confidence.
+- Smarter screening. Stronger engineering teams.
+- Turn candidate potential into measurable evidence.
+- Discover the skills behind every résumé.
+
+### Recommended GitHub repository name
+
+`veltrixhire`
+
+Your existing repository name is extremely long. A shorter name would improve branding, installation instructions and shareability.
+
+### Recommended GitHub description
+
+> AI-powered recruitment SaaS featuring semantic résumé matching, technical assessments, collaborative hiring workflows, explainable candidate evaluations and multi-tenant workspaces. Built with Next.js, FastAPI, PostgreSQL and pgvector.
+
+### Recommended website headline
+
+**Find the right engineers through demonstrated skills.**
+
+### Website supporting description
+
+VeltrixHire helps hiring teams discover qualified candidates, evaluate technical abilities and manage recruitment through one collaborative platform. AI-assisted screening, practical assessments and transparent evaluation reports help recruiters make informed decisions.
+
+### Primary buttons
+
+- Start Free Pilot
+- Explore Interactive Demo
+- Try a Sample Assessment
+
+### Secondary buttons
+
+- View Pricing
+- Explore Features
+- Book a Demo
+- View Documentation
+
+---
+
+# Part 3 — Critical problems to fix immediately
+
+These should receive the highest priority before adding more advanced features.
+
+## 3.1 Replace outdated Gemini model configuration
+
+Your README currently references:
+
+- `gemini-2.5-flash`
+- `gemini-embedding-001`
+
+Google's current documentation says Gemini 2.5 Flash was deprecated and began routing requests to Gemini 3.5 Flash-Lite on December 1, 2026. Google also identifies Gemini Embedding 2 as the replacement for Gemini Embedding 001. [aistudio.google.com](https://aistudio.google.com/docs/deprecations?utm_source=chatgpt.com)
+
+### Recommended upgrade
+
+| Function | Proposed model strategy |
+|---|---|
+| Résumé extraction | Gemini 3.5 Flash-Lite |
+| Job description improvement | Gemini 3.5 Flash-Lite |
+| Technical question generation | Benchmark Gemini 3.8 Flash |
+| Complex answer evaluation | Benchmark a higher-capability model |
+| Semantic matching | Gemini Embedding 2 |
+| Provider failure | Queue for retry or human review |
+
+Make every model configurable through environment variables.
+
+```env
+AI_PROVIDER=google
+AI_MODEL_FAST=gemini-3.5-flash-lite
+AI_MODEL_REASONING=gemini-3.8-flash
+AI_EMBEDDING_MODEL=gemini-embedding-2
+AI_EMBEDDING_DIMENSIONS=768
+AI_MAX_RETRIES=3
+AI_REQUEST_TIMEOUT_SECONDS=30
+```
+
+These are proposed configuration names for implementation.
+
+**Important migration requirement:** Gemini Embedding 001 and Gemini Embedding 2 produce incompatible embedding spaces. You must regenerate existing job and résumé embeddings when migrating. [aistudio.google.com](https://aistudio.google.com/docs/embeddings?utm_source=chatgpt.com)
+
+Implement the migration through a separate embedding column or table, validate search results, and switch traffic after successful testing.
+
+---
+
+## 3.2 Remove the guaranteed $0 production hosting claim
+
+Your current README promises complete cloud hosting for $0 per month.
+
+That claim needs correction.
+
+- Vercel Hobby is restricted to personal or non-commercial use. [Vercel](https://vercel.com/legal/terms?utm_source=chatgpt.com)
+- Render's free compute services can sleep after inactivity and are intended for exploration and development. [render.com](https://render.com/articles/do-render-apps-sleep-or-have-cold-starts?utm_source=chatgpt.com)
+- Google's unpaid Gemini API terms prohibit submitting personal, sensitive or confidential information under the applicable unpaid-service provisions. Real candidate résumés commonly contain personal information. [aistudio.google.com](https://aistudio.google.com/docs/terms?utm_source=chatgpt.com)
+
+### Replace your hosting section with
+
+**Development, Pilot and Production Deployment Options**
+
+| Environment | Recommended approach |
+|---|---|
+| Local development | Local application and fictional data |
+| Public portfolio demo | Synthetic candidate information |
+| Customer pilot | Commercially permitted hosting and approved AI processing |
+| Production SaaS | Dedicated resources, backups, monitoring and controlled AI spending |
+| Enterprise | Configurable infrastructure and contractual data protections |
+
+Keep the free demonstration experience as a major selling point.
+
+Remove the recommendation to use artificial monitoring requests solely to prevent free hosting from sleeping. Use monitoring to measure genuine availability.
+
+---
+
+## 3.3 Fix the résumé upload architecture
+
+Your current application accepts files up to 5 MB.
+
+Vercel Functions have a default request body limit of 4.5 MB. A multipart upload containing a 5 MB résumé can therefore fail before reaching FastAPI. Higher limits require specific supported configurations. [Vercel Documentation](https://vercel.com/docs/functions/limitations?utm_source=chatgpt.com)
+
+### Recommended upload workflow
+
+1. Candidate selects a résumé.
+2. Backend validates the application request.
+3. Backend generates a restricted upload URL.
+4. Browser uploads directly to private storage.
+5. Backend verifies the stored file.
+6. A background worker performs document validation and extraction.
+7. The worker submits approved text for AI processing.
+8. Candidate receives application confirmation.
+9. Recruiter receives the completed evaluation.
+
+Add server-side controls for:
+
+- Upload size.
+- Actual document structure.
+- MIME type.
+- File signatures.
+- Expanded document size.
+- Malware scanning.
+- Duplicate applications.
+- Processing timeouts.
+- Private storage permissions.
+- Automatic cleanup of abandoned uploads.
+
+File signature validation alone is insufficient according to OWASP's upload guidance. [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html?utm_source=chatgpt.com)
+
+---
+
+## 3.4 Upgrade the code execution environment
+
+Your local Python AST restrictions are useful for educational demonstrations. They should be treated as an additional validation layer.
+
+Python security guidance recommends external isolation for untrusted code execution. [Python Security 0.0 documentation](https://python-security.readthedocs.io/security.html?utm_source=chatgpt.com)
+
+### Production requirements
+
+- Execute candidate code in disposable isolated environments.
+- Disable outbound internet access by default.
+- Restrict memory consumption.
+- Restrict CPU usage.
+- Enforce execution timeouts.
+- Limit output size.
+- Prevent access to application credentials.
+- Delete execution environments after use.
+- Maintain execution event logs.
+- Separate code execution infrastructure from the application server.
+
+E2B enables outbound internet access by default, so explicitly disable it for standard assessments. [docs.e2b.dev](https://docs.e2b.dev/network/internet-access?utm_source=chatgpt.com)
+
+### Critical production rule
+
+If the isolated execution provider becomes unavailable, temporarily disable code execution and preserve the candidate's work.
+
+Never silently switch public candidate submissions to execution on your main application server.
+
+---
+
+## 3.5 Correct the AI prompt injection security claim
+
+Your README currently suggests that wrapping candidate information in XML tags prevents prompt injection.
+
+That guarantee is too strong. OWASP recommends multiple layers of protection because prompt separation alone cannot eliminate the risk. [OWASP Gen AI Security Project](https://genai.owasp.org/llm2026/llm012026-prompt-injection/?utm_source=chatgpt.com)
+
+### Recommended AI protection architecture
+
+- Separate instructions from candidate content.
+- Treat every uploaded document as untrusted.
+- Validate AI responses against strict schemas.
+- Require evidence for extracted skills.
+- Prevent the AI evaluator from directly changing recruitment stages.
+- Prevent access to unnecessary tools and credentials.
+- Validate scoring ranges through application code.
+- Route suspicious or inconsistent evaluations to human review.
+- Record the model and prompt version used.
+- Test evaluation behavior before every model upgrade.
+
+### Professional README wording
+
+> VeltrixHire uses layered safeguards to reduce prompt injection risks, including untrusted-content separation, structured model responses, application-level validation, restricted permissions and human review of uncertain evaluations.
+
+---
+
+## 3.6 Introduce meaningful human oversight
+
+This is one of the most important changes for your commercial product.
+
+Your current workflow automatically determines whether candidates receive assessments and interview scheduling access.
+
+Google's Generative AI Prohibited Use Policy restricts materially detrimental automated decisions without human supervision in high-risk areas, including employment. [policies.google.com](https://policies.google.com/terms/generative-ai/use-policy?hl=en\&utm_source=chatgpt.com)
+
+### Recommended decision framework
+
+| Action | AI responsibility | Human responsibility |
+|---|---|---|
+| Résumé extraction | Extract information | Correct errors |
+| Skill matching | Identify evidence | Validate relevance |
+| Assessment preparation | Draft questions | Approve assessment |
+| Answer evaluation | Recommend rubric scores | Review uncertain results |
+| Shortlisting | Recommend candidates | Approve shortlist |
+| Rejection | Organize supporting evidence | Make and record decision |
+| Hiring | Summarize evidence | Make final decision |
+
+Add these features:
+
+- Manual review queue.
+- Recruiter override.
+- Candidate reconsideration requests.
+- Decision explanations.
+- Reviewer identity.
+- Override reasons.
+- Assessment accommodations.
+- Evaluation history.
+
+**Recommended positioning:** AI-assisted, human-supervised recruitment.
+
+---
+
+# Part 4 — Upgrade the AI scoring system
+
+## 4.1 Problems in your existing formula
+
+Your current formulas are:
+
+\[
+M=0.75R+0.25(100C)
+\]
+
+\[
+F=0.40M+0.60T
+\]
+
+Where:
+
+- \(R\) represents the résumé rubric score.
+- \(C\) represents cosine similarity.
+- \(M\) represents résumé match.
+- \(T\) represents technical assessment performance.
+- \(F\) represents the final composite score.
+
+The combined formula effectively gives:
+
+| Component | Effective weight |
+|---|---:|
+| Résumé rubric | 30% |
+| Semantic similarity | 10% |
+| Technical assessment | 60% |
+
+The weighted arithmetic is straightforward. The reliability of the inputs and thresholds still needs validation.
+
+### Example of the current problem
+
+| Candidate | Résumé match | Technical ability, hypothetical | Potential final score |
+|---|---:|---:|---:|
+| Candidate A | 69 | 100 | 87.6 |
+| Candidate B | 80 | 75 | 77.0 |
+| Candidate C | 90 | 70 | 78.0 |
+
+With a résumé threshold of 70, Candidate A might never receive the opportunity to demonstrate their technical ability.
+
+This could cause employers to miss excellent engineers.
+
+## 4.2 Proposed VeltrixHire 2.0 evaluation system
+
+Use a configurable, role-specific scoring framework.
+
+| Evaluation component | Proposed starting weight |
+|---|---:|
+| Required skill evidence | 15% |
+| Relevant project experience | 10% |
+| Role-specific experience | 10% |
+| Practical coding performance | 30% |
+| Problem-solving ability | 15% |
+| Debugging and code quality | 10% |
+| Technical communication | 10% |
+| **Total** | **100%** |
+
+These are initial experimental weights. Validate them against independent human assessments before using them commercially.
+
+Use semantic similarity primarily for discovering relevant evidence. A similarity value should never be presented as a probability that someone will succeed in a job.
+
+## 4.3 Introduce evidence-based evaluation
+
+Every important AI-generated assessment should include:
+
+- Skill being evaluated.
+- Source evidence.
+- Assessment result.
+- Missing information.
+- Rubric criteria.
+- Explanation.
+- Review status.
+
+### Example candidate evaluation
+
+**Candidate:** A — fictional demonstration  
+**Position:** Backend Software Engineer
+
+| Skill | Evidence | Assessment |
+|---|---|---|
+| Python | Developed a FastAPI project and passed practical exercises | Demonstrated |
+| PostgreSQL | Implemented relational database queries | Demonstrated |
+| Docker | Listed in résumé without practical evidence | Requires verification |
+| Kubernetes | No relevant evidence found | Unknown |
+| Testing | Completed unit-testing exercise | Demonstrated |
+
+**Recommended next step:** Invite the candidate to a technical interview covering container deployment and database optimization.
+
+Importantly, distinguish between:
+
+- Demonstrated ability.
+- Self-reported ability.
+- Insufficient evidence.
+- Incorrect assessment response.
+- Unavailable evaluation.
+
+Missing evidence should never automatically mean that a candidate lacks the skill.
+
+## 4.4 Create an AI evaluation quality system
+
+Develop a benchmark using fictional or appropriately authorized, de-identified applications.
+
+Track:
+
+- Extraction accuracy.
+- Skill identification precision and recall.
+- Agreement with independent technical reviewers.
+- Qualified candidates missed during screening.
+- Incorrect recommendations.
+- Unsupported AI-generated claims.
+- Evaluation consistency across repeated runs.
+- Model response time.
+- Cost per assessment.
+- Performance differences across résumé formats and languages.
+
+Whenever you change the AI model, prompt, embedding engine or rubric, rerun this benchmark.
+
+---
+
+# Part 5 — Recommended professional architecture
+
+## 5.1 VeltrixHire 2.0 architecture
+
+```mermaid
+flowchart TD
+    A["Candidates and employers"] --> B["Next.js application"]
+    B --> C["FastAPI application"]
+    B --> D["Private résumé storage"]
+    C --> E["PostgreSQL and pgvector"]
+    C --> F["Background job queue"]
+    F --> G["Document processing"]
+    F --> H["AI evaluation workers"]
+    F --> I["Email notifications"]
+    C --> J["Isolated code execution"]
+    G --> E
+    H --> E
+    C --> K["Audit and monitoring"]
+    E --> L["Analytics and reporting"]
+    L --> B
+```
+
+## 5.2 Recommended technology stack
+
+| Layer | Recommended technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Styling | Tailwind CSS |
+| UI components | shadcn/ui and Radix primitives |
+| Icons | Lucide |
+| Data fetching | TanStack Query |
+| Form management | React Hook Form and Zod |
+| Backend | Python FastAPI |
+| Request validation | Pydantic |
+| Database | PostgreSQL |
+| Vector search | pgvector |
+| Authentication | Supabase Auth |
+| File storage | Supabase Storage |
+| Background processing | Celery or another durable job system |
+| Queue and cache | Redis |
+| AI processing | Configurable AI provider adapters |
+| Code execution | Isolated execution provider |
+| Email | Resend |
+| Error monitoring | Sentry |
+| Observability | OpenTelemetry |
+| Backend testing | pytest |
+| Frontend testing | Vitest |
+| End-to-end testing | Playwright |
+| CI/CD | GitHub Actions |
+| Containerization | Docker |
+
+Keep your current architecture relatively simple. A modular FastAPI backend with separate background workers should be sufficient for the initial commercial version.
+
+You do not need Kubernetes or dozens of microservices at this stage.
+
+## 5.3 Establish one authoritative backend
+
+Your current README describes overlapping functionality in TypeScript and Python.
+
+I recommend making FastAPI responsible for all production business logic.
+
+### Frontend responsibilities
+
+- User interfaces.
+- Forms.
+- Navigation.
+- Interactive charts.
+- Client-side validation.
+- Accessibility.
+- API communication.
+
+### Backend responsibilities
+
+- Authorization.
+- Application processing.
+- Recruitment workflows.
+- AI orchestration.
+- Technical evaluations.
+- Billing permissions.
+- Tenant isolation.
+- Audit events.
+- Storage authorization.
+- Business rules.
+
+Keep a synthetic local demonstration mode, with a clearly visible demonstration indicator.
+
+Also distinguish Next.js Node.js runtime handlers from Edge runtime handlers. The Edge runtime has restrictions on native Node.js APIs. [nextjs.org](https://nextjs.org/docs/app/api-reference/edge?utm_source=chatgpt.com)
+
+---
+
+# Part 6 — Database upgrade
+
+Your commercial platform should gradually support the following logical tables.
+
+## 6.1 Organization management
+
+| Table | Responsibility |
+|---|---|
+| `organizations` | Employer workspaces |
+| `users` | User profiles |
+| `organization_members` | Workspace membership |
+| `roles` | Workspace roles |
+| `permissions` | Allowed actions |
+| `invitations` | Team invitations |
+| `organization_settings` | Workspace preferences |
+
+## 6.2 Recruitment management
+
+| Table | Responsibility |
+|---|---|
+| `jobs` | Job postings |
+| `job_requirements` | Required competencies |
+| `candidates` | Candidate profiles |
+| `applications` | Candidate applications |
+| `resume_documents` | Uploaded documents |
+| `candidate_skills` | Extracted and verified skills |
+| `application_stage_history` | Recruitment transitions |
+| `candidate_notes` | Internal recruiter notes |
+| `interviews` | Interview schedules |
+| `interview_feedback` | Interviewer evaluations |
+| `offers` | Employment offers |
+
+## 6.3 AI and assessments
+
+| Table | Responsibility |
+|---|---|
+| `assessment_templates` | Reusable assessment configurations |
+| `question_bank` | Reviewed technical questions |
+| `assessment_sessions` | Candidate attempts |
+| `assessment_answers` | Submitted responses |
+| `code_executions` | Execution results |
+| `evaluation_rubrics` | Scoring criteria |
+| `ai_evaluations` | AI recommendations |
+| `evaluation_evidence` | Supporting evidence |
+| `human_reviews` | Reviewer decisions |
+| `embedding_records` | Versioned embeddings |
+| `model_versions` | Model configuration history |
+| `prompt_versions` | Prompt configuration history |
+
+## 6.4 Commercial operations
+
+- `subscription_plans`
+- `subscriptions`
+- `invoices`
+- `payments`
+- `usage_events`
+- `billing_webhooks`
+- `notification_preferences`
+- `email_events`
+- `audit_events`
+- `privacy_requests`
+- `data_retention_policies`
+- `background_jobs`
+
+### Database engineering requirements
+
+- Version-controlled migrations.
+- Tenant ownership on applicable records.
+- Foreign key constraints.
+- Appropriate indexes.
+- Unique application rules.
+- Transactional stage changes.
+- Idempotent background operations.
+- Scheduled backups.
+- Restoration testing.
+- Explicit data deletion policies.
+
+Supabase privileged server credentials can bypass Row Level Security under applicable authorization conditions. Therefore, enforce workspace authorization in backend operations even when using privileged credentials. [Supabase Docs](https://supabase.com/docs/guides/database/postgres/row-level-security?trk=public_post_comment-text\&utm_source=chatgpt.com)
+
+---
+
+# Part 7 — Complete frontend and UI/UX upgrade
+
+I recommend a clean, professional enterprise SaaS design.
+
+## 7.1 Design system
+
+### Color palette
+
+| Purpose | Color |
+|---|---|
+| Primary brand | `#2563EB` |
+| Primary hover | `#1D4ED8` |
+| Dark navy | `#0F172A` |
+| Secondary text | `#475569` |
+| Background | `#F8FAFC` |
+| White surface | `#FFFFFF` |
+| Borders | `#E2E8F0` |
+| Success | `#15803D` |
+| Warning | `#B45309` |
+| Error | `#B91C1C` |
+| AI accent | `#7C3AED` |
+
+### Typography
+
+| Element | Recommendation |
+|---|---|
+| Main font | Inter or Geist |
+| Code editor | JetBrains Mono |
+| Landing page headline | 56–72 px |
+| Dashboard heading | 28–32 px |
+| Section title | 20–24 px |
+| Body text | 15–16 px |
+| Table content | 13–14 px |
+| Small labels | 12–13 px |
+
+### Design principles
+
+- Consistent spacing.
+- Accessible color contrast.
+- Professional icons.
+- Clear visual hierarchy.
+- Subtle shadows.
+- Consistent button sizes.
+- Light and dark modes.
+- Keyboard navigation.
+- Loading skeletons.
+- Helpful empty states.
+- Responsive layouts.
+- Visible error recovery.
+- Clear confirmation dialogs.
+
+Avoid excessive gradients, glowing effects, unnecessary animations and decorative elements that compete with recruitment data.
+
+## 7.2 Recommended navigation structure
+
+### Main workspace
+
+- Overview
+- Jobs
+- Applications
+- Candidates
+- Assessments
+- Interviews
+- Talent Pool
+
+### Intelligence
+
+- Analytics
+- Hiring Funnel
+- Skills Insights
+- Evaluation Quality
+
+### Collaboration
+
+- Team Members
+- Review Requests
+- Activity
+- Notifications
+
+### Administration
+
+- Organization Settings
+- Billing and Usage
+- Integrations
+- Security
+- Audit Logs
+- Privacy Controls
+
+---
+
+# Part 8 — Upgrade all 15 existing website screens
+
+| Existing screen | Recommended professional upgrade |
+|---|---|
+| 1. Landing page | Clear value proposition, product walkthrough and interactive demo |
+| 2. Candidate leaderboard | Explainable recommendations, saved filters and evidence panels |
+| 3. Kanban pipeline | Custom hiring stages, drag-and-drop and stage history |
+| 4. Assessment room | Autosave, accessible editor, recovery and clearer instructions |
+| 5. Analytics | Conversion rates, time-to-hire, assessment completion and AI quality |
+| 6. Employer workspace | Personalized onboarding and outstanding action list |
+| 7. System architecture | Accurate service boundaries and deployment diagrams |
+| 8. Scoring pipeline | Versioned rubrics, evidence and human review |
+| 9. Security overview | Actual implemented controls and documented limitations |
+| 10. CI dashboard | Live test status, coverage reports and deployment history |
+| 11. Public job board | Saved searches, accessibility and advanced filters |
+| 12. Application page | Upload progress, privacy notice and submission confirmation |
+| 13. Talent pool | Candidate tags, availability and authorized cross-role search |
+| 14. Audit and RBAC | Permission matrix, export controls and event history |
+| 15. Comparison and billing | Structured comparison, transparent usage and invoices |
+
+I have evaluated the written descriptions of these screens. The actual screenshot images were not included in the uploaded material.
+
+---
+
+# Part 9 — Essential new features for Version 2.0
+
+## 9.1 Candidate portal
+
+Create an optional candidate account experience while preserving simple guest applications.
+
+### Candidate features
+
+- Application history.
+- Application status.
+- Assessment invitations.
+- Upcoming interviews.
+- Saved jobs.
+- Résumé management.
+- Assessment practice.
+- Personal information correction.
+- Notification preferences.
+- Data deletion requests.
+- Accessibility accommodation requests.
+- Reconsideration requests.
+
+## 9.2 Advanced job builder
+
+Add a professional step-by-step job creation process.
+
+1. Basic job information.
+2. Job description.
+3. Required competencies.
+4. Preferred competencies.
+5. Experience requirements.
+6. Salary range and currency.
+7. Employment type.
+8. Remote or office location.
+9. Assessment configuration.
+10. Review criteria.
+11. Hiring workflow.
+12. Preview and publish.
+
+Include AI-assisted writing, with recruiter approval before publication.
+
+## 9.3 Technical question bank
+
+Support reusable, reviewed questions organized by:
+
+- Programming language.
+- Subject.
+- Difficulty.
+- Expected completion time.
+- Seniority.
+- Scoring rubric.
+- Test cases.
+- Assessment type.
+
+### Recommended technical categories
+
+- Python.
+- JavaScript.
+- TypeScript.
+- SQL.
+- React.
+- Next.js.
+- FastAPI.
+- Django.
+- REST APIs.
+- Database design.
+- Data structures.
+- Algorithms.
+- Debugging.
+- System design.
+- Machine learning fundamentals.
+- Data engineering.
+- Cloud computing fundamentals.
+- Software testing.
+
+Implement Python and TypeScript thoroughly before expanding to additional execution environments.
+
+## 9.4 Assessment duration
+
+Your current 5–30 minute assessment window is useful for short screening exercises.
+
+Expand the configuration options.
+
+| Assessment type | Suggested duration |
+|---|---:|
+| Quick knowledge check | 5–10 minutes |
+| Basic screening | 15–20 minutes |
+| Debugging challenge | 20–30 minutes |
+| Coding assessment | 30–60 minutes |
+| Senior engineering assessment | 45–90 minutes |
+| Project assignment | Configurable deadline |
+
+Allow approved extensions and alternative formats.
+
+Use a combination of standardized core questions and appropriately equivalent role-specific questions. Completely different AI-generated examinations can create unfair differences in difficulty.
+
+## 9.5 Interview management
+
+Add:
+
+- Interview scheduling.
+- Calendar synchronization.
+- Time-zone support.
+- Interviewer invitation.
+- Candidate confirmation.
+- Meeting links.
+- Interview scorecards.
+- Rescheduling.
+- Feedback submission.
+- Final panel review.
+
+## 9.6 Improved recruitment pipeline
+
+Recommended default stages:
+
+1. Applied.
+2. Under Review.
+3. Assessment Invited.
+4. Assessment In Progress.
+5. Assessment Completed.
+6. Technical Review.
+7. Shortlisted.
+8. Interview Scheduled.
+9. Interview Completed.
+10. Offer Extended.
+11. Hired.
+
+Additional outcomes should include:
+
+- Rejected.
+- Withdrawn.
+- On Hold.
+- Archived.
+
+Allow organizations to customize stages without losing historical records.
+
+---
+
+# Part 10 — Advanced AI features
+
+## 10.1 AI recruitment assistant
+
+Allow authorized recruiters to ask questions such as:
+
+> Which applications contain evidence of FastAPI and PostgreSQL experience?
+
+> Summarize the technical strengths demonstrated by these three candidates.
+
+> Which applicants still require a technical review?
+
+> Prepare interview questions about the skills this candidate has listed.
+
+> Explain why this evaluation requires human review.
+
+The assistant should cite relevant application evidence and respect workspace permissions.
+
+## 10.2 AI-generated interview preparation
+
+Generate a structured interview preparation report containing:
+
+- Candidate strengths.
+- Skills requiring verification.
+- Relevant project experience.
+- Suggested technical questions.
+- Suggested practical exercises.
+- Assessment limitations.
+- Recommended interview topics.
+
+## 10.3 AI job description assistant
+
+Provide suggestions for:
+
+- Clear job responsibilities.
+- Essential requirements.
+- Preferred requirements.
+- Appropriate seniority.
+- Unnecessary qualification removal.
+- Inclusive language.
+- Consistent formatting.
+- Interview preparation.
+
+## 10.4 AI cost optimization
+
+Implement:
+
+- Document processing cache.
+- Embedding reuse within the same model version.
+- Duplicate processing prevention.
+- Token usage monitoring.
+- Per-organization budgets.
+- Request limits.
+- Configurable model selection.
+- Background processing.
+- Monthly spending alerts.
+
+Never share candidate-derived cached information between unrelated employer workspaces.
+
+---
+
+# Part 11 — Privacy, fairness and security upgrade
+
+## 11.1 Security priorities
+
+| Security feature | Priority |
+|---|---|
+| Multi-factor authentication | Critical |
+| Tenant isolation tests | Critical |
+| Private candidate storage | Critical |
+| Secure code execution | Critical |
+| Centralized authorization | Critical |
+| Rate limiting | Critical |
+| Secure secret management | Critical |
+| Backup restoration | Critical |
+| Candidate data retention | Critical |
+| Session management | High |
+| Security event monitoring | High |
+| Administrative action logging | High |
+| Dependency monitoring | High |
+| Disaster recovery plan | High |
+| Enterprise single sign-on | Later |
+
+## 11.2 Improve assessment telemetry
+
+Your README currently monitors browser focus changes and large paste events.
+
+These events can have legitimate explanations involving accessibility tools, accidental browser switching, connectivity problems and permitted reference material.
+
+Use the following approach:
+
+- Inform candidates before assessments begin.
+- Explain exactly what information is collected.
+- Collect only necessary event information.
+- Avoid collecting clipboard contents.
+- Allow candidates to report technical problems.
+- Require contextual human review.
+- Avoid automatic rejection based on telemetry.
+- Provide accessible assessment alternatives.
+
+For example, US Department of Justice guidance emphasizes that hiring technologies should measure job-related abilities and accommodate applicants with disabilities where applicable. [ADA.gov](https://www.ada.gov/resources/ai-guidance/?trk=article-ssr-frontend-pulse_little-text-block\&utm_source=chatgpt.com)
+
+## 11.3 Prepare essential commercial policies
+
+Before accepting real customer information, prepare:
+
+- Privacy policy.
+- Terms of service.
+- Candidate privacy notice.
+- AI evaluation disclosure.
+- Data retention policy.
+- Data processing agreement.
+- Subprocessor information.
+- Cookie policy.
+- Candidate rights request procedure.
+- Security incident response procedure.
+- Accessibility statement.
+- Acceptable use policy.
+
+Obtain jurisdiction-specific legal review before commercial deployment.
+
+## 11.4 Check PyMuPDF licensing
+
+Your backend uses PyMuPDF.
+
+PyMuPDF is available through AGPL and commercial licensing arrangements. Review whether your planned distribution and SaaS architecture meet those licensing conditions. Evaluate an appropriately licensed alternative if necessary. [PyMuPDF documentation](https://pymupdf.readthedocs.io/en/latest/about.html?utm_source=chatgpt.com)
+
+---
+
+# Part 12 — Business model and monetization
+
+## 12.1 Proposed international pricing
+
+These are experimental starting prices for customer research.
+
+| Feature | Free Pilot | Starter | Professional | Business |
+|---|---:|---:|---:|---:|
+| Monthly price | $0 | $29 | $79 | $199 |
+| Active jobs | 1 | 5 | 20 | 50 |
+| Monthly applications | 25 | 250 | 1,000 | 3,000 |
+| Technical assessments | 5 | 40 | 150 | 500 |
+| Team members | 1 | 3 | 10 | 25 |
+| AI-assisted screening | Limited | Yes | Yes | Yes |
+| Analytics | Basic | Standard | Advanced | Advanced |
+| Custom branding | No | No | Yes | Yes |
+| API access | No | No | Limited | Yes |
+| Priority support | No | No | Yes | Yes |
+
+Enterprise pricing can be negotiated according to customer usage, support and infrastructure requirements.
+
+## 12.2 Proposed Bangladesh pricing
+
+| Plan | Experimental monthly price |
+|---|---:|
+| Free Pilot | ৳0 |
+| Startup | ৳1,490 |
+| Growing Business | ৳3,990 |
+| Recruitment Agency | ৳9,990 |
+| Enterprise | Custom quotation |
+
+Consider supporting authorized merchant integrations for bKash, Nagad and bank transfers where commercially available to your business.
+
+Confirm payment provider eligibility and merchant requirements before presenting payment methods as operational.
+
+## 12.3 Understand your unit economics
+
+Calculate the actual cost of each customer before finalizing pricing.
+
+\[
+\text{Monthly operating cost} =
+\text{Hosting}+\text{AI}+\text{Execution}+\text{Storage}
++\text{Email}+\text{Support}+\text{Payment fees}
+\]
+
+\[
+\text{Gross margin}=
+\frac{\text{Revenue}-\text{Direct service costs}}
+{\text{Revenue}}\times100
+\]
+
+### Illustrative example
+
+| Item | Monthly amount |
+|---|---:|
+| 20 customers paying $29 | $580 |
+| 10 customers paying $79 | $790 |
+| 3 customers paying $199 | $597 |
+| **Total recurring revenue** | **$1,967** |
+| Hypothetical direct service costs | $500 |
+| **Gross profit** | **$1,467** |
+| **Gross margin** | **74.6%** |
+
+This is a hypothetical calculation, with no guarantee of customer acquisition or profitability.
+
+---
+
+# Part 13 — Testing and quality engineering
+
+Your README mentions 29 frontend tests alongside Python tests.
+
+Expand testing around critical business behavior.
+
+## Recommended testing coverage
+
+| Test category | What to verify |
+|---|---|
+| Unit testing | Calculations, parsing and validation |
+| Integration testing | Database and external services |
+| API testing | Contracts and permissions |
+| End-to-end testing | Complete hiring workflows |
+| Accessibility testing | Keyboard and screen-reader compatibility |
+| AI evaluation testing | Evidence quality and scoring consistency |
+| Tenant isolation testing | Separation between employer workspaces |
+| Reliability testing | Retries, interruptions and recovery |
+| Billing testing | Subscriptions and duplicate events |
+| Deployment testing | Migration, rollback and configuration |
+
+## Mandatory acceptance scenarios
+
+Before releasing Version 2.0, verify that:
+
+- One employer cannot access another employer's candidates.
+- A candidate cannot access another candidate's assessment.
+- Refreshing an assessment preserves its server deadline.
+- Interrupted assessments recover saved work.
+- Duplicate submissions do not create duplicate evaluations.
+- AI failure does not produce an artificial rejection.
+- Missing integrations generate understandable messages.
+- Invalid documents receive actionable feedback.
+- Repeated payment notifications do not duplicate subscriptions.
+- Recruiters can review and correct AI recommendations.
+- Candidate deletion requests follow the defined retention policy.
+- Database backups can be restored successfully.
+- Demo data cannot be confused with live employer data.
+- Production code execution cannot silently fall back to local execution.
+
+### Proposed quality targets
+
+| Metric | Target |
+|---|---:|
+| Critical recruitment workflows passing | 100% |
+| Cross-tenant isolation scenarios passing | 100% |
+| Critical accessibility issues | 0 unresolved |
+| Critical unresolved security findings | 0 |
+| Core business logic test coverage | 90%+ |
+| Ordinary API p95 latency | Under 500 ms |
+| Application processing success | 99%+ |
+| Production availability objective | 99.9% |
+
+These are engineering targets that must be measured under defined conditions.
+
+---
+
+# Part 14 — Complete 90-day development roadmap
+
+## Days 1–15 — Architecture and critical corrections
+
+- Review current source code.
+- Create an accurate feature inventory.
+- Fix environment configuration.
+- Upgrade Gemini configuration.
+- Separate demo and production environments.
+- Centralize business logic in FastAPI.
+- Review tenant authorization.
+- Replace unsafe production fallback behavior.
+- Implement reliable document uploads.
+- Review third-party licensing.
+
+**Deliverable:** A stable development foundation.
+
+## Days 16–30 — Database and reliability
+
+- Introduce database migrations.
+- Implement background workers.
+- Add job retry handling.
+- Implement idempotent application processing.
+- Create evaluation history.
+- Add processing status indicators.
+- Implement structured logging.
+- Configure error monitoring.
+- Test backup restoration.
+- Complete critical tenant isolation tests.
+
+**Deliverable:** A reliable application-processing system.
+
+## Days 31–45 — AI evaluation quality
+
+- Create reviewed scoring rubrics.
+- Implement evidence-based extraction.
+- Introduce model version tracking.
+- Build an evaluation benchmark.
+- Add human review.
+- Introduce recruiter overrides.
+- Improve candidate explanations.
+- Remove automatic adverse decision workflows.
+- Evaluate assessment consistency.
+- Establish AI spending limits.
+
+**Deliverable:** A measurable, human-supervised AI evaluation system.
+
+## Days 46–60 — Product and user experience
+
+- Redesign the landing page.
+- Improve employer onboarding.
+- Upgrade the dashboard.
+- Improve the application experience.
+- Add candidate status tracking.
+- Upgrade the assessment room.
+- Improve mobile responsiveness.
+- Implement accessibility improvements.
+- Add candidate comparison.
+- Introduce interview scorecards.
+
+**Deliverable:** A polished customer pilot experience.
+
+## Days 61–75 — Commercial readiness
+
+- Implement subscription management.
+- Configure authorized payment methods.
+- Add usage tracking.
+- Create invoices.
+- Implement plan restrictions.
+- Prepare privacy disclosures.
+- Implement retention controls.
+- Improve team permissions.
+- Add customer support workflows.
+- Prepare onboarding documentation.
+
+**Deliverable:** A commercially testable SaaS product.
+
+## Days 76–90 — Pilot and launch preparation
+
+- Recruit three to five pilot companies.
+- Conduct supervised product demonstrations.
+- Collect recruiter feedback.
+- Measure time saved.
+- Measure AI evaluation corrections.
+- Fix critical usability problems.
+- Complete end-to-end tests.
+- Review security and privacy.
+- Publish accurate documentation.
+- Prepare the Version 2.0 release.
+
+**Deliverable:** A release candidate ready for a controlled commercial pilot, subject to passing the acceptance requirements.
+
+For one developer, this is an ambitious schedule. Extend the timeline when critical security, evaluation or reliability work requires additional time.
+
+---
+
+# Part 15 — Upgraded professional README
+
+Below is the recommended public-facing README wording. You can use it as the foundation for your upgraded GitHub documentation.
+
+---
+
+# VeltrixHire
+
+### AI-Powered Recruitment & Technical Skills Assessment Platform
+
+**Designed and engineered by Md Shabbir Mia**
+
+VeltrixHire is a multi-tenant recruitment platform designed to help employers discover qualified candidates, evaluate technical skills and manage hiring workflows through a centralized workspace.
+
+The platform combines semantic résumé analysis, practical coding assessments, structured evaluation reports and collaborative recruitment tools.
+
+Its architecture integrates a TypeScript-based Next.js frontend, a Python FastAPI backend and PostgreSQL with pgvector.
+
+## Product vision
+
+Make technical recruitment more transparent, practical and efficient by connecting candidate experience with demonstrated skills and structured human evaluation.
+
+## Core capabilities
+
+### Intelligent résumé analysis
+
+- PDF and DOCX application processing.
+- Structured skill extraction.
+- Semantic job matching.
+- Role-specific evaluation criteria.
+- Candidate strengths and evidence gaps.
+
+### Technical assessments
+
+- Configurable assessment windows.
+- Role-specific technical questions.
+- Python code execution support.
+- Server-managed assessment deadlines.
+- Saved assessment progress.
+- Structured technical evaluation.
+
+### Recruitment management
+
+- Employer workspaces.
+- Job publishing.
+- Candidate application tracking.
+- Kanban recruitment pipelines.
+- Candidate comparison.
+- Reviewer notes.
+- Interview scheduling links.
+- Recruitment analytics.
+
+### Workspace administration
+
+- Role-based permissions.
+- Private résumé storage.
+- Workspace audit history.
+- Team management.
+- Usage tracking.
+- Configurable integrations.
+
+## Technology stack
+
+| Component | Technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Styling | Tailwind CSS |
+| Backend | Python, FastAPI, Pydantic |
+| Database | PostgreSQL |
+| Semantic search | pgvector |
+| Authentication | Supabase Auth and local demonstration authentication |
+| AI integration | Google Gemini |
+| Document processing | PyMuPDF and DOCX extraction |
+| Code execution | Restricted local demonstration runner and optional isolated environments |
+| Email | Resend |
+| Testing | pytest and TypeScript tests |
+| Automation | GitHub Actions |
+| Deployment | Docker and configurable cloud hosting |
+
+## Local development
+
+### Prerequisites
+
+- Node.js 22 or later.
+- npm 10 or later.
+- Python 3.11 or 3.12.
+
+### Installation
+
+```bash
+git clone https://github.com/shabbirmai124/VeltrixHire-Autonomous-Multi-Tenant-AI-Recruitment-Skill-Verification-SaaS.git veltrixhire
+
+cd veltrixhire
+
+npm install
+
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+### Development routes
+
+| Route | Description |
+|---|---|
+| `/` | Product homepage |
+| `/demo` | Interactive demonstration |
+| `/jobs` | Public job board |
+| `/login` | Employer authentication |
+| `/dashboard` | Employer workspace |
+| `/dashboard/candidates` | Candidate directory |
+| `/dashboard/analytics` | Recruitment analytics |
+| `/dashboard/team` | Team management |
+| `/dashboard/audit` | Audit history |
+| `/dashboard/billing` | Subscription management |
+
+## Running the FastAPI backend
+
+```bash
+cd backend
+
+python3 -m venv .venv
+
+source .venv/bin/activate
+
+python -m pip install -e ".[dev]"
+
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+For Windows PowerShell, activate the environment using:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+### Frontend connection
+
+Set the following server-side environment variable:
+
+```env
+PYTHON_BACKEND_URL=http://127.0.0.1:8000
+```
+
+Start the frontend in a separate terminal.
+
+```bash
+cd frontend
+npm run dev
+```
+
+### API documentation
+
+- Interactive API documentation — `http://127.0.0.1:8000/docs`
+- Health endpoint — `http://127.0.0.1:8000/health`
+
+## Environment configuration
+
+Configure the applicable environment variables for your deployment.
+
+| Variable | Purpose |
+|---|---|
+| `PYTHON_BACKEND_URL` | FastAPI service connection |
+| `LOCAL_SESSION_SECRET` | Local session signing |
+| `SUPABASE_URL` | Database service URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Privileged backend operations |
+| `NEXT_PUBLIC_SUPABASE_URL` | Public Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public Supabase client configuration |
+| `GEMINI_API_KEY` | AI processing |
+| `E2B_API_KEY` | Isolated execution environments |
+| `RESEND_API_KEY` | Transactional email |
+| `RESEND_FROM_EMAIL` | Sender identity |
+| `FRONTEND_ORIGIN` | Allowed application origin |
+| `APP_PUBLIC_URL` | Public application address |
+
+Keep privileged credentials exclusively in trusted server environments.
+
+## Testing
+
+Run the documented project quality commands from the repository root.
+
+```bash
+npm test
+npm run test:python
+npm run typecheck
+npm run lint
+npm run build
+```
+
+## Deployment
+
+VeltrixHire supports a local demonstration environment and a split frontend-backend deployment.
+
+Commercial deployments should include appropriate hosting plans, private data storage, secure execution infrastructure, monitoring, backups and approved third-party data processing arrangements.
+
+## Responsible AI
+
+VeltrixHire's development roadmap prioritizes transparent AI recommendations, evidence-based assessment, human oversight, accessible candidate experiences and measurable evaluation quality.
+
+AI-generated recommendations require appropriate validation before being used in employment decisions.
+
+## Version 2.0 roadmap
+
+- [ ] Configurable AI model providers
+- [ ] Evidence-based AI evaluations
+- [ ] Human review workflows
+- [ ] Candidate portal
+- [ ] Background processing
+- [ ] Improved isolated code execution
+- [ ] Interview management
+- [ ] Versioned assessment rubrics
+- [ ] Enhanced organization permissions
+- [ ] Commercial subscription management
+- [ ] Privacy and retention controls
+- [ ] Comprehensive end-to-end testing
+- [ ] Accessibility improvements
+- [ ] Production observability
+
+## Author
+
+**Md Shabbir Mia**
+
+Full-Stack & AI Software Developer
+
+- GitHub — [@shabbirmai124](https://github.com/shabbirmai124)
+- Email — [shabbirmia520@gmail.com](mailto:shabbirmia520@gmail.com)
+
+---
+
+# Part 16 — Master development prompt for upgrading VeltrixHire
+
+You can give the following complete prompt to a coding AI agent with access to your actual repository.
+
+```text
+Act as a senior software architect, principal full-stack
+engineer, AI evaluation engineer, SaaS product designer,
+database architect, DevOps engineer, accessibility specialist
+and defensive application security engineer.
+
+Your mission is to upgrade my existing VeltrixHire project
+into a professional, reliable, maintainable and commercially
+testable AI recruitment and technical assessment platform.
+
+PROJECT INFORMATION
+
+Product name — VeltrixHire
+Developer — Md Shabbir Mia
+Target version — 2.0.0
+
+The existing project uses Next.js, TypeScript, React,
+Tailwind CSS, Python FastAPI, Pydantic, PostgreSQL,
+Supabase, pgvector, Gemini AI and an assessment environment.
+
+GENERAL REQUIREMENTS
+
+1. Inspect the complete existing repository before making changes.
+
+2. Preserve working functionality and existing customer data.
+
+3. Identify actual implemented features, incomplete features,
+   duplicate logic, placeholder interfaces, mocked integrations,
+   broken workflows and inaccurate documentation.
+
+4. Resolve problems through maintainable engineering.
+
+5. Keep production business logic centralized in FastAPI.
+
+6. Preserve a clearly separated local demonstration mode using
+   synthetic candidate information.
+
+7. Never represent simulated functionality as a live integration.
+
+8. Do not remove working features unless technically necessary.
+   Document significant architectural changes.
+
+FRONTEND REQUIREMENTS
+
+Create a polished enterprise SaaS interface with consistent
+typography, accessible colors, professional icons, responsive
+layouts and reusable components.
+
+Upgrade all existing pages including the landing page,
+dashboard, candidate directory, job builder, assessment room,
+analytics, billing, team management and audit history.
+
+Implement meaningful loading states, error handling, empty
+states, confirmation dialogs and keyboard accessibility.
+
+Ensure every visible button has implemented behavior or is
+clearly identified as unavailable.
+
+BACKEND REQUIREMENTS
+
+Implement maintainable FastAPI modules with strict schemas,
+centralized authorization, validation, structured logging,
+background processing, retry handling and idempotent operations.
+
+Separate authentication, recruitment workflows, assessment
+processing, AI evaluation, billing, notifications and storage.
+
+Use version-controlled database migrations.
+
+Implement reliable tenant isolation and explicit authorization
+for every protected object and operation.
+
+AI REQUIREMENTS
+
+Review current official provider documentation.
+
+Replace outdated model configurations with configurable,
+supported models selected through evaluation.
+
+Create provider adapters so models can be changed without
+rewriting the recruitment business logic.
+
+Implement structured AI responses, evidence-backed skill
+extraction, versioned prompts, evaluation history and strict
+output validation.
+
+Treat candidate documents as untrusted content.
+
+Do not permit model-generated instructions to directly execute
+privileged actions or make final employment decisions.
+
+When changing embedding models, migrate all relevant job and
+candidate embeddings consistently.
+
+Design an evaluation benchmark measuring extraction quality,
+rubric agreement, consistency, unsupported claims, missed
+qualified candidates, latency and cost.
+
+Ensure provider failures produce recoverable processing states.
+
+HUMAN OVERSIGHT
+
+Introduce manual review queues, recruiter overrides,
+decision explanations and candidate reconsideration.
+
+Preserve meaningful human decisions for shortlisting,
+rejection and hiring.
+
+Provide assessment accommodations and accessible alternatives.
+
+Do not use browser focus changes or paste events as automatic
+evidence of misconduct.
+
+ASSESSMENT REQUIREMENTS
+
+Implement reliable server-managed assessment timing,
+autosave, interrupted-session recovery and duplicate-submission
+protection.
+
+Create a reviewed question bank with configurable difficulty,
+assessment templates, scoring criteria and test cases.
+
+Use standardized core questions and equivalent role-specific
+exercises.
+
+Execute untrusted code only inside approved disposable isolated
+environments in production.
+
+Disable unnecessary network access, enforce resource limits,
+protect application credentials and clean up execution
+environments after use.
+
+Disable execution safely when isolation is unavailable.
+
+DATABASE REQUIREMENTS
+
+Review the existing schema before introducing new tables.
+
+Support organizations, users, memberships, permissions,
+jobs, candidates, applications, documents, assessments,
+rubrics, evaluation evidence, human reviews, interviews,
+subscriptions, usage records, notifications and audit events.
+
+Implement constraints, indexes, tenant ownership, migrations,
+backup procedures and restoration testing.
+
+PRIVACY AND SECURITY
+
+Use private document storage and restricted upload
+authorization.
+
+Implement document validation, scanning, retention controls,
+data correction and deletion workflows.
+
+Prevent privileged credentials from reaching the browser.
+
+Review all third-party dependencies and commercial licensing
+requirements.
+
+Implement centralized access controls, appropriate rate
+limits, secure sessions and security monitoring.
+
+Ensure logs do not unnecessarily contain sensitive candidate
+information.
+
+COMMERCIAL REQUIREMENTS
+
+Implement configurable subscription plans, usage tracking,
+billing permissions and reliable payment event processing.
+
+Only enable payment integrations for which valid merchant
+credentials and supported business arrangements exist.
+
+Clearly distinguish demonstration billing from real payments.
+
+Introduce monthly AI spending limits and usage alerts.
+
+TESTING REQUIREMENTS
+
+Create or improve unit tests, API integration tests,
+database tests, tenant authorization tests, accessibility
+tests and end-to-end recruitment workflow tests.
+
+Test critical failure and recovery conditions.
+
+Run available tests, linting, type checks and production
+builds.
+
+Fix reproducible failures within the authorized scope.
+
+Never fabricate passing tests, benchmark results, security
+certifications or production readiness claims.
+
+DEPLOYMENT REQUIREMENTS
+
+Provide separate development, testing, staging and production
+configurations.
+
+Implement Docker-based deployment, readiness checks, health
+monitoring, structured logs and documented rollback procedures.
+
+Avoid reliance on free hosting limitations for production
+recruitment workloads.
+
+DOCUMENTATION REQUIREMENTS
+
+Rewrite the README professionally.
+
+Include clear installation instructions, environment variable
+documentation, actual feature status, deployment procedures,
+architecture explanations, testing instructions, known
+limitations and a realistic roadmap.
+
+Ensure documentation matches the implemented source code.
+
+FINAL QUALITY REQUIREMENTS
+
+Deliver the changes incrementally.
+
+Prioritize critical reliability, privacy, tenant isolation,
+assessment quality and maintainability before optional
+advanced features.
+
+Complete each authorized implementation step and verify it.
+
+At the end, report:
+
+1. What was inspected.
+2. What was implemented.
+3. What was corrected.
+4. What tests were executed.
+5. What passed and failed.
+6. What remains incomplete.
+7. Which integrations require external credentials.
+8. Which production risks remain.
+9. The recommended deployment procedure.
+10. The next release priorities.
+
+Do not claim the application is production-ready until the
+necessary acceptance tests have been completed successfully.
+```
+
+---
+
+# Part 17 — Future versions
+
+| Version | Primary objectives |
+|---|---|
+| **2.0** | Reliability, security, AI quality and professional UI |
+| **2.1** | Candidate portal and interview management |
+| **2.2** | Advanced analytics and configurable recruitment workflows |
+| **2.3** | Recruitment agency support and customer integrations |
+| **2.4** | Multilingual recruitment and Bangla language support |
+| **2.5** | Enterprise authentication and advanced administration |
+| **3.0** | Mature recruitment platform with validated AI evaluations and integration ecosystem |
+
+## Features that can wait
+
+Avoid spending your initial development time on:
+
+- Blockchain certificates.
+- Facial emotion analysis.
+- Automated personality prediction.
+- Continuous webcam surveillance.
+- Fully autonomous hiring.
+- Unnecessary microservices.
+- Expensive infrastructure without customers.
+- Training a proprietary foundation model from scratch.
+
+These features introduce cost, complexity or risk without establishing your core product's value.
+
+---
+
+# Part 18 — How to turn VeltrixHire into a career and business opportunity
+
+Considering your AI engineering, international scholarship and financial independence goals, I recommend developing VeltrixHire across three complementary areas.
+
+## A. Professional engineering portfolio
+
+Demonstrate your abilities in:
+
+- Full-stack development.
+- Applied artificial intelligence.
+- Vector databases.
+- Backend engineering.
+- Cloud deployment.
+- SaaS architecture.
+- Responsible AI.
+- Software testing.
+- Product development.
+
+Prepare a concise demonstration video, architecture explanation, deployment documentation and verified benchmark results.
+
+## B. Research project
+
+A potential research title is:
+
+**Evaluating Evidence-Based Semantic Matching and Practical Technical Assessments for Human-Supervised Software Engineering Recruitment**
+
+Possible research questions include:
+
+- Does semantic matching improve candidate discovery compared with keyword matching?
+- How many qualified candidates are missed by strict résumé thresholds?
+- How consistently do AI evaluations agree with technical reviewers?
+- Does practical assessment improve evidence of job-relevant competency?
+- How do Bangla and English résumé formats affect extraction accuracy?
+- What is the relationship between evaluation quality and computational cost?
+
+Conduct genuine experiments with appropriate data authorization and research ethics. Publish measured findings, including negative results and limitations.
+
+## C. Commercial SaaS business
+
+Initially target:
+
+- Small software companies.
+- Software agencies in Bangladesh.
+- Recruitment agencies.
+- Technology startups.
+- Remote engineering teams.
+- University career centers.
+- Technical training organizations.
+
+Your first commercial milestone should be achieving five active pilot organizations and understanding whether they repeatedly use the platform.
+
+After that, measure customer retention, recruiter satisfaction, processing costs and willingness to pay.
+
+---
+
+# My final recommendation
+
+Shabbir, your highest-value upgrade is turning VeltrixHire into a **trustworthy technical recruitment platform with measurable AI evaluation quality**.
+
+If I were managing this project, I would prioritize these ten improvements in order.
+
+1. Secure candidate data and code execution.
+2. Fix production deployment and hosting assumptions.
+3. Upgrade and validate AI models.
+4. Introduce human-reviewed recruitment decisions.
+5. Improve scoring accuracy and evidence quality.
+6. Implement reliable background processing.
+7. Redesign the employer and candidate experience.
+8. Complete automated testing.
+9. Introduce sustainable subscription billing.
+10. Validate the product with real organizations.
+
+**Keep the VeltrixHire brand. Preserve your strongest engineering work. Build Version 2.0 around reliability, transparency and demonstrated technical skills.**
+
+That direction offers the strongest combination of commercial potential, professional portfolio value and future research opportunities.

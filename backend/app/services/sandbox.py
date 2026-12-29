@@ -128,7 +128,9 @@ def execute_candidate_code(language: str, code: str) -> dict[str, Any]:
         )
 
     if lang == "python":
-        e2b_key = get_settings().e2b_api_key
+        settings = get_settings()
+        is_production = settings.environment.strip().lower() == "production"
+        e2b_key = settings.e2b_api_key
         if e2b_key:
             cloud = _run_e2b_python(cleaned, e2b_key)
             if cloud is not None:
@@ -138,6 +140,41 @@ def execute_candidate_code(language: str, code: str) -> dict[str, Any]:
                     re.MULTILINE,
                 )[:10]
                 return cloud
+            if is_production:
+                return {
+                    "language": "python",
+                    "execution_mode": "disabled_in_production",
+                    "syntax_valid": True,
+                    "stdout": "",
+                    "stderr": (
+                        "Isolated cloud sandbox is temporarily unavailable. "
+                        "Your code is preserved and will not run on the host server."
+                    ),
+                    "exit_code": 0,
+                    "defined_symbols": re.findall(
+                        r"^\s*(?:async\s+def|def|class)\s+([A-Za-z_][A-Za-z0-9_]*)",
+                        cleaned,
+                        re.MULTILINE,
+                    )[:10],
+                }
+
+        if is_production:
+            return {
+                "language": "python",
+                "execution_mode": "syntax_verified",
+                "syntax_valid": True,
+                "stdout": (
+                    f"Syntax check mode ({len(cleaned.splitlines())} lines). "
+                    "Live execution requires an isolated E2B sandbox in production."
+                ),
+                "stderr": "",
+                "exit_code": 0,
+                "defined_symbols": re.findall(
+                    r"^\s*(?:async\s+def|def|class)\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    cleaned,
+                    re.MULTILINE,
+                )[:10],
+            }
 
         proc = subprocess.run(
             [sys.executable or "python3", str(RUNNER_PATH)],

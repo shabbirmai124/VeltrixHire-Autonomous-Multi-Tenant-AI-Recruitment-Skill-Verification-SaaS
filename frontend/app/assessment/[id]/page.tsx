@@ -66,7 +66,9 @@ function AssessmentRoomContent() {
   const [submitting, setSubmitting] = useState(false);
   const [submitResult, setSubmitResult] =
     useState<AssessmentSubmitResult | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const draftStorageKey = `veltrix_draft_answers_${applicationId}`;
 
   const startedAtRef = useRef<number | null>(null);
   const limitSecondsRef = useRef<number>(720);
@@ -79,7 +81,13 @@ function AssessmentRoomContent() {
 
   useEffect(() => {
     answersRef.current = answers;
-  }, [answers]);
+    if (lobby?.status !== "in_progress" || submitResult) return;
+    try {
+      window.localStorage.setItem(draftStorageKey, JSON.stringify(answers));
+    } catch {
+      // Ignore storage quota/privacy mode errors
+    }
+  }, [answers, draftStorageKey, lobby?.status, submitResult]);
 
   useEffect(() => {
     sandboxCodeRef.current = sandboxCode;
@@ -127,6 +135,25 @@ function AssessmentRoomContent() {
             data.assessment_started_at
           ).getTime();
           setQuestions(data.questions);
+          try {
+            const savedDraft = window.localStorage.getItem(draftStorageKey);
+            if (savedDraft) {
+              const parsed = JSON.parse(savedDraft) as Record<string, string>;
+              const restored: Record<number, string> = {};
+              for (const [k, v] of Object.entries(parsed)) {
+                const numKey = Number(k);
+                if (Number.isFinite(numKey) && typeof v === "string") {
+                  restored[numKey] = v;
+                }
+              }
+              if (Object.keys(restored).length > 0) {
+                setAnswers(restored);
+                answersRef.current = restored;
+              }
+            }
+          } catch {
+            // Ignore malformed or blocked localStorage draft
+          }
         }
       })
       .catch((err) => {
@@ -144,12 +171,13 @@ function AssessmentRoomContent() {
     return () => {
       active = false;
     };
-  }, [applicationId]);
+  }, [applicationId, draftStorageKey]);
 
   const submitAssessment = useCallback(
     async (isAuto = false) => {
       if (submitting || submitResult) return;
       setSubmitting(true);
+      setSubmitError(null);
       try {
         const answerPayload = questions.map((q) => ({
           question_id: q.id,
@@ -174,6 +202,11 @@ function AssessmentRoomContent() {
           }
         );
 
+        try {
+          window.localStorage.removeItem(draftStorageKey);
+        } catch {
+          // Ignore storage errors
+        }
         setSubmitResult(res);
         pushToast(
           isAuto
@@ -184,13 +217,22 @@ function AssessmentRoomContent() {
       } catch (err) {
         const msg =
           err instanceof ApiError ? err.detail : "Failed to submit assessment.";
-        setError(msg);
+        setSubmitError(msg);
+        autoSubmittedRef.current = false;
         pushToast(msg, "error");
       } finally {
         setSubmitting(false);
       }
     },
-    [applicationId, pushToast, questions, sandboxLang, submitResult, submitting]
+    [
+      applicationId,
+      draftStorageKey,
+      pushToast,
+      questions,
+      sandboxLang,
+      submitResult,
+      submitting,
+    ]
   );
 
   useEffect(() => {
@@ -381,11 +423,12 @@ function AssessmentRoomContent() {
         {safeBookingUrl && (
           <div className="border-b border-slate-200 pb-6 space-y-3">
             <p className="text-sm font-semibold text-slate-950">
-              Fast-track interview unlocked (Score &ge; 80)
+              Interview scheduling link available (Score &ge; 80)
             </p>
             <p className="text-sm text-slate-600">
-              Your score qualifies for immediate scheduling on {lobby.company_name}
-              &apos;s engineering calendar.
+              Your verification meets {lobby.company_name}&apos;s fast-track
+              scheduling threshold. Final hiring decisions are made by their
+              team after human review.
             </p>
             <a
               href={safeBookingUrl}
@@ -400,8 +443,8 @@ function AssessmentRoomContent() {
         )}
 
         <p className="text-sm leading-relaxed text-slate-600">
-          Your written solutions and rubric critique have been delivered to{" "}
-          {lobby.company_name}&apos;s hiring leaderboard.
+          Your written solutions and advisory rubric feedback have been
+          delivered to {lobby.company_name}&apos;s hiring team for human review.
         </p>
       </div>
     );
@@ -435,21 +478,23 @@ function AssessmentRoomContent() {
           <p className="font-semibold text-slate-950">Session rules</p>
           <ul className="space-y-2 text-sm text-slate-600">
             <li>
-              1. You have <strong>{durationMinutes} minutes</strong> to answer{" "}
-              {Math.max(3, questions.length || 3)} engineering scenarios tailored
-              to your resume.
+              1. You have <strong>{durationMinutes} minutes</strong> to answer 3
+              engineering scenarios tailored to your resume.
             </li>
             <li>
-              2. The countdown is server-synced; refreshing the browser does not
-              reset your remaining time.
+              2. The countdown is server-synced; draft answers are autosaved in
+              this browser tab, and refreshing does not reset remaining time.
             </li>
             <li>
-              3. Switching tabs or pasting large external text blocks is recorded
-              on your integrity report.
+              3. Only tab-focus loss counts and large external paste counts
+              (&gt;150 characters) are logged as contextual signals—never
+              clipboard contents, webcam, or microphone. No automated rejection
+              occurs; all signals are reviewed in context by humans.
             </li>
             <li>
               4. Use the optional Python or TypeScript scratchpad below to verify
-              code snippets.
+              code snippets. Contact {lobby.company_name} if you need extra time
+              or an accessibility accommodation before starting.
             </li>
           </ul>
         </div>
@@ -494,6 +539,9 @@ function AssessmentRoomContent() {
           )}
 
           <div
+            role="timer"
+            aria-label={`Time remaining: ${formatClock(remainingSeconds)}`}
+            aria-live={remainingSeconds <= 120 ? "polite" : "off"}
             className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1 font-mono tabular-nums text-sm font-semibold ${
               remainingSeconds <= 120
                 ? "border-rose-200 bg-rose-50 text-rose-800"
@@ -507,7 +555,11 @@ function AssessmentRoomContent() {
       </div>
 
       {tabSwitches > 0 && (
-        <div className="flex items-center gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+        >
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
           <span>
             Focus loss logged ({tabSwitches} event{tabSwitches === 1 ? "" : "s"}).
@@ -519,13 +571,19 @@ function AssessmentRoomContent() {
       <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
         {questions.map((q) => (
           <div key={q.id} className="p-6 space-y-3">
-            <p className="font-mono tabular-nums text-xs font-medium text-blue-700">
-              Scenario {q.id} of {questions.length}
-            </p>
-            <p className="text-sm font-medium leading-relaxed text-slate-950">
-              {q.question}
-            </p>
+            <label
+              htmlFor={`assessment-answer-${q.id}`}
+              className="block space-y-2"
+            >
+              <span className="block font-mono tabular-nums text-xs font-medium text-blue-700">
+                Scenario {q.id} of {questions.length}
+              </span>
+              <span className="block text-sm font-medium leading-relaxed text-slate-950">
+                {q.question}
+              </span>
+            </label>
             <textarea
+              id={`assessment-answer-${q.id}`}
               rows={5}
               value={answers[q.id] ?? ""}
               onPaste={handlePasteDetect}
@@ -548,6 +606,16 @@ function AssessmentRoomContent() {
         onCodeChange={setSandboxCode}
         onRun={() => void handleRunSandbox()}
       />
+
+      {submitError && (
+        <div
+          role="alert"
+          className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+        >
+          {submitError} Your answers are still preserved above—please retry
+          submission.
+        </div>
+      )}
 
       <button
         type="button"

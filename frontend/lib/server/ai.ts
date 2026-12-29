@@ -45,14 +45,38 @@ export interface AIUsageMeta {
   latency_ms: number;
 }
 
-const FLASH_MODEL =
-  process.env.GEMINI_FLASH_MODEL?.trim() || "gemini-2.5-flash";
+const FAST_MODEL =
+  process.env.AI_MODEL_FAST?.trim() ||
+  process.env.GEMINI_FLASH_MODEL?.trim() ||
+  "gemini-3.5-flash-lite";
+const REASONING_MODEL =
+  process.env.AI_MODEL_REASONING?.trim() ||
+  process.env.GEMINI_FLASH_MODEL?.trim() ||
+  "gemini-helium";
 const EMBED_MODEL =
-  process.env.GEMINI_EMBEDDING_MODEL?.trim() || "gemini-embedding-001";
-const EMBED_DIMS = Number(process.env.EMBEDDING_DIMENSIONS || 768);
+  process.env.AI_EMBEDDING_MODEL?.trim() ||
+  process.env.GEMINI_EMBEDDING_MODEL?.trim() ||
+  "gemini-embedding-2";
+const EMBED_DIMS = Number(
+  process.env.AI_EMBEDDING_DIMENSIONS ||
+    process.env.EMBEDDING_DIMENSIONS ||
+    768
+);
+const AI_TIMEOUT_MS = Math.max(
+  1000,
+  Number(process.env.AI_REQUEST_TIMEOUT_SECONDS || 20) * 1000
+);
+const AI_MAX_RETRIES = Math.max(
+  0,
+  Math.min(3, Number(process.env.AI_MAX_RETRIES || 1))
+);
 
 function getGeminiApiKey(): string {
   return process.env.GEMINI_API_KEY?.trim() || "";
+}
+
+function supportsLegacySamplingParams(modelName: string): boolean {
+  return !modelName.toLowerCase().startsWith("gemini-helium");
 }
 
 function wrapUntrustedResumeText(rawText: string, maxChars = 16000): string {
@@ -65,60 +89,80 @@ function wrapUntrustedResumeText(rawText: string, maxChars = 16000): string {
 async function callGeminiStructured<T>(
   prompt: string,
   responseSchema: Record<string, unknown>,
-  temperature: number
+  temperature: number,
+  modelName: string = FAST_MODEL
 ): Promise<{ data: T; usage: AIUsageMeta } | null> {
   const apiKey = getGeminiApiKey();
   if (!apiKey) return null;
 
-  const started = Date.now();
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        FLASH_MODEL
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema,
-            temperature,
-          },
-        }),
-      }
-    );
-
-    if (!res.ok) return null;
-    const json = (await res.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-      usageMetadata?: {
-        promptTokenCount?: number;
-        candidatesTokenCount?: number;
-      };
-    };
-
-    const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) return null;
-
-    const parsed = JSON.parse(rawText) as T;
-    return {
-      data: parsed,
-      usage: {
-        model: FLASH_MODEL,
-        prompt_tokens: Number(json.usageMetadata?.promptTokenCount ?? 0),
-        completion_tokens: Number(
-          json.usageMetadata?.candidatesTokenCount ?? 0
-        ),
-        latency_ms: Math.max(1, Date.now() - started),
-      },
-    };
-  } catch {
-    return null;
+  const generationConfig: Record<string, unknown> = {
+    responseMimeType: "application/json",
+    responseSchema,
+  };
+  if (supportsLegacySamplingParams(modelName)) {
+    generationConfig.temperature = temperature;
   }
+
+  const started = Date.now();
+  for (let attempt = 0; attempt <= AI_MAX_RETRIES; attempt += 1) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          modelName
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig,
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        if ((res.status === 429 || res.status >= 500) && attempt < AI_MAX_RETRIES) {
+          await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+          continue;
+        }
+        return null;
+      }
+
+      const json = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+        usageMetadata?: {
+          promptTokenCount?: number;
+          candidatesTokenCount?: number;
+        };
+      };
+
+      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) return null;
+
+      const parsed = JSON.parse(rawText) as T;
+      return {
+        data: parsed,
+        usage: {
+          model: modelName,
+          prompt_tokens: Number(json.usageMetadata?.promptTokenCount ?? 0),
+          completion_tokens: Number(
+            json.usageMetadata?.candidatesTokenCount ?? 0
+          ),
+          latency_ms: Math.max(1, Date.now() - started),
+        },
+      };
+    } catch {
+      if (attempt < AI_MAX_RETRIES) {
+        await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+        continue;
+      }
+      return null;
+    }
+  }
+  return null;
 }
 
 export async function generateEmbedding(
@@ -129,48 +173,63 @@ export async function generateEmbedding(
   const apiKey = getGeminiApiKey();
 
   if (apiKey) {
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          EMBED_MODEL
-        )}:embedContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: `models/${EMBED_MODEL}`,
-            content: { parts: [{ text: text.slice(0, 8000) }] },
-            taskType,
-            outputDimensionality: EMBED_DIMS,
-          }),
-        }
-      );
-      if (res.ok) {
-        const json = (await res.json()) as {
-          embedding?: { values?: number[] };
-        };
-        const values = json.embedding?.values;
-        if (Array.isArray(values) && values.length > 0) {
-          return {
-            vector: l2Normalize(values),
-            usage: {
-              model: EMBED_MODEL,
-              prompt_tokens: Math.max(1, Math.floor(text.slice(0, 8000).length / 4)),
-              completion_tokens: 0,
-              latency_ms: Math.max(1, Date.now() - started),
-            },
+    for (let attempt = 0; attempt <= AI_MAX_RETRIES; attempt += 1) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            EMBED_MODEL
+          )}:embedContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+            body: JSON.stringify({
+              model: `models/${EMBED_MODEL}`,
+              content: { parts: [{ text: text.slice(0, 8000) }] },
+              taskType,
+              outputDimensionality: EMBED_DIMS,
+            }),
+          }
+        );
+        if (res.ok) {
+          const json = (await res.json()) as {
+            embedding?: { values?: number[] };
           };
+          const values = json.embedding?.values;
+          if (Array.isArray(values) && values.length > 0) {
+            return {
+              vector: l2Normalize(values),
+              usage: {
+                model: EMBED_MODEL,
+                prompt_tokens: Math.max(
+                  1,
+                  Math.floor(text.slice(0, 8000).length / 4)
+                ),
+                completion_tokens: 0,
+                latency_ms: Math.max(1, Date.now() - started),
+              },
+            };
+          }
         }
+        if ((res.status === 429 || res.status >= 500) && attempt < AI_MAX_RETRIES) {
+          await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+          continue;
+        }
+        break;
+      } catch {
+        if (attempt < AI_MAX_RETRIES) {
+          await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+          continue;
+        }
+        break;
       }
-    } catch {
-      // Fallback below
     }
   }
 
   return {
     vector: deterministicEmbedding(text, EMBED_DIMS),
     usage: {
-      model: `${EMBED_MODEL} (local-fallback)`,
+      model: `local-deterministic-embed-${EMBED_DIMS}`,
       prompt_tokens: Math.max(1, Math.floor(text.slice(0, 8000).length / 4)),
       completion_tokens: 0,
       latency_ms: Math.max(1, Date.now() - started),
@@ -200,7 +259,12 @@ export async function polishJobDescription(input: {
     required: ["polished_description", "suggested_skills"],
   };
 
-  const live = await callGeminiStructured<JobPolishAI>(prompt, schema, 0.25);
+  const live = await callGeminiStructured<JobPolishAI>(
+    prompt,
+    schema,
+    0.25,
+    FAST_MODEL
+  );
   if (live) return live;
 
   const started = Date.now();
@@ -248,7 +312,7 @@ export async function polishJobDescription(input: {
   return {
     data: { polished_description, suggested_skills: suggested },
     usage: {
-      model: `${FLASH_MODEL} (local-fallback)`,
+      model: "veltrix-jd-synthesizer (local-fallback)",
       prompt_tokens: Math.max(40, Math.floor(prompt.length / 4)),
       completion_tokens: Math.floor(polished_description.length / 4),
       latency_ms: Math.max(12, Date.now() - started),
@@ -398,7 +462,12 @@ export async function evaluateResume(input: {
     ],
   };
 
-  const live = await callGeminiStructured<ResumeEvaluationAI>(prompt, schema, 0.1);
+  const live = await callGeminiStructured<ResumeEvaluationAI>(
+    prompt,
+    schema,
+    0.1,
+    REASONING_MODEL
+  );
   if (live) {
     live.data.rubric_score = clampScore(live.data.rubric_score);
     return live;
@@ -568,7 +637,7 @@ export async function evaluateResume(input: {
       reasoning_summary: `Matched ${matchedReq.length} of ${input.requiredSkills.length} required skills for ${input.jobTitle}; ${expSummary}.`,
     },
     usage: {
-      model: `${FLASH_MODEL} (local-fallback)`,
+      model: "veltrix-rubric-evaluator (local-fallback)",
       prompt_tokens: Math.max(80, Math.floor(prompt.length / 4)),
       completion_tokens: 180,
       latency_ms: Math.max(25, Date.now() - started),
@@ -613,7 +682,7 @@ export async function generateAssessmentQuestions(input: {
 
   const live = await callGeminiStructured<{
     questions: TechnicalQuestionInternal[];
-  }>(prompt, schema, 0.2);
+  }>(prompt, schema, 0.2, REASONING_MODEL);
 
   if (live && live.data.questions?.length === 3) {
     return { questions: live.data.questions, usage: live.usage };
@@ -659,7 +728,7 @@ export async function generateAssessmentQuestions(input: {
   return {
     questions,
     usage: {
-      model: `${FLASH_MODEL} (local-fallback)`,
+      model: "veltrix-question-gen (local-fallback)",
       prompt_tokens: Math.max(60, Math.floor(prompt.length / 4)),
       completion_tokens: 210,
       latency_ms: Math.max(18, Date.now() - started),
@@ -706,7 +775,12 @@ export async function gradeAssessment(input: {
     required: ["question_evaluations", "technical_score", "grading_feedback"],
   };
 
-  const live = await callGeminiStructured<AssessmentGradeAI>(prompt, schema, 0.1);
+  const live = await callGeminiStructured<AssessmentGradeAI>(
+    prompt,
+    schema,
+    0.1,
+    REASONING_MODEL
+  );
   if (live) {
     live.data.technical_score = clampScore(live.data.technical_score);
     return live;
@@ -775,7 +849,7 @@ export async function gradeAssessment(input: {
           : "Responses were too brief or lacked concrete systems architecture details.",
     },
     usage: {
-      model: `${FLASH_MODEL} (local-fallback)`,
+      model: "veltrix-principal-grader (local-fallback)",
       prompt_tokens: Math.max(80, Math.floor(prompt.length / 4)),
       completion_tokens: 180,
       latency_ms: Math.max(20, Date.now() - started),

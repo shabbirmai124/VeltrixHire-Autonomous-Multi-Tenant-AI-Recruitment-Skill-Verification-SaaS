@@ -85,7 +85,7 @@ export default function AnalyticsPage() {
                 {data.total_applicants}
               </p>
               <p className="mt-1 font-mono tabular-nums text-xs text-slate-500">
-                {data.passed_cv_gate} passed 70+ CV gate
+                {data.passed_cv_gate} passed configured CV gate
               </p>
             </div>
             <div className="p-4">

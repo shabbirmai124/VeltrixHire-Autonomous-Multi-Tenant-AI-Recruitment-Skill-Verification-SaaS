@@ -229,7 +229,7 @@ async def submit_assessment(
         else None
     )
     auto_booking_url = sanitize_external_url(raw_booking) if raw_booking else None
-    if final_score >= 85 and emp and emp.get("email"):
+    if final_score >= 80 and emp and emp.get("email"):
         send_shortlist_alert_email(
             emp["email"],
             emp["company_name"],

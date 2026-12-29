@@ -179,18 +179,18 @@ def evaluate_resume(
             f"{PROMPT_FENCE_START}\n{safe_cv}\n{PROMPT_FENCE_END}"
         )
         try:
+            gen_cfg_kwargs: dict[str, Any] = {"response_mime_type": "application/json"}
+            if not settings.gemini_reasoning_model.lower().startswith("gemini-helium"):
+                gen_cfg_kwargs["temperature"] = 0.1
             resp = client.models.generate_content(
-                model=settings.gemini_flash_model,
+                model=settings.gemini_reasoning_model,
                 contents=prompt,
-                config=genai_types.GenerateContentConfig(
-                    temperature=0.1,
-                    response_mime_type="application/json",
-                ),
+                config=genai_types.GenerateContentConfig(**gen_cfg_kwargs),
             )
             parsed = json.loads(resp.text or "{}")
             if "rubric_score" in parsed:
                 return parsed, AiUsage(
-                    model=settings.gemini_flash_model,
+                    model=settings.gemini_reasoning_model,
                     prompt_tokens=max(200, len(prompt) // 4),
                     completion_tokens=220,
                     latency_ms=_elapsed_ms(start),
@@ -267,8 +267,9 @@ def generate_assessment_questions(
             "expected_concepts": ["tenant", "rls", "isolation", "metrics", "audit"],
         },
     ]
+    # Honest attribution: this path currently runs deterministic local question generation.
     return questions, AiUsage(
-        model=get_settings().gemini_flash_model if get_settings().gemini_api_key else "veltrix-question-gen",
+        model="veltrix-question-gen (local-heuristic)",
         prompt_tokens=180,
         completion_tokens=240,
         latency_ms=_elapsed_ms(start),
@@ -318,8 +319,9 @@ def grade_assessment(
             "grading_feedback": f"Evaluated {len(evals)} technical scenarios for {job_title}. Mean technical proficiency: {tech_score}/100.",
             "question_evaluations": evals,
         },
+        # Honest attribution: this path currently runs deterministic local rubric grading.
         AiUsage(
-            model=get_settings().gemini_flash_model if get_settings().gemini_api_key else "veltrix-principal-grader",
+            model="veltrix-principal-grader (local-heuristic)",
             prompt_tokens=320,
             completion_tokens=210,
             latency_ms=_elapsed_ms(start),

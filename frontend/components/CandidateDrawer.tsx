@@ -195,6 +195,11 @@ export function CandidateDrawer({
             </div>
           </dl>
 
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            Scores and focus/paste counts are advisory signals for human
+            review, never automatic hiring or rejection decisions.
+          </p>
+
           <div className="flex flex-wrap items-center gap-2">
             {candidate.has_resume_pdf && onDownloadResume && (
               <button
@@ -375,6 +380,7 @@ export function CandidateDrawer({
               className="flex gap-2"
             >
               <input
+                aria-label="Hiring team review note"
                 value={noteInput}
                 onChange={(e) =>
                   setNoteDraft({ candidateId: candidate.id, text: e.target.value })

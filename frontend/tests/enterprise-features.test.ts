@@ -331,4 +331,51 @@ describe("enterprise features, security guards, and bug fixes", () => {
     assert.equal(reloaded.sandbox_code, codeSnippet);
     assert.ok(reloaded.sandbox_output && reloaded.sandbox_output.length > 0);
   });
+
+  it("isolates in-memory AI evaluation traces strictly per employer workspace", async () => {
+    const store = resetMemoryStore();
+    const orgA = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const orgB = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    for (const [id, email, name] of [
+      [orgA, "owner@orga.dev", "Org A"],
+      [orgB, "owner@orgb.dev", "Org B"],
+    ] as const) {
+      store.employers.set(id, {
+        id,
+        company_name: name,
+        email,
+        plan_tier: "pro_monthly",
+        max_screenings: 999,
+        screenings_used: 0,
+        calendly_url: null,
+      });
+    }
+    const cookieA = buildSessionCookieHeader({
+      employerId: orgA,
+      email: "owner@orga.dev",
+      companyName: "Org A",
+    });
+    const cookieB = buildSessionCookieHeader({
+      employerId: orgB,
+      email: "owner@orgb.dev",
+      companyName: "Org B",
+    });
+
+    await handleCreateJob(
+      null,
+      {
+        title: "Org A Secret Pipeline",
+        required_skills: ["Rust", "PostgreSQL"],
+        description:
+          "Build zero-trust distributed storage systems with multi-tenant boundaries.",
+      },
+      cookieA
+    );
+
+    const analyticsA = await handleAnalyticsOverview(null, cookieA);
+    const analyticsB = await handleAnalyticsOverview(null, cookieB);
+    assert.ok(analyticsA.recent_traces.length >= 1);
+    assert.equal(analyticsB.recent_traces.length, 0);
+    assert.equal(analyticsB.total_ai_tokens, 0);
+  });
 });

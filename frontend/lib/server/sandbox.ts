@@ -346,6 +346,8 @@ export async function executeCandidateCode(
     );
   }
 
+  const isProduction =
+    (process.env.ENVIRONMENT || "").trim().toLowerCase() === "production";
   const e2bKey = process.env.E2B_API_KEY?.trim() || "";
   if (e2bKey && lang === "python") {
     const preCheck = analyzePythonSyntax(cleaned);
@@ -367,6 +369,8 @@ export async function executeCandidateCode(
           "X-API-Key": e2bKey,
           "Content-Type": "application/json",
         },
+        signal: AbortSignal.timeout(10000),
+        // Configure outbound network egress restrictions on the E2B template in production.
         body: JSON.stringify({ templateID: "code-interpreter-v1" }),
       });
       if (createRes.ok) {
@@ -381,11 +385,13 @@ export async function executeCandidateCode(
           const execRes = await fetch(`https://49999-${domain}/execute`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(10000),
             body: JSON.stringify({ code: cleaned, language: "python" }),
           });
           await fetch(`https://api.e2b.dev/sandboxes/${sandboxId}`, {
             method: "DELETE",
             headers: { "X-API-Key": e2bKey },
+            signal: AbortSignal.timeout(4000),
           }).catch(() => undefined);
 
           if (execRes.ok) {
@@ -414,11 +420,38 @@ export async function executeCandidateCode(
         }
       }
     } catch {
-      // Fall back to local Python 3 AST-isolated sandbox
+      // Handled below: never fall back to host execution in production
+    }
+
+    if (isProduction) {
+      return {
+        language: lang,
+        execution_mode: "disabled_in_production",
+        syntax_valid: preCheck.valid,
+        stdout: "",
+        stderr:
+          "Isolated cloud sandbox is temporarily unavailable. Your code is preserved and syntax-checked, and will not run on the host server.",
+        exit_code: 0,
+        defined_symbols: preCheck.symbols,
+      };
     }
   }
 
   if (lang === "python") {
+    if (isProduction) {
+      const preCheck = analyzePythonSyntax(cleaned);
+      return {
+        language: lang,
+        execution_mode: "syntax_verified",
+        syntax_valid: preCheck.valid,
+        stdout: preCheck.valid
+          ? `Syntax verified (${cleaned.split(/\r?\n/).length} lines). Live execution requires an isolated E2B sandbox in production.`
+          : "",
+        stderr: preCheck.valid ? "" : preCheck.message,
+        exit_code: preCheck.valid ? 0 : 1,
+        defined_symbols: preCheck.symbols,
+      };
+    }
     const runnerPath = resolvePythonRunnerPath();
     if (runnerPath) {
       const pyResult = await runLocalPythonSandbox(runnerPath, cleaned);

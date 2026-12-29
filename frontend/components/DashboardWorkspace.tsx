@@ -288,7 +288,7 @@ export function DashboardWorkspace({
                   </h3>
                   <p className="font-mono tabular-nums text-xs text-slate-500">
                     {job.applicant_count} applicants · {job.qualified_count}{" "}
-                    passed 70+ gate
+                    passed {job.pass_threshold ?? 70}+ gate
                   </p>
                 </div>
 

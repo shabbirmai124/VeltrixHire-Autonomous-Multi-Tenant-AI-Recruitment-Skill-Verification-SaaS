@@ -213,6 +213,7 @@ function getOrCreateMemoryEmployer(employer: AuthenticatedEmployer): StoredEmplo
 }
 
 function recordMemoryTrace(params: {
+  employer_id: string;
   operation: string;
   model: string;
   prompt_tokens: number;
@@ -226,6 +227,7 @@ function recordMemoryTrace(params: {
     1_000_000;
   store.traces.unshift({
     id: crypto.randomUUID(),
+    employer_id: params.employer_id,
     operation: params.operation,
     model: params.model,
     prompt_tokens: params.prompt_tokens,
@@ -301,6 +303,31 @@ async function recordSupabaseTrace(
   }
 }
 
+async function recordSupabaseAudit(
+  supabase: SupabaseClient,
+  params: {
+    employer: AuthenticatedEmployer;
+    action: string;
+    entity_type: string;
+    entity_id?: string | null;
+    summary: string;
+  }
+): Promise<void> {
+  try {
+    await supabase.from("audit_logs").insert({
+      employer_id: params.employer.id,
+      actor_email: params.employer.actor_email,
+      actor_role: params.employer.role,
+      action: params.action,
+      entity_type: params.entity_type,
+      entity_id: params.entity_id ?? null,
+      summary: params.summary,
+    });
+  } catch {
+    // non-fatal audit logging
+  }
+}
+
 async function requireSupabaseJobOwner(
   supabase: SupabaseClient,
   jobId: string,
@@ -360,7 +387,7 @@ export async function handleListPublicJobs(
     const { data } = await supabase
       .from("jobs")
       .select(
-        "id, company_name, title, department, experience_level, location, salary_range, employment_type, description, required_skills, is_active, created_at"
+        "id, company_name, title, department, experience_level, location, salary_range, employment_type, description, required_skills, pass_threshold, assessment_minutes, is_active, created_at"
       )
       .eq("is_active", true)
       .order("created_at", { ascending: false })
@@ -379,8 +406,14 @@ export async function handleListPublicJobs(
       required_skills: Array.isArray(r.required_skills)
         ? (r.required_skills as string[])
         : [],
-      pass_threshold: 70,
-      assessment_minutes: 12,
+      pass_threshold: clampPassThreshold(
+        r.pass_threshold as number | undefined,
+        70
+      ),
+      assessment_minutes: clampAssessmentMinutes(
+        r.assessment_minutes as number | undefined,
+        12
+      ),
       is_active: Boolean(r.is_active),
       created_at: String(r.created_at),
     }));
@@ -432,7 +465,7 @@ export async function handleGetPublicJob(jobId: string): Promise<PublicJob> {
     const { data: row } = await supabase
       .from("jobs")
       .select(
-        "id, company_name, title, department, experience_level, location, salary_range, employment_type, description, required_skills, is_active, created_at"
+        "id, company_name, title, department, experience_level, location, salary_range, employment_type, description, required_skills, pass_threshold, assessment_minutes, is_active, created_at"
       )
       .eq("id", jobId)
       .eq("is_active", true)
@@ -457,8 +490,14 @@ export async function handleGetPublicJob(jobId: string): Promise<PublicJob> {
       required_skills: Array.isArray(row.required_skills)
         ? (row.required_skills as string[])
         : [],
-      pass_threshold: 70,
-      assessment_minutes: 12,
+      pass_threshold: clampPassThreshold(
+        row.pass_threshold as number | undefined,
+        70
+      ),
+      assessment_minutes: clampAssessmentMinutes(
+        row.assessment_minutes as number | undefined,
+        12
+      ),
       is_active: Boolean(row.is_active),
       created_at: String(row.created_at),
     };
@@ -532,7 +571,11 @@ export async function handlePolishJob(
       latency_ms: usage.latency_ms,
     });
   } else {
-    recordMemoryTrace({ operation: "job_polish", ...usage });
+    recordMemoryTrace({
+      employer_id: employer.id,
+      operation: "job_polish",
+      ...usage,
+    });
   }
 
   return {
@@ -555,7 +598,7 @@ export async function handleListEmployerJobs(
     const { data: jobRows } = await supabase
       .from("jobs")
       .select(
-        "id, employer_id, company_name, title, department, experience_level, location, salary_range, employment_type, calendly_url, description, required_skills, is_active, created_at"
+        "id, employer_id, company_name, title, department, experience_level, location, salary_range, employment_type, calendly_url, description, required_skills, pass_threshold, assessment_minutes, is_active, created_at"
       )
       .eq("employer_id", employer.id)
       .order("created_at", { ascending: false });
@@ -563,6 +606,17 @@ export async function handleListEmployerJobs(
     if (!jobRows || jobRows.length === 0) return [];
 
     const jobIds = jobRows.map((j) => String(j.id));
+    const thresholdByJob = new Map<string, number>();
+    for (const j of jobRows) {
+      thresholdByJob.set(
+        String(j.id),
+        clampPassThreshold(
+          j.pass_threshold as number | undefined,
+          PASS_GATE_THRESHOLD
+        )
+      );
+    }
+
     const { data: appRows } = await supabase
       .from("applications")
       .select("job_id, match_score")
@@ -572,8 +626,9 @@ export async function handleListEmployerJobs(
     const qualifiedCounts = new Map<string, number>();
     for (const app of appRows ?? []) {
       const jid = String(app.job_id);
+      const thresh = thresholdByJob.get(jid) ?? PASS_GATE_THRESHOLD;
       totalCounts.set(jid, (totalCounts.get(jid) ?? 0) + 1);
-      if (Number(app.match_score ?? 0) >= PASS_GATE_THRESHOLD) {
+      if (Number(app.match_score ?? 0) >= thresh) {
         qualifiedCounts.set(jid, (qualifiedCounts.get(jid) ?? 0) + 1);
       }
     }
@@ -595,8 +650,14 @@ export async function handleListEmployerJobs(
       required_skills: Array.isArray(row.required_skills)
         ? (row.required_skills as string[])
         : [],
-      pass_threshold: 70,
-      assessment_minutes: 12,
+      pass_threshold: clampPassThreshold(
+        row.pass_threshold as number | undefined,
+        70
+      ),
+      assessment_minutes: clampAssessmentMinutes(
+        row.assessment_minutes as number | undefined,
+        12
+      ),
       is_active: Boolean(row.is_active),
       applicant_count: totalCounts.get(String(row.id)) ?? 0,
       qualified_count: qualifiedCounts.get(String(row.id)) ?? 0,
@@ -731,6 +792,13 @@ export async function handleCreateJob(
       completion_tokens: usage.completion_tokens,
       latency_ms: usage.latency_ms,
     });
+    await recordSupabaseAudit(supabase, {
+      employer,
+      action: "job.created",
+      entity_type: "job",
+      entity_id: String(row.id),
+      summary: `Published role pipeline "${title}" (gate ${passThreshold}/100, ${assessmentMinutes}m window)`,
+    });
 
     return {
       id: String(row.id),
@@ -805,7 +873,11 @@ export async function handleCreateJob(
   };
   store.jobs.set(jobId, stored);
 
-  recordMemoryTrace({ operation: "job_embedding", ...usage });
+  recordMemoryTrace({
+    employer_id: employer.id,
+    operation: "job_embedding",
+    ...usage,
+  });
   recordMemoryAudit({
     employer,
     action: "job.created",
@@ -964,6 +1036,27 @@ export async function handleUpdateJob(
       if (data) updated = data as Record<string, unknown>;
     }
 
+    await recordSupabaseAudit(supabase, {
+      employer,
+      action: "job.updated",
+      entity_type: "job",
+      entity_id: jobId,
+      summary: `Updated role configuration for "${String(updated.title)}"`,
+    });
+
+    const resolvedThreshold = clampPassThreshold(
+      updated.pass_threshold as number | undefined,
+      70
+    );
+    const { data: jobApps } = await supabase
+      .from("applications")
+      .select("match_score")
+      .eq("job_id", jobId);
+    const applicantCount = (jobApps ?? []).length;
+    const qualifiedCount = (jobApps ?? []).filter(
+      (a) => Number(a.match_score ?? 0) >= resolvedThreshold
+    ).length;
+
     return {
       id: String(updated.id),
       employer_id: String(updated.employer_id),
@@ -979,17 +1072,14 @@ export async function handleUpdateJob(
       required_skills: Array.isArray(updated.required_skills)
         ? (updated.required_skills as string[])
         : [],
-      pass_threshold: clampPassThreshold(
-        updated.pass_threshold as number | undefined,
-        70
-      ),
+      pass_threshold: resolvedThreshold,
       assessment_minutes: clampAssessmentMinutes(
         updated.assessment_minutes as number | undefined,
         12
       ),
       is_active: Boolean(updated.is_active),
-      applicant_count: 0,
-      qualified_count: 0,
+      applicant_count: applicantCount,
+      qualified_count: qualifiedCount,
       created_at: String(updated.created_at),
     };
   }
@@ -1085,7 +1175,11 @@ export async function handleUpdateJob(
       "RETRIEVAL_DOCUMENT"
     );
     job.job_embedding = embedRes.vector;
-    recordMemoryTrace({ operation: "job_embedding", ...embedRes.usage });
+    recordMemoryTrace({
+      employer_id: employer.id,
+      operation: "job_embedding",
+      ...embedRes.usage,
+    });
   }
 
   recordMemoryAudit({
@@ -1135,11 +1229,18 @@ export async function handleDeleteJob(
   requireRole(employer, "owner", "recruiter");
 
   if (supabase) {
-    await requireSupabaseJobOwner(supabase, jobId, employer.id);
+    const jobRow = await requireSupabaseJobOwner(supabase, jobId, employer.id);
     const { error } = await supabase.from("jobs").delete().eq("id", jobId);
     if (error) {
       throw new HttpError(500, "Could not delete job pipeline.");
     }
+    await recordSupabaseAudit(supabase, {
+      employer,
+      action: "job.deleted",
+      entity_type: "job",
+      entity_id: jobId,
+      summary: `Deleted role pipeline "${String(jobRow.title ?? jobId)}"`,
+    });
     return;
   }
 
@@ -1284,8 +1385,12 @@ export async function handleJobLeaderboard(
       };
     });
 
+    const jobThreshold = clampPassThreshold(
+      job.pass_threshold as number | undefined,
+      PASS_GATE_THRESHOLD
+    );
     const passedGate = candidates.filter(
-      (c) => c.match_score >= PASS_GATE_THRESHOLD
+      (c) => c.match_score >= jobThreshold
     ).length;
     const completedVer = candidates.filter(
       (c) => c.assessment_status === "graded"
@@ -1544,7 +1649,11 @@ export async function handleSemanticSearch(
     query,
     "RETRIEVAL_QUERY"
   );
-  recordMemoryTrace({ operation: "semantic_search", ...usage });
+  recordMemoryTrace({
+    employer_id: employer.id,
+    operation: "semantic_search",
+    ...usage,
+  });
 
   const matches: SemanticSearchMatch[] = Array.from(
     store.applications.values()
@@ -1755,7 +1864,16 @@ export async function handleApplyToJob(
         upsert: false,
       });
 
-    const qualified = hybridMatchScore >= PASS_GATE_THRESHOLD;
+    const passThreshold = clampPassThreshold(
+      job.pass_threshold as number | undefined,
+      PASS_GATE_THRESHOLD
+    );
+    const assessLimitSeconds =
+      clampAssessmentMinutes(
+        job.assessment_minutes as number | undefined,
+        12
+      ) * 60;
+    const qualified = hybridMatchScore >= passThreshold;
     const stage: ApplicationStage = qualified ? "Testing" : "Applied";
     let totalLatency = evalRes.usage.latency_ms + embedRes.usage.latency_ms;
 
@@ -1841,7 +1959,7 @@ export async function handleApplyToJob(
       await supabase.from("assessments").insert({
         application_id: appId,
         questions,
-        time_limit_seconds: ASSESSMENT_TIME_LIMIT_SECONDS,
+        time_limit_seconds: assessLimitSeconds,
         status: "pending",
       });
       await recordSupabaseTrace(supabase, {
@@ -1976,11 +2094,23 @@ export async function handleApplyToJob(
     });
     questions = qRes.questions;
     totalLatency += qRes.usage.latency_ms;
-    recordMemoryTrace({ operation: "question_gen", ...qRes.usage });
+    recordMemoryTrace({
+      employer_id: job.employer_id,
+      operation: "question_gen",
+      ...qRes.usage,
+    });
   }
 
-  recordMemoryTrace({ operation: "resume_eval", ...evalRes.usage });
-  recordMemoryTrace({ operation: "resume_embedding", ...embedRes.usage });
+  recordMemoryTrace({
+    employer_id: job.employer_id,
+    operation: "resume_eval",
+    ...evalRes.usage,
+  });
+  recordMemoryTrace({
+    employer_id: job.employer_id,
+    operation: "resume_embedding",
+    ...embedRes.usage,
+  });
 
   store.applications.set(appId, {
     id: appId,
@@ -2135,6 +2265,14 @@ export async function handleUpdateStage(
       .update({ stage })
       .eq("id", applicationId);
 
+    await recordSupabaseAudit(supabase, {
+      employer,
+      action: "candidate.stage_changed",
+      entity_type: "application",
+      entity_id: applicationId,
+      summary: `Moved candidate application ${applicationId} to ${stage}`,
+    });
+
     return { application_id: applicationId, stage };
   }
 
@@ -2201,6 +2339,13 @@ export async function handleBulkUpdateStage(
         .from("applications")
         .update({ stage: targetStage })
         .in("id", ownedAppIds);
+      await recordSupabaseAudit(supabase, {
+        employer,
+        action: "candidate.bulk_stage_changed",
+        entity_type: "application",
+        entity_id: null,
+        summary: `Bulk-updated ${ownedAppIds.length} candidate(s) to ${targetStage}`,
+      });
     }
     return { updated_count: ownedAppIds.length, stage: targetStage };
   }
@@ -2318,6 +2463,14 @@ export async function handleAddNote(
     if (error || !row) {
       throw new HttpError(500, "Could not save team note.");
     }
+
+    await recordSupabaseAudit(supabase, {
+      employer,
+      action: "candidate.note_added",
+      entity_type: "application",
+      entity_id: applicationId,
+      summary: `Added evaluation note for application ${applicationId}`,
+    });
 
     return {
       id: String(row.id),
@@ -2869,7 +3022,11 @@ export async function handleSubmitAssessment(
     questions: assess.questions,
     answers,
   });
-  recordMemoryTrace({ operation: "assessment_grade", ...usage });
+  recordMemoryTrace({
+    employer_id: job.employer_id,
+    operation: "assessment_grade",
+    ...usage,
+  });
 
   let feedback = gradeData.grading_feedback.trim();
   if (overtimeFlagged) {
@@ -2950,7 +3107,7 @@ export async function handleAnalyticsOverview(
   if (supabase) {
     const { data: jobRows } = await supabase
       .from("jobs")
-      .select("id, title, is_active")
+      .select("id, title, is_active, pass_threshold")
       .eq("employer_id", employer.id);
     const jobs = jobRows ?? [];
     const jobIds = jobs.map((j) => String(j.id));
@@ -2998,10 +3155,23 @@ export async function handleAnalyticsOverview(
       traceRows = [];
     }
 
+    const thresholdByJob = new Map<string, number>();
+    for (const j of jobs) {
+      thresholdByJob.set(
+        String(j.id),
+        clampPassThreshold(
+          j.pass_threshold as number | undefined,
+          PASS_GATE_THRESHOLD
+        )
+      );
+    }
+
     const totalApps = appRows.length;
-    const passedGate = appRows.filter(
-      (a) => Number(a.match_score ?? 0) >= 70
-    ).length;
+    const passedGate = appRows.filter((a) => {
+      const thresh =
+        thresholdByJob.get(String(a.job_id)) ?? PASS_GATE_THRESHOLD;
+      return Number(a.match_score ?? 0) >= thresh;
+    }).length;
     const completed = appRows.filter((a) =>
       ["Completed", "Shortlisted"].includes(String(a.stage))
     ).length;
@@ -3051,12 +3221,14 @@ export async function handleAnalyticsOverview(
     const jobBreakdown: AnalyticsJobBreakdown[] = jobs.map((j) => {
       const jid = String(j.id);
       const jApps = appRows.filter((a) => String(a.job_id) === jid);
+      const thresh = thresholdByJob.get(jid) ?? PASS_GATE_THRESHOLD;
       return {
         job_id: jid,
         title: String(j.title ?? "Role"),
         applicant_count: jApps.length,
-        qualified_count: jApps.filter((a) => Number(a.match_score ?? 0) >= 70)
-          .length,
+        qualified_count: jApps.filter(
+          (a) => Number(a.match_score ?? 0) >= thresh
+        ).length,
         shortlisted_count: jApps.filter(
           (a) => String(a.stage) === "Shortlisted"
         ).length,
@@ -3204,7 +3376,21 @@ export async function handleAnalyticsOverview(
     };
   });
 
-  const traces = store.traces.slice(0, 25);
+  const traces: AITraceItem[] = store.traces
+    .filter((t) => t.employer_id === employer.id)
+    .slice(0, 25)
+    .map((t) => ({
+      id: t.id,
+      operation: t.operation,
+      model: t.model,
+      prompt_tokens: t.prompt_tokens,
+      completion_tokens: t.completion_tokens,
+      total_tokens: t.total_tokens,
+      estimated_cost_usd: t.estimated_cost_usd,
+      latency_ms: t.latency_ms,
+      status: t.status,
+      created_at: t.created_at,
+    }));
   const totalTokens = traces.reduce((s, t) => s + t.total_tokens, 0);
   const totalCost = Number(
     traces.reduce((s, t) => s + t.estimated_cost_usd, 0).toFixed(6)

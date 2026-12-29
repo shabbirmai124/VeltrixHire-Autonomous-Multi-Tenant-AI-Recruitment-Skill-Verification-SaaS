@@ -100,7 +100,7 @@ export interface VeltrixMemoryStore {
   applications: Map<string, StoredApplication>;
   assessments: Map<string, StoredAssessment>;
   notes: Map<string, ApplicationNote[]>;
-  traces: AITraceItem[];
+  traces: Array<AITraceItem & { employer_id?: string }>;
   teamMembers: Map<string, TeamMember[]>;
   billingRequests: UpgradeRequestResult[];
   auditLogs: AuditLogItem[];

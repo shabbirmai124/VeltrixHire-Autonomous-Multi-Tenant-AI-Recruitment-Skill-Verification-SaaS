@@ -322,6 +322,46 @@ as $$
         );
 $$;
 
+create or replace function public.is_workspace_editor(target_employer_id uuid)
+returns boolean
+language sql
+stable
+security definer set search_path = public
+as $$
+    select target_employer_id = auth.uid()
+        or exists (
+            select 1
+            from public.employer_members m
+            where m.employer_id = target_employer_id
+              and m.user_id = auth.uid()
+              and m.status = 'active'
+              and m.role in ('owner', 'recruiter')
+        );
+$$;
+
+-- Prevent direct authenticated-client updates from tampering with plan quotas
+create or replace function public.guard_employer_billing_columns()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+    if coalesce(current_setting('request.jwt.claim.role', true), current_setting('role', true)) <> 'service_role' then
+        if new.plan_tier is distinct from old.plan_tier
+           or new.max_screenings is distinct from old.max_screenings
+           or new.screenings_used is distinct from old.screenings_used then
+            raise exception 'Billing plan and quota columns may only be updated by server service_role';
+        end if;
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists trg_guard_employer_billing_columns on public.employers;
+create trigger trg_guard_employer_billing_columns
+    before update on public.employers
+    for each row execute function public.guard_employer_billing_columns();
+
 -- 14. Row Level Security (Multi-Tenant Isolation)
 alter table public.employers enable row level security;
 alter table public.employer_members enable row level security;
@@ -363,13 +403,13 @@ create policy "Public can view active jobs"
 drop policy if exists "Employers can insert own jobs" on public.jobs;
 create policy "Employers can insert own jobs"
     on public.jobs for insert
-    with check (public.is_workspace_member(employer_id));
+    with check (public.is_workspace_editor(employer_id));
 
 drop policy if exists "Employers can update own jobs" on public.jobs;
 create policy "Employers can update own jobs"
     on public.jobs for update
-    using (public.is_workspace_member(employer_id))
-    with check (public.is_workspace_member(employer_id));
+    using (public.is_workspace_editor(employer_id))
+    with check (public.is_workspace_editor(employer_id));
 
 drop policy if exists "Employers can delete own jobs" on public.jobs;
 create policy "Employers can delete own jobs"
@@ -394,7 +434,7 @@ create policy "Employers can update applications for own jobs"
         exists (
             select 1 from public.jobs j
             where j.id = applications.job_id
-              and public.is_workspace_member(j.employer_id)
+              and public.is_workspace_editor(j.employer_id)
         )
     );
 

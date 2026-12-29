@@ -76,4 +76,22 @@ describe("code sandbox syntax verification", () => {
     );
     assert.equal(tsRes.syntax_valid, true);
   });
+
+  it("disables host Python subprocess execution when ENVIRONMENT=production", async () => {
+    const prevEnv = process.env.ENVIRONMENT;
+    const prevE2b = process.env.E2B_API_KEY;
+    try {
+      process.env.ENVIRONMENT = "production";
+      delete process.env.E2B_API_KEY;
+      const res = await executeCandidateCode("python", "print('should not execute')");
+      assert.equal(res.execution_mode, "syntax_verified");
+      assert.equal(res.syntax_valid, true);
+      assert.ok(res.stdout.includes("E2B sandbox"));
+    } finally {
+      if (prevEnv === undefined) delete process.env.ENVIRONMENT;
+      else process.env.ENVIRONMENT = prevEnv;
+      if (prevE2b === undefined) delete process.env.E2B_API_KEY;
+      else process.env.E2B_API_KEY = prevE2b;
+    }
+  });
 });

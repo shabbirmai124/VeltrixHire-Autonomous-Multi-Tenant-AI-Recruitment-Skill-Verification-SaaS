@@ -19,8 +19,10 @@ VeltrixHire replaces brittle keyword-matching Applicant Tracking Systems (ATS) w
 5. [How to Run This Project Locally (All Modes)](#how-to-run-this-project-locally-all-modes)
 6. [Environment Variables Reference](#environment-variables-reference)
 7. [API Surface Reference](#api-surface-reference)
-8. [Free Cloud Hosting Guide ($0/month Stack)](#free-cloud-hosting-guide-0month-stack)
-9. [Automated Testing, Linting & CI Quality Gates](#automated-testing-linting--ci-quality-gates)
+8. [Environments, Hosting & Commercial Readiness](#environments-hosting--commercial-readiness)
+9. [Free Cloud Hosting Guide (Non-Commercial Dev/Demo Only)](#free-cloud-hosting-guide-non-commercial-devdemo-only)
+10. [Automated Testing, Linting & CI Quality Gates](#automated-testing-linting--ci-quality-gates)
+11. [VeltrixHire 2.0 Hardening & Release Readiness](#veltrixhire-20-hardening--release-readiness)
 
 ---
 
@@ -28,9 +30,9 @@ VeltrixHire replaces brittle keyword-matching Applicant Tracking Systems (ATS) w
 
 | Layer | Directory | Strict Stack & Responsibility |
 | :--- | :--- | :--- |
-| **Backend API & AI Engine** | [`/backend`](./backend) | **Python 3.11 / 3.12 (`FastAPI` + `Pydantic v2` + `Uvicorn`)**, `PyMuPDF` (`fitz`) + stdlib PDF/DOCX extractor, `google-genai` (`gemini-2.5-flash` & `gemini-embedding-001`), L2-normalized `768`-dim cosine vector engine, isolated Python 3 AST execution sandbox (`sandbox_runner.py`), `supabase-py`, `pytest`, and `unittest`. |
+| **Backend API & AI Engine** | [`/backend`](./backend) | **Python 3.11 / 3.12 (`FastAPI` + `Pydantic v2` + `Uvicorn`)**, `PyMuPDF` (`fitz`, review AGPL/commercial licensing before proprietary SaaS distribution) + stdlib PDF/DOCX extractor, `google-genai` (configurable `AI_MODEL_FAST`, `AI_MODEL_REASONING`, `AI_EMBEDDING_MODEL`), L2-normalized `768`-dim cosine vector engine, local Python 3 AST execution sandbox for dev (`sandbox_runner.py`; disabled in production unless E2B is active), `supabase-py`, `pytest`, and `unittest`. |
 | **Frontend UI & Edge BFF** | [`/frontend`](./frontend) | **TypeScript (strict mode) + Next.js 16 (App Router) + React 19 + Tailwind CSS v4**, `@supabase/ssr`, interactive Workspace, Talent Pool, Candidate Comparison, Kanban board, Audit Log viewer, Billing, and timed Assessment Room. |
-| **Database & Vector Store** | [`/supabase`](./supabase/schema.sql) | **PostgreSQL + `pgvector` (`vector(768)` HNSW indexes)**, Supabase Auth triggers, Private Resume Storage (`60s` signed URLs), RPC semantic search (`match_applications_for_job`), and multi-tenant Row Level Security (RLS). |
+| **Database & Vector Store** | [`/supabase`](./supabase/schema.sql) | **PostgreSQL + `pgvector` (`vector(768)` HNSW indexes)**, Supabase Auth triggers, Private Resume Storage (`60s` signed URLs), RPC semantic search (`match_applications_for_job`), additive hardening migration ([`20261229_v2_hardening.sql`](./supabase/migrations/20261229_v2_hardening.sql)), and multi-tenant Row Level Security (RLS). |
 
 ### Dual Execution Architecture
 1. **Standalone Zero-Config Local Mode (`http://localhost:3000`)**: Boots in one command (`npm run dev`) with signed `HttpOnly` HMAC session cookies (`scrypt`), pre-seeded **Acme Cloud Systems** sample data (`3` engineering roles, `14` candidates, and a live `pending` timed assessment), and real local **Python 3 AST-isolated sandbox execution** (`backend/app/services/sandbox_runner.py`) with zero API keys required.
@@ -42,11 +44,11 @@ VeltrixHire replaces brittle keyword-matching Applicant Tracking Systems (ATS) w
 
 1. **Semantic Job Publishing (`/dashboard/jobs/new`)**:
    - Recruiters draft a role (optionally expanding bullet notes via Gemini `/api/v1/jobs/polish`), configure a **Resume Pass Threshold (`50–90`, default `70`)** and **Timed Assessment Window (`5–30 minutes`, default `12`)**, and validate any scheduling URL (`http://` / `https://` only).
-   - The backend generates a `768`-dimension L2-normalized job vector embedding (`gemini-embedding-001` or deterministic unit vector fallback) and persists it into PostgreSQL (`vector(768)`).
-2. **Binary Resume Validation & Anti-Injection Screening (`/api/v1/jobs/:id/apply`)**:
+   - The backend generates a `768`-dimension L2-normalized job vector embedding (`AI_EMBEDDING_MODEL`, default `gemini-embedding-2`, or deterministic unit vector fallback when no API key is configured) and persists it into PostgreSQL (`vector(768)`). Track embedding model versions before switching models—do not mix embeddings from different models in the same search index.
+2. **Binary Resume Validation & Prompt-Injection Defense-in-Depth (`/api/v1/jobs/:id/apply`)**:
    - Applicants upload a PDF or DOCX (`<= 5 MB`) without creating an account.
    - Python (`fitz`) and Node (`zlib`) inspect `%PDF-` / `PK` magic headers, guard ZIP decompression against zip bombs (`<= 10 MB` expanded XML ceiling), decode ToUnicode CMap hex PDF glyphs, and politely reject scanned image-only PDFs (`422`).
-   - Extracted resume text is wrapped inside `<untrusted_candidate_cv>` XML tags before entering any LLM prompt so adversarial strings inside a CV cannot hijack scoring.
+   - Extracted resume text is wrapped inside `<untrusted_candidate_cv>` XML tags with strict schema validation and server-side score clamping as layered safeguards. XML delimiters reduce risk but do not guarantee absolute immunity against prompt injection; scores are advisory signals subject to human review.
    - Alignment is scored mathematically:
      $$\text{Match Score} = 0.75 \times \text{Rubric Score} + 0.25 \times (\text{Cosine Similarity} \times 100)$$
 3. **Autonomous Gatekeeper & Tailored Question Synthesis**:
@@ -197,8 +199,11 @@ Enables hiring panels to compare up to 3 shortlisted engineers side-by-side acro
 │   ├── app/                       # App Router pages & BFF proxy routes (/api/v1/*, /api/auth/local)
 │   ├── components/                # DashboardWorkspace, KanbanBoard, CandidateDrawer, CodeSandboxEditor, etc.
 │   ├── lib/                       # Strict TS client, Supabase SSR helpers, server handlers & sandbox bridge
-│   └── tests/                     # 29 Node/TypeScript unit & integration tests
-├── supabase/schema.sql            # PostgreSQL + pgvector HNSW schema, RPC, triggers, RLS, audit_logs
+│   └── tests/                     # 32 Node/TypeScript unit & integration tests
+├── supabase/
+│   ├── schema.sql                 # PostgreSQL + pgvector HNSW schema, RPC, triggers, RLS, audit_logs
+│   └── migrations/
+│       └── 20261229_v2_hardening.sql # Additive hardening migration (embedding_model, review_status, RLS, billing guard)
 └── readme-images/                 # 15 product screenshots & engineering architecture diagrams
 ```
 
@@ -227,7 +232,7 @@ Open `http://localhost:3000`:
 - **Landing & Simulator**: `http://localhost:3000/`
 - **No-Login Interactive Demo**: `http://localhost:3000/demo`
 - **Public Job Board**: `http://localhost:3000/jobs`
-- **Employer Sign-In**: `http://localhost:3000/login` → click **Enter Seeded Demo Workspace (Acme Cloud Systems)** (or sign in with `talent@acmecloud.dev` / the `DEMO_ACCOUNT_PASSWORD` configured in your environment)
+- **Employer Sign-In**: `http://localhost:3000/login` → click **Enter Seeded Demo Workspace (Acme Cloud Systems)** (or sign in with `demo@acmecloud.dev` / the `DEMO_ACCOUNT_PASSWORD` configured in your environment)
 
 > **Security & Secret Rotation Notice:** If any demo password, session signing key, or third-party API key (`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `E2B_API_KEY`, `RESEND_API_KEY`, `LOCAL_SESSION_SECRET`) was previously committed to version control or shared in logs, it remains in git history—**rotate those secrets immediately** across all providers and set `LOCAL_SESSION_SECRET` cleanly in environment variables before deploying.
 
@@ -287,9 +292,15 @@ docker run --rm -p 8000:8000 --env-file .env veltrixhire-api
 | `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_URL` | Frontend & Backend | Supabase project URL (`https://<ref>.supabase.co`) | Optional |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_ANON_KEY` | Frontend & Backend | Public Supabase client key | Optional |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server Only | Privileged server key for signed PDF links, vector RPC, and storage uploads | Optional |
-| `GEMINI_API_KEY` | Server Only | Enables `gemini-2.5-flash` CV parsing, question synthesis, grading & `768`-dim embeddings | Optional (uses deterministic engine if unset) |
-| `E2B_API_KEY` | Server Only | Upgrades Python sandbox execution from local AST isolation to E2B Cloud MicroVMs | Optional |
+| `GEMINI_API_KEY` | Server Only | Enables live Gemini CV parsing, question synthesis, grading & `768`-dim embeddings (use a paid billing-tier API project before processing real candidate personal data) | Optional (uses deterministic engine if unset) |
+| `AI_MODEL_FAST` / `AI_MODEL_REASONING` / `AI_EMBEDDING_MODEL` | Server Only | Configurable model identifiers (defaults: `gemini-3.5-flash-lite`, `gemini-helium`, `gemini-embedding-2`; legacy `GEMINI_FLASH_MODEL` / `GEMINI_EMBEDDING_MODEL` still supported) | Optional |
+| `AI_EMBEDDING_DIMENSIONS` / `EMBEDDING_DIMENSIONS` | Server Only | Embedding vector dimensionality (default: `768`) | Defaults to `768` |
+| `AI_REQUEST_TIMEOUT_SECONDS` / `AI_MAX_RETRIES` | Server Only | Outbound AI request timeout (default: `20s`) and bounded retry count for HTTP 429/5xx (default: `1`, max `3`) | Optional |
+| `DEMO_ACCOUNT_PASSWORD` | Server Only | Password for the seeded `demo@acmecloud.dev` local account (random ephemeral password generated per run if unset) | Optional |
+| `E2B_API_KEY` | Server Only | Enables isolated E2B Cloud MicroVM execution for Python. In `ENVIRONMENT=production`, host Python fallback is disabled and execution safely falls back to syntax check if E2B is unavailable | Optional (required for live prod code exec) |
 | `RESEND_API_KEY` & `RESEND_FROM_EMAIL` | Server Only | Sends automated assessment invites and shortlist notifications | Optional |
+| `STRIPE_PAYMENT_LINK` | Server Only | External Stripe Checkout payment link displayed on `/dashboard/billing` (automated webhook reconciliation not yet implemented) | Optional |
+| `LANGFUSE_HOST` / `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | Server Only | Optional Langfuse tracing configuration indicators shown in analytics overview | Optional |
 | `FRONTEND_ORIGIN` / `APP_PUBLIC_URL` | Backend | Allowed CORS origins and assessment invite deep links | Defaults to `http://localhost:3000` |
 
 ---
@@ -308,31 +319,50 @@ docker run --rm -p 8000:8000 --env-file .env veltrixhire-api
 
 ---
 
-## Free Cloud Hosting Guide ($0/month Stack)
+## Environments, Hosting & Commercial Readiness
 
-Deploy the entire **Next.js 16 + Python 3.12 FastAPI + PostgreSQL/pgvector + Gemini AI** architecture at **$0/month**:
+Free tiers are suitable **only for local development, non-commercial demos, and synthetic evaluation**—do not process real candidate personal data or sell commercial subscriptions on free/hobby plans without confirming each vendor's commercial terms, DPAs, and backup SLAs.
 
-| Service | Free Tier Plan | Hosts | Free Tier Limits |
+| Environment | Recommended Setup | Notes |
+| :--- | :--- | :--- |
+| **Local Development** | Single-command `npm run dev` (in-memory store + local AST Python sandbox) | Synthetic data only; zero external keys required |
+| **Public Demo** | Non-commercial staging deployment with synthetic Acme Cloud Systems data | Do not accept real applicant resumes |
+| **Controlled Pilot** | Paid Supabase + paid Gemini API project (no training on inputs) + E2B sandbox + Resend + legal/privacy review | Required before real candidate data |
+| **Commercial Production** | Paid hosting (commercial license), managed Postgres backups/PITR, isolated E2B template with egress disabled, MFA, automated payment webhooks, incident response & audit retention | Requires completing PyMuPDF AGPL/commercial license review |
+
+### Cloud Deployment Checklist (Supabase + Backend + Frontend)
+1. **Provision Supabase**: Execute [`supabase/schema.sql`](./supabase/schema.sql) and apply [`supabase/migrations/20261229_v2_hardening.sql`](./supabase/migrations/20261229_v2_hardening.sql). Add your production `/auth/callback` URL under **Authentication → URL Configuration → Redirect URLs**.
+2. **Deploy Python Backend (Docker / Render / Cloud Run)**: Set `Root Directory: backend`, `ENVIRONMENT=production`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `AI_MODEL_FAST`, `AI_MODEL_REASONING`, `AI_EMBEDDING_MODEL`, `E2B_API_KEY`, `FRONTEND_ORIGIN`, `APP_PUBLIC_URL`, and a strong random `LOCAL_SESSION_SECRET` (never reuse `SUPABASE_SERVICE_ROLE_KEY`).
+3. **Deploy Next.js Frontend**: Set `Root Directory: frontend`, `NEXT_PUBLIC_APP_NAME=VeltrixHire`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `PYTHON_BACKEND_URL`.
+4. **Licensing Note (`PyMuPDF`)**: `backend/pyproject.toml` lists `PyMuPDF` (`fitz`), which uses AGPL-3.0 unless commercially licensed. Legal counsel should verify licensing or replace it with a permissively licensed parser prior to proprietary commercial distribution.
+
+> **Current Release Status Note:** The Next.js local/demo workflow and unit tests are verified locally. Live Supabase, paid Gemini API, E2B MicroVM, Resend email delivery, Stripe webhook reconciliation, and formal penetration/bias audits require external credentials and manual verification before unrestricted commercial production launch.
+
+---
+
+## Free Cloud Hosting Guide (Non-Commercial Dev/Demo Only)
+
+Use free tiers **only for personal demos, prototypes, and synthetic test data** (do not store real candidate personal data on unpaid tiers or commercialize Vercel Hobby plans):
+
+| Service | Free Tier Plan | Hosts | Typical Free Tier Limits |
 | :--- | :--- | :--- | :--- |
 | **Supabase** | Free Tier | PostgreSQL 16 + `pgvector`, Employer Auth, Private PDF Storage | 500 MB DB, 1 GB storage, 50k MAU |
 | **Render** | Free Web Service (Docker) | Python 3.12 FastAPI (`render.yaml` + `backend/Dockerfile`) | 512 MB RAM, sleeps after 15m idle |
-| **Vercel** | Hobby Free Tier | Next.js 16 Frontend (`frontend/` root directory), global CDN | Unlimited personal deployments |
-| **Google AI Studio** | Free API Tier | `gemini-2.5-flash` & `gemini-embedding-001` | Generous free RPM/TPM quota |
+| **Vercel** | Hobby Free Tier | Next.js 16 Frontend (`frontend/` root directory), global CDN | Non-commercial personal projects only |
+| **Google AI Studio** | Free API Tier | Configurable Gemini models (`gemini-3.5-flash-lite`, `gemini-helium`, `gemini-embedding-2`) | Rate-limited; use paid tier for personal data |
 | **Resend** | Free Tier | Candidate assessment invites & shortlist emails (optional) | 3,000 emails/month |
-| **UptimeRobot** | Free Monitor | Pings Render `/health` every 14 mins to eliminate cold starts | 50 monitors |
 
-### Deployment Walkthrough
-1. **Provision Supabase (2 mins)**: Create a free project → open **SQL Editor** → execute [`supabase/schema.sql`](./supabase/schema.sql) → add `https://your-app.vercel.app/auth/callback` under **Authentication → URL Configuration → Redirect URLs**.
-2. **Deploy Python Backend to Render (3 mins)**: Create a new **Web Service** on Render from your GitHub repo (or use Blueprint [`render.yaml`](./render.yaml)) → **Root Directory**: `backend`, **Runtime**: `Docker`, **Health Check Path**: `/health`, **Plan**: `Free`. Add `ENVIRONMENT=production`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `FRONTEND_ORIGIN=https://your-app.vercel.app`, `APP_PUBLIC_URL=https://your-app.vercel.app`, and a strong random `LOCAL_SESSION_SECRET`.
-3. **Deploy Next.js Frontend to Vercel (2 mins)**: Import repository on Vercel → set **Root Directory** to `frontend` → set `NEXT_PUBLIC_APP_NAME=VeltrixHire`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `PYTHON_BACKEND_URL=https://your-render-api.onrender.com` (and optionally `LOCAL_SESSION_SECRET` matching Render if supporting fallback local auth).
-4. **Keep Free Backend Warm (1 min)**: Create a free HTTP monitor on UptimeRobot targeting `https://your-render-api.onrender.com/health` every 14 minutes.
+### Quick Prototype Walkthrough
+1. **Provision Supabase**: Create a project → run [`supabase/schema.sql`](./supabase/schema.sql) and [`supabase/migrations/20261229_v2_hardening.sql`](./supabase/migrations/20261229_v2_hardening.sql) → add your `/auth/callback` URL under **Authentication → URL Configuration → Redirect URLs**.
+2. **Deploy Python Backend**: Create a Docker service with `Root Directory: backend`, `Health Check Path: /health`, `ENVIRONMENT=production`, Supabase keys, `GEMINI_API_KEY`, `FRONTEND_ORIGIN`, `APP_PUBLIC_URL`, and an independent random `LOCAL_SESSION_SECRET`.
+3. **Deploy Next.js Frontend**: Set `Root Directory: frontend`, `NEXT_PUBLIC_APP_NAME=VeltrixHire`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `PYTHON_BACKEND_URL`.
 
 ---
 
 ## Automated Testing, Linting & CI Quality Gates
 
 ```bash
-# Run ALL TypeScript (29/29) + Python core & integration tests from repo root
+# Run ALL TypeScript (32/32) + Python core (5/5; 3 FastAPI tests skipped if FastAPI not installed) from repo root
 npm test
 
 # Run Python backend unit/integration suite directly
@@ -347,6 +377,27 @@ npm run build
 ```
 
 Both **`CI / Backend (FastAPI + pytest)`** and **`CI / Frontend (Next.js + TypeScript + ESLint)`** run automatically on every push and pull request via [`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
+
+---
+
+## VeltrixHire 2.0 Hardening & Release Readiness
+
+### Verified Improvements Added
+- **Multi-Tenant AI Trace Isolation:** In-memory AI evaluation traces are scoped strictly by `employer_id` and filtered per workspace in `/api/v1/analytics/overview`.
+- **Per-Job Threshold & Duration Consistency:** Supabase handlers and UI labels now honor each role's configured `pass_threshold` (`50–90`) and `assessment_minutes` (`5–30`) instead of hardcoded `70` / `12` values.
+- **Real Job Update Counts & Supabase Audit Logs:** `PATCH /api/v1/jobs/:id` returns actual applicant/qualified counts in Supabase mode, and job/stage/note mutations persist to `audit_logs`.
+- **Production Sandbox Safety:** In `ENVIRONMENT=production`, neither the Next.js server nor FastAPI backend falls back to running untrusted candidate Python code on the host server if E2B is unavailable; candidate code is preserved and syntax-checked instead.
+- **Session Secret Separation:** `LOCAL_SESSION_SECRET` no longer falls back to `SUPABASE_SERVICE_ROLE_KEY`.
+- **Configurable AI Models & Honest Attribution:** Added `AI_MODEL_FAST`, `AI_MODEL_REASONING`, `AI_EMBEDDING_MODEL`, timeouts, and bounded retries; Python local heuristics now report honest `local-heuristic` model identifiers instead of Gemini model names.
+- **Assessment Recovery, Disclosures & Accessibility:** Added browser `localStorage` draft autosave/recovery for typed answers, non-destructive inline `role="alert"` submit errors, pre-session telemetry/human-review/accommodation disclosures, and `role="timer"` / `htmlFor` / `aria-label` accessibility improvements.
+- **Database Hardening Migration:** Tightened `supabase/schema.sql` (`is_workspace_editor`, billing column tamper guard trigger) and added [`supabase/migrations/20261229_v2_hardening.sql`](./supabase/migrations/20261229_v2_hardening.sql) tracking `embedding_model` and `review_status`.
+- **Shortlist Alert Parity:** Aligned Python and Next.js shortlist alert email thresholds at `>= 80`.
+
+### External Blockers Before Unrestricted Commercial Launch
+- Applying `supabase/migrations/20261229_v2_hardening.sql` on a live Supabase project and re-embedding existing records before switching embedding models.
+- Running the 3 skipped FastAPI integration tests (`backend/tests/test_api_fastapi.py`) inside a full Python virtualenv with FastAPI installed.
+- Configuring live paid Gemini API, E2B MicroVM (with outbound network egress disabled), Resend email delivery, and automated Stripe webhook reconciliation.
+- Completing legal review of `PyMuPDF` AGPL-3.0 vs. commercial licensing, GDPR/EEOC/bias assessments, employer MFA, manual desktop/mobile QA, and secret rotation.
 
 ---
 
