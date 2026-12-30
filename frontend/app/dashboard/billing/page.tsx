@@ -6,6 +6,7 @@ import { ArrowLeft, Check, ExternalLink, Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ApiError, apiRequest } from "@/lib/api";
+import { SALES_EMAIL, salesLink } from "@/lib/config";
 import { sanitizeExternalUrl } from "@/lib/url";
 import type { BillingStatus, UpgradeRequestResult } from "@/lib/types";
 
@@ -21,7 +22,9 @@ export default function BillingPage() {
   const [txRef, setTxRef] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<UpgradeRequestResult | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const pendingId = receipt?.id ?? billing?.pending_request_id;
 
   useEffect(() => {
     let active = true;
@@ -37,10 +40,11 @@ export default function BillingPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   async function handleLocalRequest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting || !billing?.can_manage || billing.storage !== "supabase" || pendingId) return;
     setSubmitting(true);
     try {
       const res = await apiRequest<UpgradeRequestResult>(
@@ -56,7 +60,10 @@ export default function BillingPage() {
           }),
         }
       );
-      setSubmittedMsg(res.message);
+      setReceipt(res);
+      setPhone("");
+      setTxRef("");
+      setNotes("");
       pushToast("Upgrade request submitted.", "success");
     } catch (err) {
       pushToast(
@@ -122,8 +129,36 @@ export default function BillingPage() {
             </div>
           </dl>
         </div>
-      ) : null}
+      ) : (
+        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm">
+          Unable to load billing. Check your connection or <Link className="underline" href="/login">sign in again</Link>.
+          <button type="button" className="ml-3 font-semibold underline" onClick={() => {
+            setLoading(true);
+            setAttempt((value) => value + 1);
+          }}>Retry</button>
+        </div>
+      )}
 
+      {billing && (billing.storage !== "supabase" || !billing.can_manage ||
+        billing.plan_tier === "pro_monthly" || pendingId ? (
+        <section role="status" className="space-y-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-700">
+          {billing.storage !== "supabase" ? (
+            <p>This workspace uses temporary demo storage. For a paid workspace, contact sales before sharing billing details.</p>
+          ) : !billing.can_manage ? (
+            <p>Only your workspace owner can manage this plan.</p>
+          ) : billing.plan_tier === "pro_monthly" ? (
+            <p>Veltrix Pro is active. Contact support to change your plan or request a cancellation.</p>
+          ) : (
+            <>
+              <h2 className="font-semibold text-slate-950">Activation pending</h2>
+              <p>{receipt?.message ?? "Your request is awaiting payment verification. Please keep this reference for follow-up."}</p>
+              <code className="block break-all">{pendingId}</code>
+            </>
+          )}
+          <a href={salesLink("Workspace billing", pendingId ? "Request reference " + pendingId : "")}
+            className="inline-flex font-semibold text-blue-700 underline underline-offset-4">{SALES_EMAIL ? "Contact the team" : "Publisher profile on GitHub"}</a>
+        </section>
+      ) : (
       <div className="grid divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white md:grid-cols-2 md:divide-x md:divide-y-0">
         {/* Global Stripe */}
         <div className="flex flex-col justify-between p-7 space-y-6">
@@ -151,11 +186,16 @@ export default function BillingPage() {
               </li>
               <li className="flex items-center gap-2">
                 <Check className="h-4 w-4 shrink-0 text-blue-700" />
-                Priority evaluation &amp; signed PDF downloads
+                Review candidate answers and scores together
               </li>
             </ul>
           </div>
 
+          <p className="text-xs leading-5 text-slate-600">
+            We verify payment before activating Pro. If you have already paid,{" "}
+            <a href={salesLink("Confirm my Stripe payment")} className="text-blue-700 underline">{SALES_EMAIL ? "contact support" : "visit the publisher profile"}</a>
+            {" "}instead of paying again.
+          </p>
           {(() => {
             const safeStripeUrl = sanitizeExternalUrl(billing?.stripe_payment_link);
             return safeStripeUrl ? (
@@ -165,18 +205,14 @@ export default function BillingPage() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800"
               >
-                Checkout via Stripe ($49/mo)
+                Continue to Stripe ($49/mo)
                 <ExternalLink className="h-4 w-4" />
               </a>
             ) : (
-              <p className="rounded-md border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-                Configure{" "}
-                <code className="font-mono text-slate-900">
-                  STRIPE_PAYMENT_LINK
-                </code>{" "}
-                in your environment to enable direct Stripe checkout, or submit a
-                local activation request on the right.
-              </p>
+              <a href={salesLink("Pro billing in USD")}
+                className="rounded-md bg-blue-700 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-blue-800">
+                {SALES_EMAIL ? "Request payment instructions" : "Publisher profile on GitHub"}
+              </a>
             );
           })()}
         </div>
@@ -195,20 +231,18 @@ export default function BillingPage() {
             </h2>
           </div>
 
-          {submittedMsg ? (
-            <div className="rounded-md border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-              {submittedMsg}
-            </div>
-          ) : (
+          <p className="text-xs leading-5 text-slate-600">
+            Request payment instructions or share an existing transfer reference. Never include a PIN, password or card number.
+          </p>
             <form
               onSubmit={(e) => void handleLocalRequest(e)}
               className="space-y-3 border-t border-slate-200 pt-4"
             >
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <label htmlFor="method" className="block text-xs font-medium text-slate-700">
                   Payment method
                 </label>
-                <select
+                <select id="method"
                   value={paymentMethod}
                   onChange={(e) =>
                     setPaymentMethod(
@@ -225,10 +259,15 @@ export default function BillingPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <label htmlFor="phone" className="block text-xs font-medium text-slate-700">
                   Contact phone / WhatsApp
                 </label>
                 <input
+                  id="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  minLength={6}
+                  maxLength={31}
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -237,21 +276,25 @@ export default function BillingPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  Transaction reference (optional for 14-day pilot)
+                <label htmlFor="reference" className="block text-xs font-medium text-slate-700">
+                  Transaction reference (optional)
                 </label>
                 <input
+                  id="reference"
+                  maxLength={80}
                   value={txRef}
                   onChange={(e) => setTxRef(e.target.value)}
-                  placeholder="TrxID or Request 14-Day Pilot"
+                  placeholder="Transfer ID if already paid"
                   className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <label htmlFor="notes" className="block text-xs font-medium text-slate-700">
                   Team notes (optional)
                 </label>
                 <input
+                  id="notes"
+                  maxLength={500}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Hiring 2 backend engineers this month"
@@ -267,9 +310,9 @@ export default function BillingPage() {
                 Request Pro activation
               </button>
             </form>
-          )}
         </div>
       </div>
+      ))}
     </div>
   );
 }

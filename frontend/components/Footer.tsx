@@ -6,11 +6,10 @@ export function Footer() {
     <footer className="border-t border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-6 py-6 text-xs text-slate-500 sm:flex-row sm:items-center">
         <p>
-          © 2026 Md Shabbir Mia. All Rights Reserved. {APP_NAME} · Multi-tenant
-          technical recruiting and skill verification. Candidate resumes remain
-          encrypted and private.
+          © 2026 Md Shabbir Mia. All rights reserved. {APP_NAME}
         </p>
-        <div className="flex items-center gap-6 shrink-0">
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/#licensing" className="hover:underline">Licensing</Link>
           <Link
             href="/demo"
             className="hover:text-slate-900 hover:underline underline-offset-4 whitespace-nowrap"

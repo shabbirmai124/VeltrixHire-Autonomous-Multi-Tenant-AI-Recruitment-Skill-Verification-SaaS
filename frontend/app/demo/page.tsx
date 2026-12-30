@@ -113,7 +113,8 @@ export default function DemoWorkspacePage() {
 
       {error ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
-          {error}
+          <p role="alert">{error}</p>
+          <button type="button" className="mt-3 font-semibold underline" onClick={() => window.location.reload()}>Retry demo</button>
         </div>
       ) : !workspace || !currentBoard ? (
         <LeaderboardSkeleton />
@@ -128,6 +129,7 @@ export default function DemoWorkspacePage() {
                   <button
                     key={job.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setSelectedJobId(job.id)}
                     className={`rounded-md border px-3.5 py-2 text-left transition-colors ${
                       active
@@ -156,6 +158,7 @@ export default function DemoWorkspacePage() {
               <div className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5">
                 <button
                   type="button"
+                  aria-pressed={viewMode === "table"}
                   onClick={() => setViewMode("table")}
                   className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     viewMode === "table"
@@ -168,6 +171,7 @@ export default function DemoWorkspacePage() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={viewMode === "kanban"}
                   onClick={() => setViewMode("kanban")}
                   className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     viewMode === "kanban"
@@ -247,9 +251,13 @@ export default function DemoWorkspacePage() {
                         className="cursor-pointer transition-colors hover:bg-slate-50"
                       >
                         <td className="px-5 py-3.5">
-                          <p className="font-medium text-slate-950">
+                          <button type="button" className="text-left font-medium text-blue-700 hover:underline"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setSelectedCandidate(cand);
+                            }}>
                             {cand.candidate_name}
-                          </p>
+                          </button>
                           <p className="text-xs text-slate-500">
                             {cand.years_of_experience} yrs ·{" "}
                             {cand.extracted_skills.slice(0, 3).join(", ")}
@@ -285,6 +293,14 @@ export default function DemoWorkspacePage() {
           )}
         </>
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-950 p-5 text-sm text-white">
+        <span>Want to try this workflow with your team?</span>
+        <div className="flex gap-4 font-semibold">
+          <Link href="/#pricing" className="underline underline-offset-4">Compare plans</Link>
+          <Link href="/#licensing" className="underline underline-offset-4">Licensing</Link>
+        </div>
+      </div>
 
       <CandidateDrawer
         candidate={selectedCandidate}
