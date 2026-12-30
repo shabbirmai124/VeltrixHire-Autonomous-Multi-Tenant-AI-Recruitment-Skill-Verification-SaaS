@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 import uuid
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
@@ -615,18 +614,6 @@ async def export_audit_csv(
     )
 
 
-def _checkout_url(raw: str, employer_id: str) -> str | None:
-    try:
-        url = urlsplit(raw.strip())
-        if url.scheme != "https" or url.netloc.lower() != "buy.stripe.com" or not url.path.strip("/"):
-            return None
-        query = dict(parse_qsl(url.query))
-        query["client_reference_id"] = employer_id
-        return urlunsplit(url._replace(query=urlencode(query)))
-    except ValueError:
-        return None
-
-
 def _billing_client():
     client = get_supabase_admin_client()
     if get_settings().supabase_configured and client is None:
@@ -643,14 +630,11 @@ async def billing_status(
     is_pro = employer.plan_tier == "pro_monthly"
     can_manage = employer.role == "owner"
     pending_id = None
+    # Job routes currently use the process-local store in both auth modes.
+    active_jobs = sum(
+        1 for j in store.jobs.values() if j["employer_id"] == employer.id and j["is_active"]
+    )
     if client is not None:
-        jobs = (
-            client.table("jobs").select("id", count="exact", head=True)
-            .eq("employer_id", employer.id).eq("is_active", True).execute()
-        )
-        active_jobs = jobs.count
-        if active_jobs is None:
-            raise ApiHttpError(503, "Could not load workspace usage.")
         if can_manage and not is_pro:
             rows = (
                 client.table("billing_requests").select("id")
@@ -658,9 +642,6 @@ async def billing_status(
             ).data
             pending_id = rows[0]["id"] if rows else None
     else:
-        active_jobs = sum(
-            1 for j in store.jobs.values() if j["employer_id"] == employer.id and j["is_active"]
-        )
         if can_manage and not is_pro:
             pending_id = next((
                 row["id"] for row in store.billing_requests
@@ -668,6 +649,7 @@ async def billing_status(
             ), None)
     return {
         "can_manage": can_manage,
+        "workspace_persistent": False,
         "storage": "supabase" if client is not None else "local",
         "pending_request_id": pending_id,
         "company_name": employer.company_name,
@@ -676,10 +658,7 @@ async def billing_status(
         "max_active_jobs": None if is_pro else 1,
         "screenings_used": employer.screenings_used,
         "max_screenings": None if is_pro else employer.max_screenings,
-        "stripe_payment_link": (
-            _checkout_url(get_settings().stripe_payment_link, employer.id)
-            if client is not None and can_manage and not is_pro and not pending_id else None
-        ),
+        "stripe_payment_link": None,
         "global_price_usd": 49,
         "local_price_bdt": 4999,
     }

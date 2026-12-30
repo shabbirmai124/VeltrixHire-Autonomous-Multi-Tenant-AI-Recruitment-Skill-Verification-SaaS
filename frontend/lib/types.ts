@@ -280,6 +280,7 @@ export interface AnalyticsOverview {
 
 export interface BillingStatus {
   can_manage: boolean;
+  workspace_persistent: boolean;
   storage: "local" | "supabase";
   pending_request_id: string | null;
   company_name: string;

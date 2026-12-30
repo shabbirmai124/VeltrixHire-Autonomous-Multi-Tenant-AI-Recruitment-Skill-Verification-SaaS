@@ -3458,6 +3458,7 @@ export async function handleBillingStatus(
     return {
       can_manage: canManage,
       storage: "supabase",
+      workspace_persistent: true,
       pending_request_id: pendingId,
       company_name: employer.company_name,
       plan_tier: employer.plan_tier,
@@ -3489,6 +3490,7 @@ export async function handleBillingStatus(
     max_screenings: isPro ? null : emp.max_screenings,
     can_manage: canManage,
     storage: "local",
+    workspace_persistent: false,
     pending_request_id: canManage ? store.billingRequests.find(
       (request) => request.employer_id === employer.id && request.status === "pending"
     )?.id ?? null : null,

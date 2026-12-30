@@ -44,7 +44,7 @@ export default function BillingPage() {
 
   async function handleLocalRequest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submitting || !billing?.can_manage || billing.storage !== "supabase" || pendingId) return;
+    if (submitting || !billing?.can_manage || !billing.workspace_persistent || billing.storage !== "supabase" || pendingId) return;
     setSubmitting(true);
     try {
       const res = await apiRequest<UpgradeRequestResult>(
@@ -139,10 +139,10 @@ export default function BillingPage() {
         </div>
       )}
 
-      {billing && (billing.storage !== "supabase" || !billing.can_manage ||
+      {billing && (!billing.workspace_persistent || billing.storage !== "supabase" || !billing.can_manage ||
         billing.plan_tier === "pro_monthly" || pendingId ? (
         <section role="status" className="space-y-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-700">
-          {billing.storage !== "supabase" ? (
+          {!billing.workspace_persistent || billing.storage !== "supabase" ? (
             <p>This workspace uses temporary demo storage. For a paid workspace, contact sales before sharing billing details.</p>
           ) : !billing.can_manage ? (
             <p>Only your workspace owner can manage this plan.</p>

@@ -90,6 +90,20 @@ class FastAPIIntegrationTests(unittest.TestCase):
         self.assertEqual(job_detail.status_code, 200)
         self.assertIn("Backend", job_detail.json()["title"])
 
+    def test_public_demo_only_contains_synthetic_fixtures(self) -> None:
+        from app.services.store import get_memory_store
+
+        store = get_memory_store()
+        applicant = next(iter(store.applications.values()))
+        applicant["candidate_name"] = "Private applicant"
+        store.notes[applicant["id"]] = [{"text": "Private reviewer note"}]
+        response = self.client.get("/api/v1/demo/workspace")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["read_only"])
+        self.assertNotIn("Private applicant", response.text)
+        self.assertNotIn("Private reviewer note", response.text)
+        self.assertEqual(response.json()["notes"], {})
+
     def test_security_and_rbac_guards(self) -> None:
         self.assertEqual(self.client.get("/api/v1/jobs").status_code, 401)
         self.assertEqual(self.client.get("/api/v1/analytics/overview").status_code, 401)
