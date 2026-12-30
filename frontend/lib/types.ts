@@ -279,6 +279,9 @@ export interface AnalyticsOverview {
 }
 
 export interface BillingStatus {
+  can_manage: boolean;
+  storage: "local" | "supabase";
+  pending_request_id: string | null;
   company_name: string;
   plan_tier: string;
   active_jobs_count: number;

@@ -472,9 +472,11 @@ create policy "Employers can view own billing requests"
     using (auth.uid() = employer_id);
 
 drop policy if exists "Employers can create own billing requests" on public.billing_requests;
-create policy "Employers can create own billing requests"
-    on public.billing_requests for insert
-    with check (auth.uid() = employer_id);
+revoke insert, update, delete on public.billing_requests from anon, authenticated;
+
+-- Apply migrations/20261230_billing_review.sql for the operator review RPC.
+create unique index if not exists billing_requests_one_pending_per_employer
+    on public.billing_requests (employer_id) where status = 'pending';
 
 drop policy if exists "Workspace members view audit logs" on public.audit_logs;
 create policy "Workspace members view audit logs"

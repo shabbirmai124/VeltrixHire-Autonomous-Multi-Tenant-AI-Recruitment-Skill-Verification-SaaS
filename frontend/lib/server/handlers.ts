@@ -73,7 +73,7 @@ import type {
   UpgradeRequestResult,
   WorkspaceSettings,
 } from "@/lib/types";
-import { escapeCsvCell, sanitizeExternalUrl } from "@/lib/url";
+import { escapeCsvCell, sanitizeExternalUrl, stripeCheckoutUrl } from "@/lib/url";
 
 export class HttpError extends Error {
   status: number;
@@ -3438,22 +3438,36 @@ export async function handleBillingStatus(
     cookieHeader
   );
 
+  const canManage = employer.role === "owner";
   if (supabase) {
-    const { data: activeRows } = await supabase
+    const { count, error } = await supabase
       .from("jobs")
-      .select("id")
+      .select("id", { count: "exact", head: true })
       .eq("employer_id", employer.id)
       .eq("is_active", true);
+    if (error || count === null) throw new HttpError(503, "Could not load workspace usage.");
 
     const isPro = employer.plan_tier === "pro_monthly";
+    let pendingId: string | null = null;
+    if (canManage && !isPro) {
+      const pending = await supabase.from("billing_requests").select("id")
+        .eq("employer_id", employer.id).eq("status", "pending").limit(1);
+      if (pending.error) throw new HttpError(503, "Could not load billing requests.");
+      pendingId = pending.data?.[0]?.id ?? null;
+    }
     return {
+      can_manage: canManage,
+      storage: "supabase",
+      pending_request_id: pendingId,
       company_name: employer.company_name,
       plan_tier: employer.plan_tier,
-      active_jobs_count: (activeRows ?? []).length,
+      active_jobs_count: count,
       max_active_jobs: isPro ? null : 1,
       screenings_used: employer.screenings_used,
       max_screenings: isPro ? null : employer.max_screenings,
-      stripe_payment_link: process.env.STRIPE_PAYMENT_LINK?.trim() || null,
+      stripe_payment_link: canManage && !isPro && !pendingId
+        ? stripeCheckoutUrl(process.env.STRIPE_PAYMENT_LINK, employer.id)
+        : null,
       global_price_usd: 49,
       local_price_bdt: 4999,
     };
@@ -3473,7 +3487,12 @@ export async function handleBillingStatus(
     max_active_jobs: isPro ? null : 1,
     screenings_used: emp.screenings_used,
     max_screenings: isPro ? null : emp.max_screenings,
-    stripe_payment_link: process.env.STRIPE_PAYMENT_LINK?.trim() || null,
+    can_manage: canManage,
+    storage: "local",
+    pending_request_id: canManage ? store.billingRequests.find(
+      (request) => request.employer_id === employer.id && request.status === "pending"
+    )?.id ?? null : null,
+    stripe_payment_link: null,
     global_price_usd: 49,
     local_price_bdt: 4999,
   };
@@ -3502,6 +3521,13 @@ export async function handleBillingUpgradeRequest(
   );
   requireRole(employer, "owner");
 
+  if (employer.plan_tier === "pro_monthly") {
+    throw new HttpError(409, "This workspace already has Pro.");
+  }
+  if (!body || [body.payment_method, body.contact_phone, body.transaction_reference, body.notes]
+    .some((value) => value != null && typeof value !== "string")) {
+    throw new HttpError(400, "Billing fields must be text.");
+  }
   const paymentMethod = (body.payment_method ?? "bkash").trim().toLowerCase();
   if (!VALID_PAYMENT_METHODS.has(paymentMethod)) {
     throw new HttpError(
@@ -3510,12 +3536,16 @@ export async function handleBillingUpgradeRequest(
     );
   }
 
-  const phone = (body.contact_phone ?? "").trim().slice(0, 32);
-  if (phone.length < 6) {
+  const phone = (body.contact_phone ?? "").trim();
+  if (!/^\+?[0-9() .-]{6,31}$/.test(phone) || phone.replace(/\D/g, "").length < 6) {
     throw new HttpError(400, "Provide a valid contact phone number.");
   }
-  const txRef = body.transaction_reference?.trim().slice(0, 80) || null;
-  const notes = body.notes?.trim().slice(0, 500) || null;
+  const txRef = body.transaction_reference?.trim() || null;
+  const notes = body.notes?.trim() || null;
+  if ((txRef?.length ?? 0) > 80 || (notes?.length ?? 0) > 500) {
+    throw new HttpError(400, "Use up to 80 characters for the reference and 500 for notes.");
+  }
+  const duplicate = "An upgrade request is already pending. Refresh billing for its reference.";
 
   if (supabase) {
     const { data: row, error } = await supabase
@@ -3531,6 +3561,7 @@ export async function handleBillingUpgradeRequest(
       .select("*")
       .single();
 
+    if (error?.code === "23505") throw new HttpError(409, duplicate);
     if (error || !row) {
       throw new HttpError(500, "Could not submit upgrade request.");
     }
@@ -3540,21 +3571,30 @@ export async function handleBillingUpgradeRequest(
       payment_method: String(row.payment_method),
       status: String(row.status),
       message:
-        "Upgrade request received. Our onboarding team will verify and unlock Veltrix Pro unlimited quotas shortly.",
+        "Request received. Pro access starts after payment verification.",
       created_at: String(row.created_at),
     };
   }
 
   const store = getMemoryStore();
+  if (store.billingRequests.some((item) => item.employer_id === employer.id && item.status === "pending")) {
+    throw new HttpError(409, duplicate);
+  }
   const reqItem: UpgradeRequestResult = {
     id: crypto.randomUUID(),
     payment_method: paymentMethod,
     status: "pending",
     message:
-      "Upgrade request received. Our onboarding team will verify and unlock Veltrix Pro unlimited quotas shortly.",
+      "Local preview only. No payment or activation request was sent.",
     created_at: new Date().toISOString(),
   };
-  store.billingRequests.push(reqItem);
+  store.billingRequests.push({
+    ...reqItem,
+    employer_id: employer.id,
+    contact_phone: phone,
+    transaction_reference: txRef,
+    notes,
+  });
   recordMemoryAudit({
     employer,
     action: "billing.upgrade_requested",
@@ -4068,6 +4108,7 @@ export async function handleDeleteAccount(
       store.notes.delete(appId);
     }
   }
+  store.billingRequests = store.billingRequests.filter((item) => item.employer_id !== employer.id);
   store.teamMembers.delete(employer.id);
   store.auditLogs = store.auditLogs.filter(
     (entry) => entry.employer_id !== employer.id

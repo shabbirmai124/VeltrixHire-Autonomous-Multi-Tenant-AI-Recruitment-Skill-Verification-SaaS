@@ -41,6 +41,33 @@ class FastAPIIntegrationTests(unittest.TestCase):
         reset_memory_store()
         self.client = TestClient(app)
 
+    def test_owner_billing_request_lifecycle(self) -> None:
+        from app.services.store import get_memory_store
+
+        signup = self.client.post("/api/auth/local", json={
+            "action": "signup", "email": "owner@example.test", "password": "SamplePass99!",
+        })
+        self.assertEqual(signup.status_code, 200)
+        workspace_id = signup.json()["employer"]["id"]
+        headers = {"X-Requested-With": "XMLHttpRequest"}
+        path = "/api/v1/billing/upgrade-request"
+        payload = {"payment_method": "nagad", "contact_phone": "+880 1700000000",
+                   "transaction_reference": "demo-ref", "notes": "Monday"}
+        self.assertEqual(self.client.post(path, json=payload).status_code, 403)
+        created = self.client.post(path, json=payload, headers=headers)
+        self.assertEqual(created.status_code, 201)
+        self.assertNotIn("contact_phone", created.json())
+        store = get_memory_store()
+        self.assertEqual(store.billing_requests[0]["employer_id"], workspace_id)
+        self.assertEqual(store.billing_requests[0]["notes"], "Monday")
+        self.assertEqual(self.client.post(path, json=payload, headers=headers).status_code, 409)
+        status = self.client.get("/api/v1/billing/status").json()
+        self.assertEqual(status["pending_request_id"], created.json()["id"])
+        self.assertEqual(status["plan_tier"], "free_pilot")
+        self.assertIsNone(status["stripe_payment_link"])
+        self.assertEqual(self.client.delete("/api/v1/account", headers=headers).status_code, 200)
+        self.assertEqual(store.billing_requests, [])
+
     def test_health_and_demo_workspace(self) -> None:
         res = self.client.get("/health")
         self.assertEqual(res.status_code, 200)
