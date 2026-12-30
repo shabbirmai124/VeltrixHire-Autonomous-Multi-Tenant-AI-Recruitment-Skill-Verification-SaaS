@@ -14,10 +14,6 @@ export const DEMO_JOB_DISTRIBUTED_ID = "11111111-1111-4111-8111-111111111103";
 export const DEMO_PENDING_ASSESSMENT_ID =
   "22222222-2222-4222-8222-222222222211";
 
-function ts(hoursAgo: number): string {
-  return new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
-}
-
 function makeSummary(items: LeaderboardCandidate[]): LeaderboardSummary {
   const passed = items.filter((c) => c.match_score >= 70.0).length;
   const completed = items.filter((c) => c.assessment_status === "graded").length;
@@ -39,7 +35,10 @@ function makeSummary(items: LeaderboardCandidate[]): LeaderboardSummary {
   };
 }
 
-export function buildDemoWorkspace(): DemoWorkspace {
+export function buildDemoWorkspace(referenceTime = Date.now()): DemoWorkspace {
+  const ts = (hoursAgo: number) =>
+    new Date(referenceTime - hoursAgo * 3600 * 1000).toISOString();
+
   const backendCandidates: LeaderboardCandidate[] = [
     {
       id: "22222222-2222-4222-8222-222222222201",

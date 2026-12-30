@@ -24,7 +24,8 @@ const secondary = "inline-flex items-center justify-center gap-2 rounded-lg bord
 const heading = "font-display text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl";
 
 export default function HomePage() {
-  const board = buildDemoWorkspace().leaderboards[DEMO_JOB_BACKEND_ID];
+  // Keep the marketing sample deterministic during static prerendering.
+  const board = buildDemoWorkspace(Date.UTC(2026, 0, 1)).leaderboards[DEMO_JOB_BACKEND_ID];
   const samples = board.candidates.filter((candidate) => candidate.assessment_status === "graded")
     .slice(0, 3).map((candidate) => ({
       candidate_name: candidate.candidate_name,
