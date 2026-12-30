@@ -1,0 +1,8 @@
+{
+  "appId": "com.veltrixhire.offline",
+  "appName": "VeltrixHire Offline",
+  "webDir": "dist",
+  "backgroundColor": "#090f19",
+  "android": {"allowMixedContent": false, "webContentsDebuggingEnabled": false},
+  "ios": {"contentInset":"automatic"}
+}

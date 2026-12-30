@@ -67,7 +67,7 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to overview
@@ -75,7 +75,7 @@ export default function DashboardPage() {
 
       <Suspense
         fallback={
-          <div className="rounded-lg border border-slate-200 bg-white p-8 text-sm text-slate-500">
+          <div className="rounded-lg border border-hairline bg-surface p-8 text-sm text-ink-muted">
             Loading employer workspace...
           </div>
         }

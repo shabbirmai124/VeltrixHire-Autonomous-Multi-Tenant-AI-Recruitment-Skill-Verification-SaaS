@@ -40,12 +40,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body
         suppressHydrationWarning
-        className="min-h-full flex flex-col bg-slate-50 text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900"
+        className="min-h-full flex flex-col bg-canvas text-ink font-sans selection:bg-brand-tint selection:text-brand"
       >
         <ToastProvider>
           <Suspense
             fallback={
-              <header className="h-[65px] border-b border-slate-200 bg-white" />
+              <header className="h-[65px] border-b border-hairline bg-surface" />
             }
           >
             <Navbar />

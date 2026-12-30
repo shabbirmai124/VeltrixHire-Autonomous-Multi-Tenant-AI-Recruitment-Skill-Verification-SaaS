@@ -3,19 +3,19 @@ import { APP_NAME } from "@/lib/config";
 
 export default function TermsPage() {
   return (
-    <div className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-8 space-y-6">
-      <div className="border-b border-slate-200 pb-4">
-        <p className="text-xs font-medium text-blue-700">
+    <div className="mx-auto max-w-3xl rounded-lg border border-hairline bg-surface p-8 space-y-6">
+      <div className="border-b border-hairline pb-4">
+        <p className="text-xs font-medium text-brand">
           Terms of service &amp; compliance
         </p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-slate-950">
+        <h1 className="mt-1 font-display text-2xl font-bold text-ink">
           {APP_NAME} Terms of Service
         </h1>
       </div>
 
-      <div className="space-y-5 text-sm leading-relaxed text-slate-700">
+      <div className="space-y-5 text-sm leading-relaxed text-ink-secondary">
         <section className="space-y-1.5">
-          <h2 className="font-display text-base font-semibold text-slate-950">
+          <h2 className="font-display text-base font-semibold text-ink">
             1. Advisory Decision Support &amp; Human Oversight
           </h2>
           <p>
@@ -28,7 +28,7 @@ export default function TermsPage() {
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="font-display text-base font-semibold text-slate-950">
+          <h2 className="font-display text-base font-semibold text-ink">
             2. Equal Employment Opportunity &amp; Fair Hiring Compliance
           </h2>
           <p>
@@ -41,7 +41,7 @@ export default function TermsPage() {
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="font-display text-base font-semibold text-slate-950">
+          <h2 className="font-display text-base font-semibold text-ink">
             3. Candidate Authenticity &amp; Assessment Integrity
           </h2>
           <p>
@@ -53,7 +53,7 @@ export default function TermsPage() {
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="font-display text-base font-semibold text-slate-950">
+          <h2 className="font-display text-base font-semibold text-ink">
             4. Workspace Security &amp; Acceptable Use
           </h2>
           <p>
@@ -62,7 +62,7 @@ export default function TermsPage() {
             with our{" "}
             <Link
               href="/privacy"
-              className="font-medium text-blue-700 underline underline-offset-2"
+              className="font-medium text-brand underline underline-offset-2"
             >
               Privacy Policy
             </Link>

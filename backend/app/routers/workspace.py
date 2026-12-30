@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 import uuid
+
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
@@ -42,7 +44,7 @@ from app.services.auth_dep import (
     utc_now_iso,
 )
 from app.services.demo_data import DEMO_ACCOUNT_EMAIL
-from app.services.store import get_memory_store, record_audit_event
+from app.services.store import get_memory_store, get_supabase_admin_client, record_audit_event
 
 router = APIRouter(tags=["workspace"])
 
@@ -612,24 +614,51 @@ async def export_audit_csv(
     )
 
 
+def _billing_client():
+    client = get_supabase_admin_client()
+    if get_settings().supabase_configured and client is None:
+        raise ApiHttpError(503, "Billing storage unavailable.")
+    return client
+
+
 @router.get("/api/v1/billing/status")
 async def billing_status(
     employer: AuthenticatedEmployer = Depends(get_current_employer),
 ):
+    client = _billing_client()
     store = get_memory_store()
-    settings = get_settings()
+    is_pro = employer.plan_tier == "pro_monthly"
+    can_manage = employer.role == "owner"
+    pending_id = None
+    # Job routes currently use the process-local store in both auth modes.
     active_jobs = sum(
         1 for j in store.jobs.values() if j["employer_id"] == employer.id and j["is_active"]
     )
-    is_pro = employer.plan_tier == "pro_monthly"
+    if client is not None:
+        if can_manage and not is_pro:
+            rows = (
+                client.table("billing_requests").select("id")
+                .eq("employer_id", employer.id).eq("status", "pending").limit(1).execute()
+            ).data
+            pending_id = rows[0]["id"] if rows else None
+    else:
+        if can_manage and not is_pro:
+            pending_id = next((
+                row["id"] for row in store.billing_requests
+                if row["employer_id"] == employer.id and row["status"] == "pending"
+            ), None)
     return {
+        "can_manage": can_manage,
+        "workspace_persistent": False,
+        "storage": "supabase" if client is not None else "local",
+        "pending_request_id": pending_id,
         "company_name": employer.company_name,
         "plan_tier": employer.plan_tier,
         "active_jobs_count": active_jobs,
         "max_active_jobs": None if is_pro else 1,
         "screenings_used": employer.screenings_used,
         "max_screenings": None if is_pro else employer.max_screenings,
-        "stripe_payment_link": settings.stripe_payment_link or None,
+        "stripe_payment_link": None,
         "global_price_usd": 49,
         "local_price_bdt": 4999,
     }
@@ -641,24 +670,51 @@ async def billing_upgrade_request(
     employer: AuthenticatedEmployer = Depends(require_csrf_safe_mutation),
 ):
     require_role(employer, "owner")
-    method = (body.payment_method or "bkash").strip().lower()
+    if employer.plan_tier == "pro_monthly":
+        raise ApiHttpError(409, "This workspace already has Pro.")
+    method = body.payment_method.strip().lower()
     if method not in VALID_PAYMENT_METHODS:
         raise ApiHttpError(
             400,
             "Invalid payment method. Choose bkash, nagad, bank_transfer, or stripe.",
         )
-    phone = body.contact_phone.strip()[:32]
-    if len(phone) < 6:
+    phone = body.contact_phone.strip()
+    if not re.fullmatch(r"\+?[0-9() .-]{6,31}", phone) or len(re.sub(r"\D", "", phone)) < 6:
         raise ApiHttpError(400, "Provide a valid contact phone number.")
+    reference = (body.transaction_reference or "").strip()
+    notes = (body.notes or "").strip()
+    if len(reference) > 80 or len(notes) > 500:
+        raise ApiHttpError(400, "Use up to 80 characters for the reference and 500 for notes.")
+    client = _billing_client()
     store = get_memory_store()
     req_item = {
         "id": str(uuid.uuid4()),
         "payment_method": method,
         "status": "pending",
-        "message": "Upgrade request received. Our onboarding team will verify and unlock Veltrix Pro unlimited quotas shortly.",
         "created_at": utc_now_iso(),
     }
-    store.billing_requests.insert(0, req_item)
+    record = {
+        **req_item,
+        "employer_id": employer.id,
+        "contact_phone": phone,
+        "transaction_reference": reference or None,
+        "notes": notes or None,
+    }
+    duplicate = "An upgrade request is already pending. Refresh billing for its reference."
+    if client is not None:
+        try:
+            client.table("billing_requests").insert(record).execute()
+        except Exception as exc:
+            if getattr(exc, "code", None) == "23505":
+                raise ApiHttpError(409, duplicate) from exc
+            raise ApiHttpError(503, "Could not submit upgrade request.") from exc
+        req_item["message"] = "Request received. Pro access starts after payment verification."
+    else:
+        if any(row["employer_id"] == employer.id and row["status"] == "pending"
+               for row in store.billing_requests):
+            raise ApiHttpError(409, duplicate)
+        store.billing_requests.insert(0, record)
+        req_item["message"] = "Local preview only. No payment or activation request was sent."
     record_audit_event(
         store,
         employer.id,
@@ -848,6 +904,9 @@ async def delete_account(
             store.applications.pop(app_id, None)
             store.assessments.pop(app_id, None)
             store.notes.pop(app_id, None)
+    store.billing_requests = [
+        row for row in store.billing_requests if row["employer_id"] != employer.id
+    ]
     store.team_members.pop(employer.id, None)
     store.audit_logs = [
         entry for entry in store.audit_logs if entry["employer_id"] != employer.id

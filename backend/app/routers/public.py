@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from functools import lru_cache
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
 
@@ -17,7 +18,7 @@ from app.services.auth_dep import (
     to_leaderboard_candidate,
     utc_now_iso,
 )
-from app.services.demo_data import DEMO_EMPLOYER_ID, DEMO_PENDING_ASSESSMENT_ID
+from app.services.demo_data import DEMO_PENDING_ASSESSMENT_ID, build_demo_seed_payload
 from app.services.email import send_assessment_invite_email
 from app.services.pdf_parser import ResumeValidationError, extract_resume_document
 from app.services.store import get_memory_store, record_memory_trace
@@ -55,20 +56,25 @@ async def v1_health() -> dict[str, object]:
 
 @router.get("/demo/workspace")
 async def get_demo_workspace() -> dict[str, object]:
-    store = get_memory_store()
-    demo_jobs = [
-        j for j in store.jobs.values() if j["employer_id"] == DEMO_EMPLOYER_ID
-    ]
+    return _public_demo_snapshot()
+
+
+@lru_cache(maxsize=1)
+def _public_demo_snapshot() -> dict[str, object]:
+    # Build once from synthetic fixtures. Never read mutable applicant data or
+    # private reviewer notes, even when a sample job has received applications.
+    seed = build_demo_seed_payload()
+    demo_jobs = seed["jobs"]
     demo_jobs.sort(key=lambda j: j["created_at"], reverse=True)
 
     jobs_out: list[dict[str, object]] = []
     leaderboards: dict[str, dict[str, object]] = {}
 
     for job in demo_jobs:
-        apps = [a for a in store.applications.values() if a["job_id"] == job["id"]]
+        apps = [a for a in seed["applications"].values() if a["job_id"] == job["id"]]
         apps.sort(key=lambda a: a["final_score"], reverse=True)
         cands = [
-            to_leaderboard_candidate(a, store.assessments.get(a["id"])) for a in apps
+            to_leaderboard_candidate(a, seed["assessments"].get(a["id"])) for a in apps
         ]
         gate = float(job.get("pass_threshold", PASS_GATE_THRESHOLD))
         passed_gate = sum(1 for c in cands if c["match_score"] >= gate)
@@ -99,17 +105,14 @@ async def get_demo_workspace() -> dict[str, object]:
             "candidates": cands,
         }
 
-    notes_out: dict[str, list[dict[str, object]]] = {}
-    for app_id, note_list in store.notes.items():
-        if app_id in store.applications:
-            notes_out[app_id] = note_list
-
     return {
+        "read_only": True,
+        "plan_tier": seed["employer"]["plan_tier"],
         "company_name": "Acme Cloud Systems",
         "demo_pending_assessment_id": DEMO_PENDING_ASSESSMENT_ID,
         "jobs": jobs_out,
         "leaderboards": leaderboards,
-        "notes": notes_out,
+        "notes": {},
     }
 
 

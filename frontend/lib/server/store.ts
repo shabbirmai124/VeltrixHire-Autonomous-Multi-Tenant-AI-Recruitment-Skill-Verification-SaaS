@@ -102,7 +102,12 @@ export interface VeltrixMemoryStore {
   notes: Map<string, ApplicationNote[]>;
   traces: Array<AITraceItem & { employer_id?: string }>;
   teamMembers: Map<string, TeamMember[]>;
-  billingRequests: UpgradeRequestResult[];
+  billingRequests: Array<UpgradeRequestResult & {
+    employer_id: string;
+    contact_phone: string;
+    transaction_reference: string | null;
+    notes: string | null;
+  }>;
   auditLogs: AuditLogItem[];
 }
 

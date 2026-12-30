@@ -359,6 +359,25 @@ describe("local authentication and full API handler lifecycle", () => {
       (err: unknown) => err instanceof HttpError && err.status === 400
     );
 
+    const details = {
+      payment_method: "bkash",
+      contact_phone: "+880 1700000000",
+      transaction_reference: "demo-ref",
+      notes: "Monday",
+    };
+    const request = await handleBillingUpgradeRequest(null, details, cookie);
+    assert.equal("contact_phone" in request, false);
+    assert.equal(store.billingRequests[0].employer_id, ownerId);
+    assert.equal(store.billingRequests[0].transaction_reference, "demo-ref");
+    const status = await handleBillingStatus(null, cookie);
+    assert.equal(status.pending_request_id, request.id);
+    assert.equal(status.plan_tier, "free_pilot");
+    assert.equal(status.stripe_payment_link, null);
+    await assert.rejects(
+      () => handleBillingUpgradeRequest(null, details, cookie),
+      (err: unknown) => err instanceof HttpError && err.status === 409
+    );
+
     // Non-owner role cannot delete workspace
     const reviewerToken = signLocalSessionToken({
       employer_id: ownerId,
@@ -376,9 +395,18 @@ describe("local authentication and full API handler lifecycle", () => {
       (err: unknown) => err instanceof HttpError && err.status === 403
     );
 
+    const reviewer = await handleBillingStatus(`Bearer ${reviewerToken}`);
+    assert.equal(reviewer.can_manage, false);
+    assert.equal(reviewer.pending_request_id, null);
+    await assert.rejects(
+      () => handleBillingUpgradeRequest(`Bearer ${reviewerToken}`, details),
+      (err: unknown) => err instanceof HttpError && err.status === 403
+    );
+
     // Owner deletion wipes employer, credentials, and revokes active token
     const deleted = await handleDeleteAccount(null, cookie);
     assert.equal(deleted.ok, true);
+    assert.equal(store.billingRequests.length, 0);
     assert.equal(store.employers.has(ownerId), false);
     assert.equal(store.accounts.has("owner@deletetest.dev"), false);
     assert.equal(verifyLocalSessionToken(token), null);

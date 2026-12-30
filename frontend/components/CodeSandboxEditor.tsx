@@ -23,10 +23,10 @@ export function CodeSandboxEditor({
   onRun,
 }: CodeSandboxEditorProps) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-3">
+    <div className="rounded-lg border border-hairline bg-surface p-6 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-          <Terminal className="h-4 w-4 text-slate-600" />
+        <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <Terminal className="h-4 w-4 text-ink-secondary" />
           Code scratchpad (optional)
         </div>
         <div className="flex items-center gap-2">
@@ -36,7 +36,7 @@ export function CodeSandboxEditor({
               onLanguageChange(e.target.value as "python" | "typescript")
             }
             aria-label="Sandbox language"
-            className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-blue-700 focus:outline-none"
+            className="rounded-md border border-hairline-strong bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-brand focus:outline-none"
           >
             <option value="python">Python 3.12</option>
             <option value="typescript">TypeScript</option>
@@ -45,7 +45,7 @@ export function CodeSandboxEditor({
             type="button"
             onClick={onRun}
             disabled={running}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-60"
           >
             {running ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -62,15 +62,15 @@ export function CodeSandboxEditor({
         value={code}
         onChange={(e) => onCodeChange(e.target.value)}
         spellCheck={false}
-        className="w-full rounded-md border border-slate-800 bg-slate-900 p-3.5 font-mono text-xs leading-relaxed text-slate-100 focus:border-blue-600 focus:outline-none"
+        className="w-full rounded-md border border-hairline-strong bg-field p-3.5 font-mono text-xs leading-relaxed text-ink focus:border-brand focus:outline-none"
       />
 
       {result && (
         <div
           className={`rounded-md border p-3 font-mono text-xs ${
             result.syntax_valid && result.exit_code === 0
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-              : "border-rose-200 bg-rose-50 text-rose-900"
+              ? "border-positive-line bg-positive-tint text-positive"
+              : "border-danger-line bg-danger-tint text-danger"
           }`}
         >
           <p className="text-[11px] font-medium opacity-80">

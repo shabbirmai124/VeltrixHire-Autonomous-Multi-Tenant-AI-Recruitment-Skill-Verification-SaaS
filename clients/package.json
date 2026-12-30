@@ -1,0 +1,54 @@
+{
+  "name": "veltrixhire-offline",
+  "version": "0.4.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "VeltrixHire offline hiring workspace",
+  "author": "VeltrixHire",
+  "main": "desktop.cjs",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "npm run check && node build.mjs",
+    "test": "node smoke.cjs",
+    "windows": "electron-builder --win nsis --x64 --publish never",
+    "android": "cap add android && node brand.mjs android && cap sync android",
+    "ios": "cap add ios && node brand.mjs ios && cap sync ios"
+  },
+  "build": {
+    "appId": "com.veltrixhire.offline",
+    "productName": "VeltrixHire Offline",
+    "directories": {
+      "output": "installers"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop.cjs"
+    ],
+    "win": {
+      "icon": "icon.png",
+      "artifactName": "VeltrixHire-Offline-Windows-x64-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/cli": "8.7.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/ios": "8.7.2",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "lucide-react": "1.86.0",
+    "playwright": "1.56.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "0.35.6",
+    "typescript": "5.9.3"
+  }
+}

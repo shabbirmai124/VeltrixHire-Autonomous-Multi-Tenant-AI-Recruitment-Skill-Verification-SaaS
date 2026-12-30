@@ -41,3 +41,12 @@ jobs:
         run: npm run lint --workspace=frontend
       - name: Build
         run: NODE_ENV=production npm run build --workspace=frontend
+      - name: Exercise desktop and mobile buyer journeys
+        timeout-minutes: 4
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund --ignore-scripts playwright@1.56.1
+          npm run start --workspace=frontend &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:3000/ > /dev/null
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node tests/buyer-smoke.cjs

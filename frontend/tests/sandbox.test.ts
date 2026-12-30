@@ -77,6 +77,24 @@ describe("code sandbox syntax verification", () => {
     assert.equal(tsRes.syntax_valid, true);
   });
 
+  it("disables host Python in Next.js production builds even without ENVIRONMENT", async () => {
+    const env: Record<string, string | undefined> = process.env;
+    const saved = { NODE_ENV: env.NODE_ENV, ENVIRONMENT: env.ENVIRONMENT, E2B_API_KEY: env.E2B_API_KEY };
+    try {
+      env.NODE_ENV = "production";
+      delete env.ENVIRONMENT;
+      delete env.E2B_API_KEY;
+      const result = await executeCandidateCode("python", "print(42)");
+      assert.equal(result.execution_mode, "syntax_verified");
+      assert.notEqual(result.stdout, "42");
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete env[key];
+        else env[key] = value;
+      }
+    }
+  });
+
   it("disables host Python subprocess execution when ENVIRONMENT=production", async () => {
     const prevEnv = process.env.ENVIRONMENT;
     const prevE2b = process.env.E2B_API_KEY;

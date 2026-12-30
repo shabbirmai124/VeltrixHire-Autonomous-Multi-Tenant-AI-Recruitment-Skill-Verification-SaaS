@@ -307,7 +307,7 @@ function JobEditDrawerForm({
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800 hover:bg-rose-100"
+              className="inline-flex items-center gap-1.5 rounded-md border border-danger-line bg-danger-tint px-3 py-2 text-xs font-medium text-danger hover:bg-danger-tint"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Delete pipeline
@@ -318,7 +318,7 @@ function JobEditDrawerForm({
                 type="button"
                 disabled={deleting}
                 onClick={() => void handleDelete()}
-                className="inline-flex items-center gap-1.5 rounded-md bg-rose-700 px-3 py-2 text-xs font-medium text-white hover:bg-rose-800 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-md bg-danger px-3 py-2 text-xs font-medium text-on-brand hover:bg-danger/85 disabled:opacity-60"
               >
                 {deleting ? "Deleting..." : "Confirm delete"}
               </button>
@@ -343,7 +343,7 @@ function JobEditDrawerForm({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-xs font-medium text-white hover:bg-brand-hover disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-xs font-medium text-on-brand hover:bg-brand-hover disabled:opacity-60"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Save changes

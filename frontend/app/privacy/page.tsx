@@ -3,22 +3,22 @@ import { APP_NAME } from "@/lib/config";
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-8 space-y-6">
-      <div className="border-b border-slate-200 pb-4">
-        <p className="text-xs font-medium text-blue-700">
+    <div className="mx-auto max-w-3xl rounded-lg border border-hairline bg-surface p-8 space-y-6">
+      <div className="border-b border-hairline pb-4">
+        <p className="text-xs font-medium text-brand">
           Privacy, GDPR &amp; AI governance
         </p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-slate-950">
+        <h1 className="mt-1 font-display text-2xl font-bold text-ink">
           {APP_NAME} Privacy Policy
         </h1>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-ink-muted">
           Applies to employer workspaces and candidate verification sessions.
         </p>
       </div>
 
-      <div className="space-y-5 text-sm leading-relaxed text-slate-700">
+      <div className="space-y-5 text-sm leading-relaxed text-ink-secondary">
         <section className="space-y-1.5">
-          <h2 className="font-display text-base font-semibold text-slate-950">
+          <h2 className="font-display text-base font-semibold text-ink">
             1. Multi-Tenant Isolation &amp; Encryption
           </h2>
           <p>
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="font-display text-base font-semibold text-slate-950">
+          <h2 className="font-display text-base font-semibold text-ink">
             2. Zero Public Model Training
           </h2>
           <p>
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="font-display text-base font-semibold text-slate-950">
+          <h2 className="font-display text-base font-semibold text-ink">
             3. Automated Screening &amp; Human-in-the-Loop Safeguards (GDPR Art. 22)
           </h2>
           <p>
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="font-display text-base font-semibold text-slate-950">
+          <h2 className="font-display text-base font-semibold text-ink">
             4. Assessment Integrity Signals
           </h2>
           <p>
@@ -67,7 +67,7 @@ export default function PrivacyPage() {
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="font-display text-base font-semibold text-slate-950">
+          <h2 className="font-display text-base font-semibold text-ink">
             5. Private Signed Access, Retention &amp; Candidate Rights
           </h2>
           <p>
@@ -81,11 +81,11 @@ export default function PrivacyPage() {
         </section>
       </div>
 
-      <div className="border-t border-slate-200 pt-4 text-xs text-slate-500">
+      <div className="border-t border-hairline pt-4 text-xs text-ink-muted">
         See also our{" "}
         <Link
           href="/terms"
-          className="font-medium text-blue-700 underline underline-offset-2"
+          className="font-medium text-brand underline underline-offset-2"
         >
           Terms of Service
         </Link>

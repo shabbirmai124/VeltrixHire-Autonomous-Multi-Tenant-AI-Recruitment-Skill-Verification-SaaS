@@ -92,8 +92,8 @@ export function HeroDossierPreview() {
                   onClick={() => setActiveId(item.id)}
                   className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
                     item.id === current.id
-                      ? "bg-white text-navy"
-                      : "text-ink-inverse-muted hover:text-white"
+                      ? "bg-surface text-ink"
+                      : "text-ink-inverse-muted hover:text-ink"
                   }`}
                 >
                   {item.id === "backend"
@@ -109,7 +109,7 @@ export function HeroDossierPreview() {
             <p className="font-display text-base font-semibold text-ink-inverse">
               {current.role}
             </p>
-            <span className="text-xs font-medium text-emerald-300 whitespace-nowrap">
+            <span className="text-xs font-medium text-positive whitespace-nowrap">
               {current.stage}
             </span>
           </div>
@@ -148,7 +148,7 @@ export function HeroDossierPreview() {
           </div>
           <div className="flex items-center justify-between py-2.5 text-xs">
             <dt className="text-ink-muted">Session Integrity</dt>
-            <dd className="font-mono tabular-nums font-medium text-emerald-700">
+            <dd className="font-mono tabular-nums font-medium text-positive">
               {current.integrity}
             </dd>
           </div>
@@ -311,7 +311,7 @@ export function ScoringSimulator() {
             <div className="flex items-center gap-2">
               <ShieldCheck
                 className={`h-4 w-4 shrink-0 ${
-                  clearedGate ? "text-emerald-700" : "text-amber-700"
+                  clearedGate ? "text-positive" : "text-warning"
                 }`}
               />
               <span className="text-ink">
@@ -322,7 +322,7 @@ export function ScoringSimulator() {
             </div>
             <div className="flex items-center gap-2">
               {autoInterview ? (
-                <Calendar className="h-4 w-4 shrink-0 text-emerald-700" />
+                <Calendar className="h-4 w-4 shrink-0 text-positive" />
               ) : (
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-ink-muted" />
               )}

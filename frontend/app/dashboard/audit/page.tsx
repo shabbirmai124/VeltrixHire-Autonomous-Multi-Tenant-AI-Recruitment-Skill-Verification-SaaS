@@ -115,7 +115,7 @@ export default function AuditLogPage() {
               }}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                 category === f.value
-                  ? "bg-brand text-white"
+                  ? "bg-brand text-on-brand"
                   : "border border-hairline bg-surface text-ink-secondary hover:bg-surface-subtle hover:text-ink"
               }`}
             >

@@ -15,16 +15,11 @@ export class SandboxValidationError extends Error {
 }
 
 function resolvePythonRunnerPath(): string | null {
-  const candidates = [
-    path.resolve(process.cwd(), "backend/app/services/sandbox_runner.py"),
-    path.resolve(process.cwd(), "../backend/app/services/sandbox_runner.py"),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  return null;
+  // Keep both monorepo paths statically traceable by the standalone bundler.
+  const root = path.resolve(process.cwd(), "backend/app/services/sandbox_runner.py");
+  if (fs.existsSync(root)) return root;
+  const sibling = path.resolve(process.cwd(), "../backend/app/services/sandbox_runner.py");
+  return fs.existsSync(sibling) ? sibling : null;
 }
 
 function runLocalPythonSandbox(
@@ -347,6 +342,7 @@ export async function executeCandidateCode(
   }
 
   const isProduction =
+    process.env.NODE_ENV === "production" ||
     (process.env.ENVIRONMENT || "").trim().toLowerCase() === "production";
   const e2bKey = process.env.E2B_API_KEY?.trim() || "";
   if (e2bKey && lang === "python") {

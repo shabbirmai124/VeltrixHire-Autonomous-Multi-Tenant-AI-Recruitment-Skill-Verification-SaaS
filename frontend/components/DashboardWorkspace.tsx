@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  BarChart3,
   Briefcase,
   Copy,
   CreditCard,
@@ -12,7 +11,7 @@ import {
   Plus,
   Power,
   Settings,
-  Users,
+  Activity,
 } from "lucide-react";
 import { JobBuilderModal } from "@/components/JobBuilderModal";
 import { JobEditDrawer } from "@/components/JobEditDrawer";
@@ -20,7 +19,6 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { ApiError, apiRequest } from "@/lib/api";
-import { APP_NAME } from "@/lib/config";
 import type { BillingStatus, EmployerJob } from "@/lib/types";
 
 interface DashboardWorkspaceProps {
@@ -127,6 +125,9 @@ export function DashboardWorkspace({
     pushToast("Candidate apply link copied to clipboard.", "success");
   }
 
+  const total = jobs.reduce((sum, job) => sum + job.applicant_count, 0);
+  const qualified = jobs.reduce((sum, job) => sum + job.qualified_count, 0);
+  const active = jobs.filter((job) => job.is_active);
   const companyName = billing?.company_name || initialCompanyName;
   const isPro = billing?.plan_tier === "pro_monthly";
   const maxScreenings = billing?.max_screenings ?? 15;
@@ -140,96 +141,59 @@ export function DashboardWorkspace({
 
   return (
     <div className="space-y-6">
-      {/* Workspace Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6">
-        <div>
-          <p className="text-xs font-medium text-slate-500">
-            {companyName} · Signed in as {userEmail}
-          </p>
-          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-            {APP_NAME} Workspace
-          </h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink">Hiring overview</h1>
+          <p className="mt-1 break-words text-sm text-ink-muted">{companyName} · {userEmail}</p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/dashboard/analytics"
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-          >
-            <BarChart3 className="h-3.5 w-3.5 text-slate-500" />
-            Analytics
-          </Link>
-          <Link
-            href="/dashboard/team"
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-          >
-            <Users className="h-3.5 w-3.5 text-slate-500" />
-            Team
-          </Link>
-          <Link
-            href="/dashboard/billing"
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-          >
-            <CreditCard className="h-3.5 w-3.5 text-slate-500" />
-            {isPro ? "Veltrix Pro" : "Billing"}
-          </Link>
-          <button
-            type="button"
-            onClick={() => setBuilderOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5 text-blue-700" />
-            Quick job
-          </button>
-          <Link
-            href="/dashboard/jobs/new"
-            className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Create job
-          </Link>
-        </div>
+        <button type="button" onClick={() => setBuilderOpen(true)}
+          className="inline-flex items-center gap-2 rounded-lg border border-hairline-strong bg-surface-subtle px-3 py-2 text-xs font-semibold hover:border-brand">
+          <Plus className="size-4 text-brand" /> Quick create
+        </button>
       </div>
 
-      {/* Plan Quota Strip */}
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-slate-500">
-              {isPro ? "Veltrix Pro Plan" : "Free Pilot Quota"}
-            </p>
-            <p className="mt-1 font-mono tabular-nums text-sm font-medium text-slate-900">
-              {isPro
-                ? `Unlimited jobs & screenings (${screeningsUsed} completed)`
-                : `${screeningsUsed} of ${maxScreenings} automated screenings used · ${
-                    billing?.active_jobs_count ?? 0
-                  } of 1 active job`}
-            </p>
-          </div>
-          {!isPro && (
-            <Link
-              href="/dashboard/billing"
-              className="text-xs font-medium text-blue-700 hover:underline underline-offset-4 whitespace-nowrap"
-            >
-              Upgrade to unlimited
-            </Link>
-          )}
+      {!loading && billing && (
+        <div className="grid gap-4 xl:grid-cols-[1.8fr_1fr]">
+          <section className="rounded-xl border border-hairline bg-surface p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold"><Activity className="size-4 text-brand" /> Applicant progress</h2>
+              <Link href="/dashboard/analytics" className="text-xs text-ink-muted hover:text-brand">View analytics →</Link>
+            </div>
+            <div className="chart-grid mt-4 rounded-lg border border-hairline p-5">
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-3xl font-semibold">{total}</span>
+                <span className="text-xs text-ink-muted">applications across {jobs.length} roles</span>
+              </div>
+              <div aria-hidden="true" className="mt-5 h-3 overflow-hidden rounded-sm bg-hairline-strong">
+                <div className="h-full bg-brand" style={{ width: total ? Math.min(100, qualified / total * 100) + "%" : "0%" }} />
+              </div>
+              <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs">
+                <span className="text-brand">{qualified} passed screening</span>
+                <span className="text-ink-muted">{total ? Math.round(qualified / total * 100) + "% pass rate" : "Awaiting applicants"}</span>
+              </div>
+            </div>
+          </section>
+          <section className="rounded-xl border border-hairline bg-surface p-5">
+            <h2 className="flex items-center gap-2 text-sm font-semibold"><CreditCard className="size-4 text-brand" /> Workspace usage</h2>
+            <dl className="mt-3 divide-y divide-hairline text-xs">
+              {[["Current plan", isPro ? "Veltrix Pro" : "Free Pilot"],
+                ["Active roles", active.length],
+                ["Screenings", isPro ? screeningsUsed : screeningsUsed + " / " + maxScreenings]
+              ].map(([label, value]) => (
+                <div className="flex justify-between gap-3 py-2.5" key={label}>
+                  <dt className="text-ink-muted">{label}</dt><dd className="font-medium tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {!isPro && <progress className="h-1.5 w-full" value={quotaPct} max="100" aria-label="Screening quota used" />}
+            <Link className="mt-3 block text-xs font-medium text-brand hover:underline" href="/dashboard/billing">Manage plan →</Link>
+          </section>
         </div>
-        {!isPro && (
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded bg-slate-100">
-            <div
-              className={`h-full transition-all ${
-                quotaPct >= 85 ? "bg-amber-600" : "bg-blue-700"
-              }`}
-              style={{ width: `${quotaPct}%` }}
-            />
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Job Pipelines */}
       {loading ? (
-        <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <div className="divide-y divide-hairline rounded-lg border border-hairline bg-surface">
           {[1, 2].map((i) => (
             <div key={i} className="p-6 space-y-3">
               <Skeleton className="h-5 w-52" />
@@ -238,42 +202,41 @@ export function DashboardWorkspace({
           ))}
         </div>
       ) : jobs.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center">
-          <Briefcase className="mx-auto h-8 w-8 text-slate-400" />
-          <h2 className="mt-4 font-display text-lg font-semibold text-slate-950">
+        <div className="rounded-lg border border-dashed border-hairline-strong bg-surface p-12 text-center">
+          <Briefcase className="mx-auto h-8 w-8 text-ink-muted" />
+          <h2 className="mt-4 font-display text-lg font-semibold text-ink">
             No hiring pipelines yet
           </h2>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
-            Publish your first job to generate a semantic vector target and a
-            shareable candidate application link.
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-secondary">
+            Publish a role to get an application link you can share with candidates.
           </p>
           <Link
             href="/dashboard/jobs/new"
-            className="mt-6 inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
+            className="mt-6 inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-xs font-medium text-on-brand hover:bg-brand-hover"
           >
             <Plus className="h-4 w-4" />
             Create first job
           </Link>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 px-5 py-3.5">
-            <h2 className="text-sm font-semibold text-slate-950">
+        <div className="overflow-hidden rounded-lg border border-hairline bg-surface">
+          <div className="border-b border-hairline px-5 py-3.5">
+            <h2 className="text-sm font-semibold text-ink">
               Hiring pipelines ({jobs.length})
             </h2>
           </div>
 
-          <div className="divide-y divide-slate-200">
+          <div className="divide-y divide-hairline">
             {jobs.map((job) => (
               <div
                 key={job.id}
-                className="flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-center"
+                className="flex flex-col justify-between gap-4 p-5 xl:flex-row xl:items-center"
               >
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                     <span
                       className={`font-medium ${
-                        job.is_active ? "text-emerald-700" : "text-slate-500"
+                        job.is_active ? "text-positive" : "text-ink-muted"
                       }`}
                     >
                       {job.is_active ? "Active" : "Paused"}
@@ -283,10 +246,10 @@ export function DashboardWorkspace({
                     <span aria-hidden="true">·</span>
                     <span>{job.experience_level}</span>
                   </div>
-                  <h3 className="font-display text-base font-semibold text-slate-950">
+                  <h3 className="font-display text-base font-semibold text-ink">
                     {job.title}
                   </h3>
-                  <p className="font-mono tabular-nums text-xs text-slate-500">
+                  <p className="font-mono tabular-nums text-xs text-ink-muted">
                     {job.applicant_count} applicants · {job.qualified_count}{" "}
                     passed {job.pass_threshold ?? 70}+ gate
                   </p>
@@ -296,7 +259,7 @@ export function DashboardWorkspace({
                   <button
                     type="button"
                     onClick={() => void handleCopyApplyLink(job.id)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-subtle whitespace-nowrap"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     Copy apply link
@@ -304,7 +267,7 @@ export function DashboardWorkspace({
                   <Link
                     href={`/jobs/${job.id}`}
                     target="_blank"
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-subtle whitespace-nowrap"
                   >
                     Public page
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -312,7 +275,7 @@ export function DashboardWorkspace({
                   <button
                     type="button"
                     onClick={() => setEditingJob(job)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-subtle whitespace-nowrap"
                   >
                     <Settings className="h-3.5 w-3.5" />
                     Configure
@@ -321,14 +284,14 @@ export function DashboardWorkspace({
                     type="button"
                     onClick={() => void handleToggleActive(job)}
                     disabled={togglingId === job.id}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary hover:bg-surface-subtle disabled:opacity-60 whitespace-nowrap"
                   >
                     <Power className="h-3.5 w-3.5" />
                     {job.is_active ? "Pause" : "Activate"}
                   </button>
                   <Link
                     href={`/dashboard/jobs/${job.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-800 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-1.5 text-xs font-medium text-on-brand hover:bg-brand-hover whitespace-nowrap"
                   >
                     Leaderboard
                     <ArrowRight className="h-3.5 w-3.5" />
