@@ -1,0 +1,427 @@
+:root {
+  color-scheme: dark;
+  --ink: #eaf2fb;
+  --muted: #a3b5cd;
+  --line: #25344a;
+  --teal: #50e3ce;
+  --panel: #111b2a;
+  --base: #090f19;
+  font:
+    14px/1.5 "Segoe UI",
+    system-ui,
+    sans-serif;
+  background: var(--base);
+  color: var(--ink);
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+h1,
+h2,
+h3,
+.brand {
+  letter-spacing: -0.035em;
+  font-weight: 650;
+  line-height: 1.24;
+}
+h1 {
+  font-size: clamp(22px, 3vw, 29px);
+}
+h2 {
+  font-size: 18px;
+}
+p,
+small,
+label {
+  color: var(--muted);
+}
+p,
+span,
+h2,
+article,
+.rolelist button {
+  overflow-wrap: anywhere;
+}
+small {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+header,
+.buttons,
+.brand,
+.accent,
+button,
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header,
+.buttons {
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+}
+.brand {
+  font-size: 22px;
+}
+.brand svg {
+  width: 30px;
+  height: 30px;
+}
+.accent,
+b,
+h2 svg {
+  color: var(--teal);
+}
+b {
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+input,
+textarea,
+button,
+select {
+  font: inherit;
+  border: 1px solid #31415a;
+  border-radius: 8px;
+  color: var(--ink);
+  padding: 10px 12px;
+  background: #0b1421;
+  max-width: 100%;
+}
+input:not([type="checkbox"]),
+select,
+textarea {
+  width: 100%;
+}
+input[type="checkbox"],
+progress {
+  accent-color: var(--teal);
+}
+input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  justify-content: center;
+  background: #19263a;
+  font-size: 13px;
+  font-weight: 550;
+  transition: background 0.15s;
+}
+button:hover:not(:disabled) {
+  border-color: var(--teal);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button.primary {
+  color: #052421;
+  border-color: var(--teal);
+  background: var(--teal);
+}
+button.primary:hover {
+  background: #86f1df;
+}
+button[aria-pressed="true"],
+.status {
+  background: #103432;
+  border-color: #225550;
+  color: var(--teal);
+}
+*:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.grid {
+  background-image:
+    linear-gradient(#24354942 1px, transparent 1px),
+    linear-gradient(90deg, #24354942 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.gate {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 22px;
+}
+.panel,
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(16px, 2vw, 26px);
+  background-color: var(--panel);
+}
+.gate .panel {
+  width: min(100%, 440px);
+  padding: clamp(20px, 4vw, 34px);
+}
+form,
+label,
+.content,
+.panel {
+  display: grid;
+  gap: 16px;
+}
+label {
+  gap: 6px;
+  font-size: 13px;
+}
+.shell {
+  display: grid;
+  grid-template-columns: 225px 1fr;
+  min-height: 100dvh;
+}
+aside,
+.top {
+  background: #0c1421;
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 22px 14px;
+  border-right: 1px solid var(--line);
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+}
+aside .brand,
+aside p {
+  margin-inline: 8px;
+}
+aside p {
+  margin-top: auto;
+  font-size: 12px;
+}
+nav {
+  display: grid;
+  gap: 6px;
+}
+nav button {
+  justify-content: flex-start;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.top {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 4%;
+  font-size: 13px;
+  color: var(--muted);
+}
+.top span {
+  flex: 1;
+}
+.content {
+  margin: 0 auto;
+  max-width: 1160px;
+  padding: 28px 4%;
+  gap: 22px;
+}
+.notice {
+  border: 1px solid #604434;
+  background: #35261e;
+  border-radius: 8px;
+  padding: 12px;
+  color: #ffcd96;
+  font-size: 13px;
+}
+.rolelist,
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+.rolelist button {
+  display: block;
+  text-align: left;
+  padding: 15px;
+}
+.rolelist small {
+  margin-top: 5px;
+}
+.filters,
+.scores {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 10px;
+}
+.filters label {
+  position: relative;
+}
+.filters svg {
+  position: absolute;
+  left: 12px;
+  top: 13px;
+}
+.filters input {
+  padding-left: 38px;
+}
+.row,
+.event {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.person {
+  display: grid;
+  text-align: left;
+  grid-template-columns: 1fr auto 54px auto;
+  gap: 16px;
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 5px;
+}
+.person:hover {
+  background: #182538;
+}
+.person b {
+  text-align: right;
+}
+.person small {
+  margin-top: 5px;
+}
+.status {
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 5px;
+  font-weight: 500;
+}
+article {
+  padding: 14px;
+  background: var(--base);
+  border-radius: 10px;
+}
+article p,
+details p {
+  margin-top: 10px;
+  white-space: pre-line;
+}
+.metric {
+  padding: 10px 0;
+}
+progress {
+  margin-top: 10px;
+  width: 100%;
+  height: 12px;
+}
+dialog {
+  width: min(93vw, 500px);
+  max-height: 88dvh;
+  color: var(--ink);
+}
+dialog header {
+  margin-bottom: 18px;
+}
+dialog::backdrop {
+  background: #01050cd9;
+}
+dialog .buttons {
+  margin-top: 18px;
+}
+.scores {
+  grid-template-columns: 1fr 1fr;
+}
+.danger,
+[role="alert"] {
+  color: #ffadbc;
+}
+@media (max-width: 760px) {
+  .shell {
+    display: block;
+  }
+  aside {
+    height: auto;
+    padding: 14px;
+    gap: 14px;
+    position: static;
+    border-right: 0;
+  }
+  aside p.accent {
+    display: none;
+  }
+  nav {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+  }
+  nav button {
+    flex-direction: column;
+    padding: 8px 1px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .top {
+    padding: 8px 4%;
+  }
+  .content {
+    padding: 18px 4%;
+    gap: 14px;
+  }
+  .rolelist {
+    display: flex;
+    overflow: auto;
+    padding: 3px;
+  }
+  .rolelist button {
+    flex: 0 0 205px;
+  }
+  .filters {
+    grid-template-columns: 1fr;
+  }
+  .person {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .person span:first-child {
+    grid-column: 1/3;
+  }
+  .person .status {
+    justify-self: start;
+  }
+  .person svg {
+    display: none;
+  }
+  input:not([type="checkbox"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+  .panel {
+    gap: 12px;
+  }
+  .row {
+    gap: 6px;
+  }
+}

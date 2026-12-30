@@ -1,0 +1,75 @@
+name: Offline installers
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "clients/**"
+      - "frontend/lib/server/demo-data.ts"
+      - ".github/workflows/installers.yml"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: clients
+
+jobs:
+  package:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            os: windows-2022
+          - platform: Android
+            os: ubuntu-latest
+          - platform: iOS
+            os: macos-15
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: clients/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: npm run build
+      - name: Test offline workspace
+        if: matrix.platform == 'Android'
+        run: npm test
+      - name: Create NSIS installer
+        if: matrix.platform == 'Windows'
+        run: npm run windows
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'Android'
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build Android package for private signing
+        if: matrix.platform == 'Android'
+        run: |
+          npm run android
+          cd android
+          bash gradlew --no-daemon assembleRelease
+      - name: Compile iOS device target without signing
+        if: matrix.platform == 'iOS'
+        run: |
+          npm run ios
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform != 'iOS'
+        with:
+          name: VeltrixHire-${{ matrix.platform }}
+          path: |
+            clients/installers/*.exe
+            clients/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
