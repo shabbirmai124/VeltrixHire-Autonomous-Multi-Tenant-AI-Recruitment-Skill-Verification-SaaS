@@ -273,7 +273,7 @@ export default function TalentPoolPage() {
                 onClick={() => setStageFilter(st)}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   stageFilter === st
-                    ? "bg-brand text-white"
+                    ? "bg-brand text-on-brand"
                     : "bg-surface-subtle text-ink-secondary hover:text-ink"
                 }`}
               >
@@ -296,9 +296,9 @@ export default function TalentPoolPage() {
                     onClick={() => void handleBulkStage(target)}
                     className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
                       target === "Shortlisted"
-                        ? "bg-emerald-700 text-white hover:bg-emerald-800"
+                        ? "bg-positive text-on-brand hover:bg-positive/85"
                         : target === "Rejected"
-                        ? "border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100"
+                        ? "border border-danger-line bg-danger-tint text-danger hover:bg-danger-tint"
                         : "border border-hairline bg-surface text-ink-secondary hover:bg-surface-subtle"
                     }`}
                   >

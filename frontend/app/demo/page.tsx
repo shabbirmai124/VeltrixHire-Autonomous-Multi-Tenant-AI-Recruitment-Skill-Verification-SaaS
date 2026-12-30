@@ -83,15 +83,15 @@ export default function DemoWorkspacePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-6">
         <div>
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-ink-muted">
             Interactive Workspace Preview · Read-only sample
           </p>
-          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950">
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink">
             {workspace?.company_name ?? "Acme Cloud Systems"}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-ink-secondary">
             Pre-loaded with {workspace ? workspace.jobs.length : 3} engineering
             roles and{" "}
             {workspace
@@ -104,7 +104,7 @@ export default function DemoWorkspacePage() {
 
         <Link
           href="/signup"
-          className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap shrink-0"
         >
           Create workspace
           <ArrowRight className="h-3.5 w-3.5" />
@@ -112,7 +112,7 @@ export default function DemoWorkspacePage() {
       </div>
 
       {error ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+        <div className="rounded-lg border border-warning-line bg-warning-tint p-5 text-sm text-warning">
           <p role="alert">{error}</p>
           <button type="button" className="mt-3 font-semibold underline" onClick={() => window.location.reload()}>Retry demo</button>
         </div>
@@ -133,12 +133,12 @@ export default function DemoWorkspacePage() {
                     onClick={() => setSelectedJobId(job.id)}
                     className={`rounded-md border px-3.5 py-2 text-left transition-colors ${
                       active
-                        ? "border-blue-700 bg-blue-50/70 text-slate-950"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        ? "border-brand bg-brand-tint/70 text-ink"
+                        : "border-hairline bg-surface text-ink-secondary hover:bg-surface-subtle"
                     }`}
                   >
                     <p className="text-sm font-semibold">{job.title}</p>
-                    <p className="mt-0.5 font-mono tabular-nums text-xs text-slate-500">
+                    <p className="mt-0.5 font-mono tabular-nums text-xs text-ink-muted">
                       {job.location} · {job.applicant_count} applicants
                     </p>
                   </button>
@@ -150,20 +150,20 @@ export default function DemoWorkspacePage() {
               <button
                 type="button"
                 onClick={handleExportDemoCsv}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-subtle whitespace-nowrap shrink-0"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export CSV
               </button>
-              <div className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5">
+              <div className="inline-flex rounded-md border border-hairline bg-surface-subtle p-0.5">
                 <button
                   type="button"
                   aria-pressed={viewMode === "table"}
                   onClick={() => setViewMode("table")}
                   className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     viewMode === "table"
-                      ? "bg-white text-slate-950 shadow-xs"
-                      : "text-slate-600 hover:text-slate-950"
+                      ? "bg-surface text-ink shadow-xs"
+                      : "text-ink-secondary hover:text-ink"
                   }`}
                 >
                   <ListOrdered className="h-3.5 w-3.5" />
@@ -175,8 +175,8 @@ export default function DemoWorkspacePage() {
                   onClick={() => setViewMode("kanban")}
                   className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                     viewMode === "kanban"
-                      ? "bg-white text-slate-950 shadow-xs"
-                      : "text-slate-600 hover:text-slate-950"
+                      ? "bg-surface text-ink shadow-xs"
+                      : "text-ink-secondary hover:text-ink"
                   }`}
                 >
                   <Kanban className="h-3.5 w-3.5" />
@@ -187,28 +187,28 @@ export default function DemoWorkspacePage() {
           </div>
 
           {/* Summary Metrics */}
-          <div className="grid divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="grid divide-y divide-hairline rounded-lg border border-hairline bg-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
             <div className="p-4">
-              <p className="text-xs text-slate-500">Total applied</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-slate-950">
+              <p className="text-xs text-ink-muted">Total applied</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink">
                 {currentBoard.summary.total_applied}
               </p>
             </div>
             <div className="p-4">
-              <p className="text-xs text-slate-500">Passed 70+ CV gate</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-blue-700">
+              <p className="text-xs text-ink-muted">Passed 70+ CV gate</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-brand">
                 {currentBoard.summary.passed_cv_gate}
               </p>
             </div>
             <div className="p-4">
-              <p className="text-xs text-slate-500">Completed verification</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-emerald-700">
+              <p className="text-xs text-ink-muted">Completed verification</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-positive">
                 {currentBoard.summary.completed_verification}
               </p>
             </div>
             <div className="p-4">
-              <p className="text-xs text-slate-500">Average composite</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-slate-950">
+              <p className="text-xs text-ink-muted">Average composite</p>
+              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink">
                 {currentBoard.summary.avg_final_score}
               </p>
             </div>
@@ -221,19 +221,19 @@ export default function DemoWorkspacePage() {
               onSelectCandidate={setSelectedCandidate}
             />
           ) : (
-            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-                <p className="text-sm font-semibold text-slate-950">
+            <div className="overflow-hidden rounded-lg border border-hairline bg-surface">
+              <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5">
+                <p className="text-sm font-semibold text-ink">
                   Ranked candidates · {currentBoard.job_title}
                 </p>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-ink-muted">
                   Click any row to open dossier
                 </span>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                  <thead className="border-b border-hairline bg-canvas text-xs font-medium text-ink-muted">
                     <tr>
                       <th className="px-5 py-3">Candidate</th>
                       <th className="px-4 py-3 text-right">Final</th>
@@ -243,22 +243,22 @@ export default function DemoWorkspacePage() {
                       <th className="px-4 py-3">Stage</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-hairline">
                     {currentBoard.candidates.map((cand) => (
                       <tr
                         key={cand.id}
                         onClick={() => setSelectedCandidate(cand)}
-                        className="cursor-pointer transition-colors hover:bg-slate-50"
+                        className="cursor-pointer transition-colors hover:bg-surface-subtle"
                       >
                         <td className="px-5 py-3.5">
-                          <button type="button" className="text-left font-medium text-blue-700 hover:underline"
+                          <button type="button" className="text-left font-medium text-brand hover:underline"
                             onClick={(event) => {
                               event.stopPropagation();
                               setSelectedCandidate(cand);
                             }}>
                             {cand.candidate_name}
                           </button>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-ink-muted">
                             {cand.years_of_experience} yrs ·{" "}
                             {cand.extracted_skills.slice(0, 3).join(", ")}
                           </p>
@@ -266,10 +266,10 @@ export default function DemoWorkspacePage() {
                         <td className="px-4 py-3.5 text-right">
                           <ScoreBadge score={cand.final_score} />
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-slate-600">
+                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-ink-secondary">
                           {cand.match_score.toFixed(1)}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-slate-600">
+                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-ink-secondary">
                           {cand.assessment_status === "graded"
                             ? cand.technical_score.toFixed(1)
                             : "—"}
@@ -294,7 +294,7 @@ export default function DemoWorkspacePage() {
         </>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-950 p-5 text-sm text-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-navy p-5 text-sm text-ink">
         <span>Want to try this workflow with your team?</span>
         <div className="flex gap-4 font-semibold">
           <Link href="/#pricing" className="underline underline-offset-4">Compare plans</Link>

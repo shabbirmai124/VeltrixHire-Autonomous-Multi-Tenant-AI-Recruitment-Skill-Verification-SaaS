@@ -120,21 +120,21 @@ export function JobBuilderModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 p-4 backdrop-blur-[2px]">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/75 p-4 backdrop-blur-[2px]">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-hairline bg-surface p-6 shadow-xl">
+        <div className="flex items-start justify-between gap-4 border-b border-hairline pb-4">
           <div>
-            <h2 className="font-display text-xl font-semibold text-slate-950">
+            <h2 className="font-display text-xl font-semibold text-ink">
               Create hiring pipeline
             </h2>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-ink-secondary">
               Generate a structured role spec and 768-dim semantic vector target.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-md p-1 text-ink-muted hover:bg-surface-subtle hover:text-ink-secondary"
             aria-label="Close job builder"
           >
             <X className="h-4 w-4" />
@@ -144,7 +144,7 @@ export function JobBuilderModal({
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label className="block text-xs font-medium text-ink-secondary">
                 Job title
               </label>
               <input
@@ -152,31 +152,31 @@ export function JobBuilderModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Senior Backend Engineer"
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-hairline-strong px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label className="block text-xs font-medium text-ink-secondary">
                 Department
               </label>
               <input
                 required
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-hairline-strong px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label className="block text-xs font-medium text-ink-secondary">
                 Experience level
               </label>
               <select
                 value={experienceLevel}
                 onChange={(e) => setExperienceLevel(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-hairline-strong px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               >
                 <option>Junior</option>
                 <option>Mid-Senior</option>
@@ -185,20 +185,20 @@ export function JobBuilderModal({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label className="block text-xs font-medium text-ink-secondary">
                 Location
               </label>
               <input
                 required
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-hairline-strong px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium text-ink-secondary">
               Required skills (comma separated)
             </label>
             <input
@@ -206,25 +206,25 @@ export function JobBuilderModal({
               value={skillsInput}
               onChange={(e) => setSkillsInput(e.target.value)}
               placeholder="Python, FastAPI, PostgreSQL, pgvector"
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
+              className="mt-1 w-full rounded-md border border-hairline-strong px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
 
-          <div className="space-y-2 border-t border-slate-200 pt-3">
+          <div className="space-y-2 border-t border-hairline pt-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-ink-secondary">
                 Rough role notes
               </label>
               <button
                 type="button"
                 onClick={() => void handleAIPolish()}
                 disabled={polishing}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-md border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-subtle disabled:opacity-60"
               >
                 {polishing ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-blue-700" />
+                  <Sparkles className="h-3.5 w-3.5 text-brand" />
                 )}
                 AI Polish Description
               </button>
@@ -234,12 +234,12 @@ export function JobBuilderModal({
               value={roughBullets}
               onChange={(e) => setRoughBullets(e.target.value)}
               placeholder="- Scale async FastAPI pipelines & pgvector search..."
-              className="w-full rounded-md border border-slate-300 bg-slate-50/50 p-2.5 text-xs text-slate-950 focus:border-blue-700 focus:bg-white focus:outline-none"
+              className="w-full rounded-md border border-hairline-strong bg-canvas/50 p-2.5 text-xs text-ink focus:border-brand focus:bg-surface focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium text-ink-secondary">
               Full job description
             </label>
             <textarea
@@ -248,7 +248,7 @@ export function JobBuilderModal({
               rows={5}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 p-3 text-sm text-slate-950 focus:border-blue-700 focus:outline-none"
+              className="mt-1 w-full rounded-md border border-hairline-strong p-3 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
 
@@ -256,14 +256,14 @@ export function JobBuilderModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-hairline bg-surface px-4 py-2 text-xs font-medium text-ink-secondary hover:bg-surface-subtle"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={publishing}
-              className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-xs font-medium text-on-brand hover:bg-brand-hover disabled:opacity-60"
             >
               {publishing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Publish role

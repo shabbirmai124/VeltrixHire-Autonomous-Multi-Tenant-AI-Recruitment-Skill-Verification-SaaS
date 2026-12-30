@@ -372,7 +372,7 @@ function AssessmentRoomContent() {
 
   if (error || !lobby) {
     return (
-      <div className="mx-auto max-w-xl rounded-lg border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+      <div className="mx-auto max-w-xl rounded-lg border border-danger-line bg-danger-tint p-6 text-sm text-danger">
         {error ?? "Assessment unavailable."}
       </div>
     );
@@ -392,28 +392,28 @@ function AssessmentRoomContent() {
     );
 
     return (
-      <div className="mx-auto max-w-2xl rounded-lg border border-slate-200 bg-white p-8 space-y-6">
-        <div className="flex items-start gap-3 border-b border-slate-200 pb-5">
-          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
+      <div className="mx-auto max-w-2xl rounded-lg border border-hairline bg-surface p-8 space-y-6">
+        <div className="flex items-start gap-3 border-b border-hairline pb-5">
+          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-positive" />
           <div>
-            <h1 className="font-display text-2xl font-bold text-slate-950">
+            <h1 className="font-display text-2xl font-bold text-ink">
               Technical verification complete
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-ink-secondary">
               {lobby.job_title} · {lobby.company_name}
             </p>
           </div>
         </div>
 
-        <dl className="grid divide-y divide-slate-200 border-b border-slate-200 pb-6 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+        <dl className="grid divide-y divide-hairline border-b border-hairline pb-6 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
           <div className="py-3 sm:pr-6">
-            <dt className="text-xs text-slate-500">Live technical score (60%)</dt>
+            <dt className="text-xs text-ink-muted">Live technical score (60%)</dt>
             <dd className="mt-2">
               <ScoreBadge score={techScore} />
             </dd>
           </div>
           <div className="py-3 sm:pl-6">
-            <dt className="text-xs text-slate-500">Final composite score</dt>
+            <dt className="text-xs text-ink-muted">Final composite score</dt>
             <dd className="mt-2">
               <ScoreBadge score={finalScore} />
             </dd>
@@ -421,11 +421,11 @@ function AssessmentRoomContent() {
         </dl>
 
         {safeBookingUrl && (
-          <div className="border-b border-slate-200 pb-6 space-y-3">
-            <p className="text-sm font-semibold text-slate-950">
+          <div className="border-b border-hairline pb-6 space-y-3">
+            <p className="text-sm font-semibold text-ink">
               Interview scheduling link available (Score &ge; 80)
             </p>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-ink-secondary">
               Your verification meets {lobby.company_name}&apos;s fast-track
               scheduling threshold. Final hiring decisions are made by their
               team after human review.
@@ -434,7 +434,7 @@ function AssessmentRoomContent() {
               href={safeBookingUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-800"
+              className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover"
             >
               <Calendar className="h-4 w-4" />
               Book final interview slot
@@ -442,7 +442,7 @@ function AssessmentRoomContent() {
           </div>
         )}
 
-        <p className="text-sm leading-relaxed text-slate-600">
+        <p className="text-sm leading-relaxed text-ink-secondary">
           Your written solutions and advisory rubric feedback have been
           delivered to {lobby.company_name}&apos;s hiring team for human review.
         </p>
@@ -452,31 +452,31 @@ function AssessmentRoomContent() {
 
   if (lobby.status === "pending") {
     return (
-      <div className="mx-auto max-w-2xl rounded-lg border border-slate-200 bg-white p-8 space-y-6">
-        <div className="border-b border-slate-200 pb-5">
-          <p className="text-xs font-medium text-blue-700">
+      <div className="mx-auto max-w-2xl rounded-lg border border-hairline bg-surface p-8 space-y-6">
+        <div className="border-b border-hairline pb-5">
+          <p className="text-xs font-medium text-brand">
             Skill verification lobby
           </p>
-          <h1 className="mt-1.5 font-display text-2xl font-bold text-slate-950">
+          <h1 className="mt-1.5 font-display text-2xl font-bold text-ink">
             Welcome, {lobby.candidate_name}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Role: <strong className="text-slate-900">{lobby.job_title}</strong>{" "}
+          <p className="mt-1 text-sm text-ink-secondary">
+            Role: <strong className="text-ink">{lobby.job_title}</strong>{" "}
             · {lobby.company_name}
           </p>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 sm:hidden">
-          <Laptop className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+        <div className="flex items-start gap-2.5 rounded-md border border-warning-line bg-warning-tint p-3.5 text-xs text-warning sm:hidden">
+          <Laptop className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           <span>
             We recommend completing this {durationMinutes}-minute check on a
             desktop or laptop keyboard.
           </span>
         </div>
 
-        <div className="space-y-2.5 text-sm text-slate-700">
-          <p className="font-semibold text-slate-950">Session rules</p>
-          <ul className="space-y-2 text-sm text-slate-600">
+        <div className="space-y-2.5 text-sm text-ink-secondary">
+          <p className="font-semibold text-ink">Session rules</p>
+          <ul className="space-y-2 text-sm text-ink-secondary">
             <li>
               1. You have <strong>{durationMinutes} minutes</strong> to answer 3
               engineering scenarios tailored to your resume.
@@ -503,7 +503,7 @@ function AssessmentRoomContent() {
           type="button"
           onClick={() => void handleStart()}
           disabled={starting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-on-brand transition-colors hover:bg-brand-hover disabled:opacity-60"
         >
           {starting && <Loader2 className="h-4 w-4 animate-spin" />}
           Begin {durationMinutes}-minute verification
@@ -515,24 +515,24 @@ function AssessmentRoomContent() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       {/* Sticky Proctored Bar */}
-      <div className="sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white/95 px-5 py-3 shadow-sm backdrop-blur">
+      <div className="sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface/95 px-5 py-3 shadow-sm backdrop-blur">
         <div>
-          <p className="text-sm font-semibold text-slate-950">
+          <p className="text-sm font-semibold text-ink">
             {lobby.job_title}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-muted">
             {lobby.candidate_name} · {lobby.company_name}
           </p>
         </div>
 
         <div className="flex items-center gap-4">
           {tabSwitches > 0 || pasteBursts > 0 ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-danger whitespace-nowrap">
               <ShieldAlert className="h-3.5 w-3.5" />
               {tabSwitches} tab · {pasteBursts} paste
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-positive whitespace-nowrap">
               <ShieldCheck className="h-3.5 w-3.5" />
               Clean session
             </span>
@@ -544,8 +544,8 @@ function AssessmentRoomContent() {
             aria-live={remainingSeconds <= 120 ? "polite" : "off"}
             className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1 font-mono tabular-nums text-sm font-semibold ${
               remainingSeconds <= 120
-                ? "border-rose-200 bg-rose-50 text-rose-800"
-                : "border-slate-200 bg-slate-50 text-slate-950"
+                ? "border-danger-line bg-danger-tint text-danger"
+                : "border-hairline bg-canvas text-ink"
             }`}
           >
             <Clock className="h-3.5 w-3.5" />
@@ -558,9 +558,9 @@ function AssessmentRoomContent() {
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+          className="flex items-center gap-2.5 rounded-md border border-warning-line bg-warning-tint px-4 py-3 text-xs text-warning"
         >
-          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
           <span>
             Focus loss logged ({tabSwitches} event{tabSwitches === 1 ? "" : "s"}).
             Remain on this tab until you submit.
@@ -568,17 +568,17 @@ function AssessmentRoomContent() {
         </div>
       )}
 
-      <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+      <div className="divide-y divide-hairline rounded-lg border border-hairline bg-surface">
         {questions.map((q) => (
           <div key={q.id} className="p-6 space-y-3">
             <label
               htmlFor={`assessment-answer-${q.id}`}
               className="block space-y-2"
             >
-              <span className="block font-mono tabular-nums text-xs font-medium text-blue-700">
+              <span className="block font-mono tabular-nums text-xs font-medium text-brand">
                 Scenario {q.id} of {questions.length}
               </span>
-              <span className="block text-sm font-medium leading-relaxed text-slate-950">
+              <span className="block text-sm font-medium leading-relaxed text-ink">
                 {q.question}
               </span>
             </label>
@@ -591,7 +591,7 @@ function AssessmentRoomContent() {
                 setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
               }
               placeholder="Write your debugging steps, failure-mode tradeoffs, or concise implementation..."
-              className="w-full rounded-md border border-slate-300 bg-slate-50/40 p-3.5 font-mono text-xs leading-relaxed text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
+              className="w-full rounded-md border border-hairline-strong bg-canvas/40 p-3.5 font-mono text-xs leading-relaxed text-ink placeholder-ink-muted focus:border-brand focus:bg-surface focus:outline-none"
             />
           </div>
         ))}
@@ -610,7 +610,7 @@ function AssessmentRoomContent() {
       {submitError && (
         <div
           role="alert"
-          className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+          className="rounded-md border border-danger-line bg-danger-tint px-4 py-3 text-xs text-danger"
         >
           {submitError} Your answers are still preserved above—please retry
           submission.
@@ -621,7 +621,7 @@ function AssessmentRoomContent() {
         type="button"
         onClick={() => void submitAssessment(false)}
         disabled={submitting}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-6 py-3 text-sm font-medium text-on-brand transition-colors hover:bg-brand-hover disabled:opacity-60"
       >
         {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
         Submit answers for review

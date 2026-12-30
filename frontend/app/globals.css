@@ -5,29 +5,71 @@
   --font-sans: var(--font-dm-sans);
   --font-mono: var(--font-ibm-plex-mono);
 
-  --color-canvas: #f8fafc;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f1f5f9;
-  --color-ink: #0f172a;
-  --color-ink-secondary: #475569;
-  --color-ink-muted: #64748b;
-  --color-ink-inverse: #f8fafc;
-  --color-ink-inverse-muted: #94a3b8;
-  --color-hairline: #e2e8f0;
-  --color-hairline-strong: #cbd5e1;
-  --color-brand: #1d4ed8;
-  --color-brand-hover: #1e40af;
-  --color-brand-tint: #eff6ff;
-  --color-navy: #0a2540;
+  --color-canvas: #090f19;
+  --color-rail: #0c1421;
+  --color-surface: #111b2a;
+  --color-surface-subtle: #182538;
+  --color-field: #0b1421;
+  --color-ink: #edf3fb;
+  --color-ink-secondary: #b8c7d9;
+  --color-ink-muted: #98abc3;
+  --color-ink-inverse: #edf3fb;
+  --color-ink-inverse-muted: #a6b8ce;
+  --color-hairline: #243349;
+  --color-hairline-strong: #354960;
+  --color-brand: #50e3ce;
+  --color-brand-hover: #79f4e0;
+  --color-brand-tint: #103432;
+  --color-on-brand: #052421;
+  --color-navy: #0c1625;
+  --color-scrim: #02060c;
+  --color-positive: #6ce6b2;
+  --color-positive-tint: #0f302a;
+  --color-positive-line: #205347;
+  --color-warning: #ffc489;
+  --color-warning-tint: #38271f;
+  --color-warning-line: #694631;
+  --color-danger: #ffa1b3;
+  --color-danger-tint: #391e2d;
+  --color-danger-line: #713347;
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+:where(button, select, summary):not(:disabled) {
+  cursor: pointer;
+}
+
+:is(a, button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+}
+
+:where(input, textarea, select) {
+  accent-color: var(--color-brand);
+}
+
+:is(input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"]), textarea, select) {
+  background-color: var(--color-field);
+  color: var(--color-ink);
+}
+
+option {
+  background-color: var(--color-surface);
+}
+
+.chart-grid {
+  background-color: var(--color-field);
+  background-image: linear-gradient(#263b502e 1px, transparent 1px),
+    linear-gradient(90deg, #263b502e 1px, transparent 1px);
+  background-size: 30px 30px;
 }
 
 @media (prefers-reduced-motion: reduce) {

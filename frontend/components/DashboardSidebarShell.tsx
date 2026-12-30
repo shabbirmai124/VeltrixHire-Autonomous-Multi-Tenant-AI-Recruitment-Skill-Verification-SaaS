@@ -16,6 +16,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import { BrandMark } from "@/components/BrandMark";
 import { SignOutButton } from "@/components/SignOutButton";
 import { APP_NAME } from "@/lib/config";
 
@@ -54,7 +55,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: FileClock,
   },
   {
-    label: "Team & RBAC",
+    label: "Team access",
     href: "/dashboard/team",
     icon: Users,
   },
@@ -70,7 +71,7 @@ function getBreadcrumbs(pathname: string): Array<{ label: string; href: string }
     { label: "Workspace", href: "/dashboard" },
   ];
 
-  if (pathname === "/dashboard") return crumbs;
+  if (pathname === "/dashboard") return [...crumbs, { label: "Pipelines", href: "/dashboard" }];
   if (pathname.startsWith("/dashboard/candidates")) {
     crumbs.push({ label: "Talent Pool", href: "/dashboard/candidates" });
     return crumbs;
@@ -92,7 +93,7 @@ function getBreadcrumbs(pathname: string): Array<{ label: string; href: string }
     return crumbs;
   }
   if (pathname.startsWith("/dashboard/team")) {
-    crumbs.push({ label: "Team & RBAC", href: "/dashboard/team" });
+    crumbs.push({ label: "Team access", href: "/dashboard/team" });
     return crumbs;
   }
   if (pathname.startsWith("/dashboard/billing")) {
@@ -120,32 +121,35 @@ function DashboardSidebarShellInner({ children }: { children: ReactNode }) {
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-surface">
+    <div className="flex h-full flex-col justify-between overflow-y-auto bg-rail">
       <div>
         <div className="flex h-14 items-center justify-between border-b border-hairline px-5">
           <Link
             href="/"
-            className="font-display text-base font-semibold tracking-tight text-ink"
+            className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-ink"
           >
-            {APP_NAME}
+            <BrandMark />{APP_NAME}
           </Link>
-          <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-            Console
-          </span>
         </div>
 
-        <nav className="space-y-1 p-3" aria-label="Workspace navigation">
-          {NAV_ITEMS.map((item) => {
+        <nav className="space-y-1 px-3 pb-4" aria-label="Workspace navigation">
+          {NAV_ITEMS.map((item, index) => {
             const Icon = item.icon;
             const active = isActive(item);
             return (
+              <div key={item.href}>
+                {[0, 3, 5].includes(index) && (
+                  <p className="px-3 pb-2 pt-6 text-[10px] font-bold uppercase tracking-[0.15em] text-ink-muted">
+                    {index === 0 ? "Hiring" : index === 3 ? "Insights" : "Organization"}
+                  </p>
+                )}
               <Link
-                key={item.href}
+                aria-current={active ? "page" : undefined}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium transition-colors ${
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors ${
                   active
-                    ? "bg-brand-tint text-brand font-semibold"
+                    ? "bg-brand-tint text-brand font-semibold ring-1 ring-inset ring-brand/15"
                     : "text-ink-secondary hover:bg-surface-subtle hover:text-ink"
                 }`}
               >
@@ -156,6 +160,7 @@ function DashboardSidebarShellInner({ children }: { children: ReactNode }) {
                 />
                 {item.label}
               </Link>
+              </div>
             );
           })}
         </nav>
@@ -187,7 +192,7 @@ function DashboardSidebarShellInner({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen w-full bg-canvas">
       {/* Desktop Left Rail */}
-      <aside className="hidden w-64 shrink-0 border-r border-hairline bg-surface lg:block">
+      <aside className="hidden w-60 shrink-0 border-r border-hairline bg-rail lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
@@ -195,7 +200,7 @@ function DashboardSidebarShellInner({ children }: { children: ReactNode }) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-ink/30 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-scrim/75 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
           />
           <aside className="relative z-10 w-64 border-r border-hairline bg-surface shadow-xl">
@@ -214,7 +219,7 @@ function DashboardSidebarShellInner({ children }: { children: ReactNode }) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-hairline bg-surface/95 px-4 backdrop-blur-sm sm:px-8">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-hairline bg-rail/95 px-4 backdrop-blur-sm sm:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -227,9 +232,9 @@ function DashboardSidebarShellInner({ children }: { children: ReactNode }) {
 
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs">
               {crumbs.map((c, idx) => (
-                <div key={c.href} className="flex items-center gap-1.5">
+                <div key={c.label} className={idx === 0 ? "hidden items-center gap-1.5 sm:flex" : "flex items-center gap-1.5"}>
                   {idx > 0 && (
-                    <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
+                    <ChevronRight className="hidden h-3.5 w-3.5 text-ink-muted sm:block" />
                   )}
                   <Link
                     href={c.href}
@@ -249,7 +254,7 @@ function DashboardSidebarShellInner({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2.5">
             <Link
               href="/dashboard/jobs/new"
-              className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-hover whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-on-brand transition-colors hover:bg-brand-hover whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" />
               New Role

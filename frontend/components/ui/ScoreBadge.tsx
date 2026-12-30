@@ -10,10 +10,10 @@ export function ScoreBadge({
 }) {
   const tone =
     score >= 80
-      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+      ? "border-positive-line bg-positive-tint text-positive"
       : score >= 60
-      ? "border-amber-200 bg-amber-50 text-amber-800"
-      : "border-rose-200 bg-rose-50 text-rose-800";
+      ? "border-warning-line bg-warning-tint text-warning"
+      : "border-danger-line bg-danger-tint text-danger";
 
   return (
     <span
@@ -38,7 +38,7 @@ export function IntegrityBadge({
 
   if (flagged) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 whitespace-nowrap">
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-danger whitespace-nowrap">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
         Review ({tabSwitches} tab, {pasteBursts} paste)
       </span>
@@ -46,7 +46,7 @@ export function IntegrityBadge({
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 whitespace-nowrap">
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-positive whitespace-nowrap">
       <Check className="h-3.5 w-3.5 shrink-0" />
       Clean session
     </span>
@@ -55,11 +55,11 @@ export function IntegrityBadge({
 
 export function StageBadge({ stage }: { stage: ApplicationStage }) {
   const styles: Record<ApplicationStage, string> = {
-    Shortlisted: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    Completed: "border-blue-200 bg-blue-50 text-blue-800",
-    Testing: "border-amber-200 bg-amber-50 text-amber-800",
-    Applied: "border-slate-200 bg-slate-100 text-slate-700",
-    Rejected: "border-rose-200 bg-rose-50 text-rose-800",
+    Shortlisted: "border-positive-line bg-positive-tint text-positive",
+    Completed: "border-brand/30 bg-brand-tint text-brand-hover",
+    Testing: "border-warning-line bg-warning-tint text-warning",
+    Applied: "border-hairline bg-surface-subtle text-ink-secondary",
+    Rejected: "border-danger-line bg-danger-tint text-danger",
   };
 
   return (

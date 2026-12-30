@@ -19,9 +19,9 @@ const plans = [
     href: "/dashboard/billing", action: "View billing options" },
 ];
 
-const primary = "inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-800";
-const secondary = "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50";
-const heading = "font-display text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl";
+const primary = "inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-hover";
+const secondary = "inline-flex items-center justify-center gap-2 rounded-lg border border-hairline-strong bg-surface px-5 py-3 text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle";
+const heading = "font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl";
 
 export default function HomePage() {
   // Keep the marketing sample deterministic during static prerendering.
@@ -40,13 +40,13 @@ export default function HomePage() {
     <div className="space-y-16 pb-8 sm:space-y-24">
       <section className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pt-6">
         <div>
-          <p className="flex items-center gap-3 text-sm font-semibold text-blue-700">
-            <span className="h-0.5 w-8 bg-blue-600" />Technical hiring for engineering teams
+          <p className="flex items-center gap-3 text-sm font-semibold text-brand">
+            <span className="h-0.5 w-8 bg-brand" />Technical hiring for engineering teams
           </p>
-          <h1 className="mt-5 max-w-xl font-display text-[clamp(2.5rem,5vw,4.25rem)] font-bold leading-[1.06] tracking-[-0.05em] text-balance text-slate-950">
-            See the skills behind <span className="text-blue-700">the résumé.</span>
+          <h1 className="mt-5 max-w-xl font-display text-[clamp(2.5rem,5vw,4.25rem)] font-bold leading-[1.06] tracking-[-0.05em] text-balance text-ink">
+            See the skills behind <span className="text-brand">the résumé.</span>
           </h1>
-          <p className="mt-6 max-w-lg text-lg leading-8 text-slate-600">
+          <p className="mt-6 max-w-lg text-lg leading-8 text-ink-secondary">
             {APP_NAME} turns project experience into short technical assessments.
             Review answers alongside résumé scores and walk into each interview with better questions.
           </p>
@@ -54,19 +54,19 @@ export default function HomePage() {
             <Link className={primary} href="/demo">Explore live demo <ArrowRight className="size-4" /></Link>
             <Link className={secondary} href="/signup">Start free pilot</Link>
           </div>
-          <p className="mt-4 text-sm text-slate-600">No sign-in for the demo. All applicants are fictional.</p>
+          <p className="mt-4 text-sm text-ink-secondary">No sign-in for the demo. All applicants are fictional.</p>
         </div>
         <ScreeningPreview samples={samples} />
       </section>
 
-      <section id="workflow" className="scroll-mt-8 border-t border-slate-200 pt-12">
+      <section id="workflow" className="scroll-mt-8 border-t border-hairline pt-12">
         <h2 className={heading}>From job post to shortlist</h2>
         <div className="mt-9 grid gap-8 md:grid-cols-3">
           {workflow.map(({ Icon, title, copy }) => (
             <div key={title}>
-              <Icon aria-hidden="true" className="mb-4 size-6 text-blue-700" />
-              <h3 className="font-display text-lg font-bold text-slate-950">{title}</h3>
-              <p className="mt-2 leading-7 text-slate-600">{copy}</p>
+              <Icon aria-hidden="true" className="mb-4 size-6 text-brand" />
+              <h3 className="font-display text-lg font-bold text-ink">{title}</h3>
+              <p className="mt-2 leading-7 text-ink-secondary">{copy}</p>
             </div>
           ))}
         </div>
@@ -76,16 +76,16 @@ export default function HomePage() {
         <h2 className={heading}>Choose a plan for your hiring volume</h2>
         <div className="mt-8 grid gap-5 md:grid-cols-2">
           {plans.map((plan) => (
-            <article key={plan.name} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+            <article key={plan.name} className="flex flex-col rounded-2xl border border-hairline bg-surface p-6 sm:p-8">
               <h3 className="font-display text-xl font-bold">{plan.name}</h3>
               <p className="mt-3 flex flex-wrap items-baseline gap-3">
                 <span className="font-display text-4xl font-bold tracking-tight">{plan.price}</span>
-                <span className="text-sm text-slate-600">{plan.period}</span>
+                <span className="text-sm text-ink-secondary">{plan.period}</span>
               </p>
-              <ul className="my-6 flex-1 space-y-3 border-t border-slate-200 pt-5 text-sm text-slate-700">
+              <ul className="my-6 flex-1 space-y-3 border-t border-hairline pt-5 text-sm text-ink-secondary">
                 {plan.features.map((item) => (
                   <li key={item} className="flex items-center gap-2">
-                    <Check aria-hidden="true" className="size-4 shrink-0 text-emerald-700" />{item}
+                    <Check aria-hidden="true" className="size-4 shrink-0 text-positive" />{item}
                   </li>
                 ))}
               </ul>
@@ -93,19 +93,19 @@ export default function HomePage() {
             </article>
           ))}
         </div>
-        <p className="mt-5 text-sm text-slate-600">
+        <p className="mt-5 text-sm text-ink-secondary">
           Prefer a walkthrough?{" "}
-          <a className="font-semibold text-blue-700 underline underline-offset-4"
+          <a className="font-semibold text-brand underline underline-offset-4"
             href={salesLink("Schedule a demo", "We are hiring for…\nExpected applicants per month…\nOur time zone and availability…")}>
             {SALES_EMAIL ? "Arrange a team demo" : "View publisher profile on GitHub"}
           </a>
         </p>
       </section>
 
-      <section id="licensing" className="grid scroll-mt-8 items-center gap-6 rounded-2xl bg-slate-950 p-7 text-white sm:p-10 md:grid-cols-[1fr_auto]">
+      <section id="licensing" className="grid scroll-mt-8 items-center gap-6 rounded-2xl bg-navy p-7 text-ink sm:p-10 md:grid-cols-[1fr_auto]">
         <div className="max-w-xl">
           <h2 className="font-display text-2xl font-bold tracking-tight">Want to host {APP_NAME} yourself?</h2>
-          <p className="mt-3 leading-7 text-slate-300">
+          <p className="mt-3 leading-7 text-ink-secondary">
             Ask about a separate commercial source license. Tell us how you plan to deploy the software and what support you need.
           </p>
         </div>
@@ -114,7 +114,7 @@ export default function HomePage() {
             "Company…\nIntended use and hosting…\nExpected hiring volume…\nSupport requirements…")}>
             {SALES_EMAIL ? "Discuss licensing" : "View publisher on GitHub"} <ArrowRight className="size-4" />
           </a>
-          {SALES_EMAIL && <span className="break-all text-xs text-slate-300">{SALES_EMAIL}</span>}
+          {SALES_EMAIL && <span className="break-all text-xs text-ink-secondary">{SALES_EMAIL}</span>}
         </div>
       </section>
     </div>
