@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import io
+import json
+import subprocess
 import math
 import sys
 import unittest
@@ -33,7 +35,6 @@ from app.services.pdf_parser import (  # noqa: E402
     extract_resume_document,
 )
 from app.services.sandbox import SandboxValidationError, execute_candidate_code  # noqa: E402
-from app.services.sandbox_runner import execute_python_isolated  # noqa: E402
 from app.services.vector import (  # noqa: E402
     compute_final_score,
     compute_hybrid_match_score,
@@ -125,9 +126,18 @@ class PythonBackendCoreTests(unittest.TestCase):
         self.assertIn("Distributed Systems", extracted_docx.raw_text)
 
     def test_python_sandbox_real_execution_and_ast_safety(self) -> None:
-        runner_res = execute_python_isolated(
-            "def add_tx(a: int, b: int) -> int:\n    return a + b\nprint(add_tx(19, 23))"
+        # The runner applies a hard CPU limit to its process. Keep that limit
+        # on the worker, as in production, without constraining the test suite.
+        code = "def add_tx(a: int, b: int) -> int:\n    return a + b\nprint(add_tx(19, 23))"
+        runner = subprocess.run(
+            [sys.executable, "-I", str(BACKEND_ROOT / "app/services/sandbox_runner.py")],
+            input=json.dumps({"code": code}),
+            text=True,
+            capture_output=True,
+            timeout=5,
+            check=True,
         )
+        runner_res = json.loads(runner.stdout)
         self.assertTrue(runner_res["syntax_valid"])
         self.assertEqual(runner_res["exit_code"], 0)
         self.assertEqual(runner_res["stdout"], "42")
