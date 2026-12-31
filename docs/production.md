@@ -6,7 +6,17 @@ Use the integrated Next.js server with Supabase for paid workspaces. The standal
 
 Use two Supabase projects, two HTTPS origins and separate Stripe test and live settings. Keep test customers and subscriptions out of the production database. Confirm that Stripe supports your business location, verify your business and connect a payout account before offering subscriptions.
 
-Use Node.js 22.13+ or 24. From the repository root, run `npm install`, `npm run build` and `npm run start`. Configure public variables **before building** and server secrets in your host’s private environment settings. Redeploy after changes. Never commit populated environment files.
+Use Node.js 22.13+ or 24. From the repository root, run `npm install` and `npm run build`. Configure public variables **before building** and server secrets in your host’s private environment settings. Redeploy after changes. Never commit populated environment files.
+
+For a self-hosted Node deployment, package the public files with the standalone server after each build. Run these commands from the repository root. Supply the runtime environment through your host and terminate HTTPS at the reverse proxy.
+
+```sh
+cp -R frontend/public frontend/.next/standalone/frontend/
+cp -R frontend/.next/static frontend/.next/standalone/frontend/.next/
+HOSTNAME=0.0.0.0 PORT=3000 ENVIRONMENT=production node frontend/.next/standalone/frontend/server.js
+```
+
+For a managed Next.js platform, use its framework build and serving defaults. The environment settings below apply to both deployment options.
 
 | Setting | Value |
 | --- | --- |
