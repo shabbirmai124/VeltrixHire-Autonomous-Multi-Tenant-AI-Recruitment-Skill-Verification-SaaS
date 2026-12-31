@@ -122,7 +122,13 @@ export default function BillingPage() {
             </div>
           </dl>
         </div>
-      ) : null}
+      ) : (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-5 text-sm">
+          <p className="mr-auto">Sign in to check usage and manage your subscription.</p>
+          <Link href="/login" className="secondary-action px-4 py-2">Sign in</Link>
+          <Link href="/signup" className="primary-action px-4 py-2">Start free pilot</Link>
+        </div>
+      )}
 
       <div className="grid divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white md:grid-cols-2 md:divide-x md:divide-y-0">
         {/* Global Stripe */}
@@ -170,12 +176,8 @@ export default function BillingPage() {
               </a>
             ) : (
               <p className="rounded-md border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-                Configure{" "}
-                <code className="font-mono text-slate-900">
-                  STRIPE_PAYMENT_LINK
-                </code>{" "}
-                in your environment to enable direct Stripe checkout, or submit a
-                local activation request on the right.
+                <a href="mailto:shabbirmia520@gmail.com?subject=VeltrixHire%20Pro%20billing" className="font-semibold text-brand underline">Contact sales about Pro</a>
+                {" "}for payment instructions or a team walkthrough.
               </p>
             );
           })()}
@@ -260,7 +262,7 @@ export default function BillingPage() {
               </div>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !billing}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}

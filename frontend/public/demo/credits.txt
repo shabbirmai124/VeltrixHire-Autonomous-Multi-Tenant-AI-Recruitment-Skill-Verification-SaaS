@@ -1,0 +1,8 @@
+The scorecard portraits illustrate fictional demo profiles.
+Source photos, used under the Unsplash License (https://unsplash.com/license)
+https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d
+https://images.unsplash.com/photo-1580489944761-15a19d654956
+https://images.unsplash.com/photo-1500648767791-00dcc994a43e
+
+Technology icons from Devicon v2.17.0 (https://github.com/devicons/devicon)
+See skills/LICENSE.txt. All trademarks belong to their respective owners.

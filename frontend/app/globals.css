@@ -40,3 +40,76 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+@layer base {
+  button:enabled, [type="range"]:enabled, select:enabled {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .site-width {
+    width: min(1200px, 88%);
+    margin-inline: auto;
+  }
+
+  .primary-action, .secondary-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.55rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    transition: background-color .18s, border-color .18s, box-shadow .18s;
+  }
+
+  .primary-action {
+    background: #2159dc;
+    border-color: #1d4ed8;
+    color: white;
+    box-shadow: inset 0 1px 0 #ffffff26, 0 2px 4px #1d4ed81c;
+  }
+
+  .primary-action:enabled:hover, a.primary-action:hover {
+    background: var(--color-brand-hover);
+  }
+
+  .secondary-action {
+    background: white;
+    color: var(--color-ink);
+    border-color: var(--color-hairline-strong);
+    box-shadow: 0 2px 3px #0a254008;
+  }
+
+  .secondary-action:hover {
+    background: #f8faff;
+    border-color: #99b0d7;
+  }
+
+  .hero {
+    isolation: isolate;
+    position: relative;
+    background: radial-gradient(ellipse 55% 80% at 78% 49%, #dce9ff 0, #eff5ff 55%, transparent 100%), #f6f9fe;
+  }
+
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image: radial-gradient(#8ba7ce66 .9px, transparent 1px);
+    background-size: 18px 18px;
+    mask-image: radial-gradient(ellipse 44% 72% at 80% 55%, black 15%, transparent 92%);
+  }
+
+  @media (max-width: 639px) {
+    .site-width { width: calc(100% - 2.25rem); }
+  }
+}
+
+body:has(dialog[open]) { overflow: hidden; }

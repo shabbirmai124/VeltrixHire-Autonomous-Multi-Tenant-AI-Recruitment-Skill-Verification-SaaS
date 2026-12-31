@@ -1,41 +1,20 @@
 import Link from "next/link";
-import { APP_NAME } from "@/lib/config";
+import { Wordmark } from "@/components/Wordmark";
 
 export function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-6 py-6 text-xs text-slate-500 sm:flex-row sm:items-center">
-        <p>
-          © 2026 Md Shabbir Mia. All Rights Reserved. {APP_NAME} · Multi-tenant
-          technical recruiting and skill verification. Candidate resumes remain
-          encrypted and private.
-        </p>
-        <div className="flex items-center gap-6 shrink-0">
-          <Link
-            href="/demo"
-            className="hover:text-slate-900 hover:underline underline-offset-4 whitespace-nowrap"
-          >
-            Live Demo
-          </Link>
-          <Link
-            href="/jobs"
-            className="hover:text-slate-900 hover:underline underline-offset-4 whitespace-nowrap"
-          >
-            Open Roles
-          </Link>
-          <Link
-            href="/privacy"
-            className="hover:text-slate-900 hover:underline underline-offset-4 whitespace-nowrap"
-          >
-            Privacy
-          </Link>
-          <Link
-            href="/terms"
-            className="hover:text-slate-900 hover:underline underline-offset-4 whitespace-nowrap"
-          >
-            Terms
-          </Link>
+      <div className="site-width flex flex-col gap-5 py-8 text-sm text-slate-600 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link className="flex text-lg" href="/"><Wordmark /></Link>
+          <p className="text-xs">© 2026 Md Shabbir Mia. All rights reserved.</p>
         </div>
+        <nav aria-label="Footer" className="flex flex-wrap gap-5">
+          <Link className="hover:text-brand" href="/demo">Live demo</Link>
+          <Link className="hover:text-brand" href="/jobs">Open roles</Link>
+          <Link className="hover:text-brand" href="/privacy">Privacy</Link>
+          <Link className="hover:text-brand" href="/terms">Terms</Link>
+        </nav>
       </div>
     </footer>
   );

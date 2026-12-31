@@ -14,7 +14,7 @@ export function PageShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+      <main className={pathname === "/" ? "min-w-0 flex-1" : "mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-6"}>
         {children}
       </main>
       <Footer />

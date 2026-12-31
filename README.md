@@ -4,9 +4,9 @@
 
 > **Designed & Engineered by Md Shabbir Mia** · [`shabbirmia520@gmail.com`](mailto:shabbirmia520@gmail.com) · GitHub [`@shabbirmai124`](https://github.com/shabbirmai124)
 
-![VeltrixHire Platform Overview](./readme-images/01-platform-overview.jpg)
+![VeltrixHire Platform Overview](./readme-images/overview-current.png)
 
-VeltrixHire replaces brittle keyword-matching Applicant Tracking Systems (ATS) with a deterministic, end-to-end technical verification pipeline: binary-validated PDF/DOCX resume ingestion, `768`-dimension L2-normalized semantic vector matching (`pgvector` HNSW), prompt-injection-hardened Gemini Structured Outputs, a server-proctored live Python & TypeScript coding assessment room, and multi-tenant employer leaderboards with immutable workspace audit logs and RBAC.
+VeltrixHire helps engineering teams screen resumes, run timed technical assessments and compare candidates before an interview. A candidate’s final score combines resume alignment (40%) with technical performance (60%). Hiring teams can inspect the answers, review gaps and decide whom to shortlist.
 
 ---
 
@@ -71,16 +71,16 @@ VeltrixHire replaces brittle keyword-matching Applicant Tracking Systems (ATS) w
 All 15 product screenshots and engineering blueprints live in [`./readme-images/`](./readme-images/).
 
 ### 1. Platform Command Overview & Interactive Scoring Simulator (`/`)
-![VeltrixHire Platform Overview](./readme-images/01-platform-overview.jpg)
+![VeltrixHire Platform Overview](./readme-images/overview-current.png)
 
-Pairs editorial B2B positioning with a live interactive **Hero Applicant Dossier Switcher**, an interactive **40/60 Weighted Scoring & Gate Simulator**, a 6-pillar Security & Compliance architecture grid, and transparent plan tiers (`Free Pilot`, `Veltrix Pro`, `Enterprise`).
+Switch between three sample scorecards and open **View report** to inspect the answers. Try the scoring simulator to see how a role’s pass threshold changes eligibility. The pricing section covers Free Pilot and Veltrix Pro.
 
 ---
 
 ### 2. Ranked Candidate Leaderboard & AI Dossier Drawer (`/demo` & `/dashboard/jobs/[id]`)
-![Ranked Candidate Leaderboard and AI Dossier Drawer](./readme-images/02-candidate-leaderboard-dossier.jpg)
+![Ranked Candidate Leaderboard and AI Dossier Drawer](./readme-images/leaderboard-current.png)
 
-Ranks applicants by composite final score with stage filters, semantic vector search (`pgvector` cosine similarity), multi-select bulk actions, and an interactive **AI Dossier Slide-Over Drawer** displaying matched strengths, gaps, per-question critiques, reviewer notes, and signed resume links.
+Search by name or skill and filter by stage. Select two or three candidates to compare skills, scores, strengths, gaps and assessment feedback. Open a name for the full transcript. The employer view also supports semantic ranking and reviewer notes. Bulk stage changes are available in the Talent Pool.
 
 ---
 
@@ -141,9 +141,9 @@ Documents the continuous integration pipeline in [`.github/workflows/ci.yml`](./
 ---
 
 ### 11. Public Engineering Job Board & Live Search (`/jobs`)
-![Public Engineering Job Board](./readme-images/11-public-job-board.jpg)
+![Public Engineering Job Board](./readme-images/roles-current.png)
 
-Public candidate career portal displaying active engineering roles with live keyword and location filtering, required skill chips, custom CV pass gates (`70+ gate`), assessment window badges (`12m check`), and direct application entrypoints.
+Filter open roles by keyword, location and experience. Cards show required skills, compensation when available, the resume threshold and test duration. **Saved** displays bookmarked openings. Only role IDs are stored in the current browser.
 
 ---
 

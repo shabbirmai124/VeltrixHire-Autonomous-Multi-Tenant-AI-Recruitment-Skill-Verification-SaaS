@@ -5,11 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Download, Kanban, ListOrdered } from "lucide-react";
 import { CandidateDrawer } from "@/components/CandidateDrawer";
 import { KanbanBoard } from "@/components/KanbanBoard";
-import {
-  IntegrityBadge,
-  ScoreBadge,
-  StageBadge,
-} from "@/components/ui/ScoreBadge";
+import { CandidateTable } from "@/components/CandidateTable";
 import { LeaderboardSkeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { apiRequest } from "@/lib/api";
@@ -86,19 +82,18 @@ export default function DemoWorkspacePage() {
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
           <p className="text-xs font-medium text-slate-500">
-            Interactive Workspace Preview · Read-only sample
+            Interactive demo · Sample data
           </p>
           <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-950">
             {workspace?.company_name ?? "Acme Cloud Systems"}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Pre-loaded with {workspace ? workspace.jobs.length : 3} engineering
+            Explore {workspace ? workspace.jobs.length : 3} engineering
             roles and{" "}
             {workspace
               ? workspace.jobs.reduce((acc, j) => acc + j.applicant_count, 0)
               : 14}{" "}
-            screened applicants. Select any candidate row to inspect their AI
-            dossier and test transcript.
+            applicants. Select a name to review answers or check up to three boxes to compare candidates.
           </p>
         </div>
 
@@ -106,7 +101,7 @@ export default function DemoWorkspacePage() {
           href="/signup"
           className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0"
         >
-          Create workspace
+          Start free pilot
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -151,7 +146,7 @@ export default function DemoWorkspacePage() {
                 className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
               >
                 <Download className="h-3.5 w-3.5" />
-                Export CSV
+                Export all CSV
               </button>
               <div className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5">
                 <button
@@ -183,7 +178,7 @@ export default function DemoWorkspacePage() {
           </div>
 
           {/* Summary Metrics */}
-          <div className="grid divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="grid grid-cols-2 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
             <div className="p-4">
               <p className="text-xs text-slate-500">Total applied</p>
               <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-slate-950">
@@ -191,7 +186,7 @@ export default function DemoWorkspacePage() {
               </p>
             </div>
             <div className="p-4">
-              <p className="text-xs text-slate-500">Passed 70+ CV gate</p>
+              <p className="text-xs text-slate-500">Passed resume screen</p>
               <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-blue-700">
                 {currentBoard.summary.passed_cv_gate}
               </p>
@@ -217,71 +212,7 @@ export default function DemoWorkspacePage() {
               onSelectCandidate={setSelectedCandidate}
             />
           ) : (
-            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-                <p className="text-sm font-semibold text-slate-950">
-                  Ranked candidates · {currentBoard.job_title}
-                </p>
-                <span className="text-xs text-slate-500">
-                  Click any row to open dossier
-                </span>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">Candidate</th>
-                      <th className="px-4 py-3 text-right">Final</th>
-                      <th className="px-4 py-3 text-right">Resume</th>
-                      <th className="px-4 py-3 text-right">Technical</th>
-                      <th className="px-4 py-3">Integrity</th>
-                      <th className="px-4 py-3">Stage</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {currentBoard.candidates.map((cand) => (
-                      <tr
-                        key={cand.id}
-                        onClick={() => setSelectedCandidate(cand)}
-                        className="cursor-pointer transition-colors hover:bg-slate-50"
-                      >
-                        <td className="px-5 py-3.5">
-                          <p className="font-medium text-slate-950">
-                            {cand.candidate_name}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            {cand.years_of_experience} yrs ·{" "}
-                            {cand.extracted_skills.slice(0, 3).join(", ")}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3.5 text-right">
-                          <ScoreBadge score={cand.final_score} />
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-slate-600">
-                          {cand.match_score.toFixed(1)}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-slate-600">
-                          {cand.assessment_status === "graded"
-                            ? cand.technical_score.toFixed(1)
-                            : "—"}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <IntegrityBadge
-                            tabSwitches={cand.tab_switches}
-                            pasteBursts={cand.paste_burst_count}
-                            overtimeFlagged={cand.overtime_flagged}
-                          />
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <StageBadge stage={cand.stage} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <CandidateTable onSelect={setSelectedCandidate} key={selectedJobId} candidates={currentBoard.candidates} />
           )}
         </>
       )}

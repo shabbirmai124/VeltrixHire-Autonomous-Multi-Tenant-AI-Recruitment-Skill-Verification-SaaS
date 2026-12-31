@@ -1,195 +1,80 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Briefcase, Search } from "lucide-react";
+import { ArrowRight, Bookmark, Building2, MapPin, Search, Timer } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { SaveRoleButton, useSavedRoles } from "@/components/SavedRoles";
 import { apiRequest } from "@/lib/api";
+import { searchJobs } from "@/lib/job-search";
 import type { PublicJob } from "@/lib/types";
 
 export default function JobsPage() {
-  const [jobs, setJobs] = useState<PublicJob[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [jobs, setJobs] = useState<PublicJob[] | null>(null);
+  const [error, setError] = useState(false);
   const [query, setQuery] = useState("");
-  const [locationFilter, setLocationFilter] = useState("");
-
-  const fetchFiltered = useCallback(async (q: string, loc: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (q.trim()) params.set("q", q.trim());
-      if (loc.trim()) params.set("location", loc.trim());
-      const suffix = params.toString() ? `?${params.toString()}` : "";
-      const items = await apiRequest<PublicJob[]>(
-        `/api/v1/public/jobs${suffix}`
-      );
-      setJobs(items);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not load open roles."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [location, setLocation] = useState("");
+  const [level, setLevel] = useState("");
+  const [savedOnly, setSavedOnly] = useState(false);
+  const { ids, toggle } = useSavedRoles();
 
   useEffect(() => {
-    let active = true;
-    apiRequest<PublicJob[]>("/api/v1/public/jobs")
-      .then((items) => {
-        if (active) setJobs(items);
-      })
-      .catch((err) => {
-        if (active) {
-          setError(
-            err instanceof Error ? err.message : "Could not load open roles."
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+    const controller = new AbortController();
+    apiRequest<PublicJob[]>("/api/v1/public/jobs", { signal: controller.signal })
+      .then(setJobs)
+      .catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
   }, []);
 
-  function handleSearch(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    void fetchFiltered(query, locationFilter);
-  }
-
+  const filtered = searchJobs(jobs ?? [], query, location, level, savedOnly ? ids : undefined);
+  const savedCount = jobs?.filter((job) => ids.includes(job.id)).length ?? 0;
+  const field = "w-full rounded-lg border border-slate-300 bg-white py-3 pr-3 text-sm";
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-6">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-            Open engineering roles
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Upload a PDF or DOCX resume to receive instant alignment feedback and
-            unlock the 12-minute technical verification.
-          </p>
-        </div>
-
-        <Link
-          href="/demo"
-          className="text-sm font-medium text-blue-700 hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-        >
-          Inspect live demo
-        </Link>
+      <h1 className="font-display text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Open engineering roles</h1>
+      <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+        <label className="relative">
+          <Search className="absolute top-3.5 left-3 text-slate-500" size={17} />
+          <input type="search" aria-label="Search roles" placeholder="Role, company or skill" value={query} onChange={e => setQuery(e.target.value)} className={field+" pl-10"} />
+        </label>
+        <label className="relative">
+          <MapPin className="absolute top-3.5 left-3 text-slate-500" size={17} />
+          <input type="search" aria-label="Location" placeholder="Location" value={location} onChange={e => setLocation(e.target.value)} className={field+" pl-10"} />
+        </label>
+        <select aria-label="Experience level" value={level} onChange={e => setLevel(e.target.value)} className={field+" pl-3"}>
+          <option value="">All levels</option>
+          {[...new Set(jobs?.map(j => j.experience_level))].map(item => <option key={item}>{item}</option>)}
+        </select>
       </div>
-
-      {/* Search & Location Filter */}
-      <form
-        onSubmit={handleSearch}
-        className="grid gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_220px_auto]"
-      >
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by role, company, or skill..."
-            className="w-full rounded-md border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
-          />
-        </div>
-        <input
-          value={locationFilter}
-          onChange={(e) => setLocationFilter(e.target.value)}
-          placeholder="Location (e.g. Remote)"
-          className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-950 placeholder-slate-400 focus:border-blue-700 focus:bg-white focus:outline-none"
-        />
-        <button
-          type="submit"
-          className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0"
-        >
-          Filter roles
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <span className="mr-auto font-semibold" role="status">{jobs && `${filtered.length} open role${filtered.length === 1 ? "" : "s"}`}</span>
+        {(query || location || level || savedOnly) && <button onClick={() => { setQuery(""); setLocation(""); setLevel(""); setSavedOnly(false); }} className="text-brand hover:underline">Clear filters</button>}
+        <button aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)} className="secondary-action gap-2 px-3 py-2 aria-pressed:border-blue-400 aria-pressed:bg-blue-50 aria-pressed:text-brand">
+          <Bookmark size={15} /> Saved ({savedCount})
         </button>
-      </form>
-
-      {loading ? (
-        <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="p-6 space-y-3">
-              <Skeleton className="h-4 w-48" />
-              <Skeleton className="h-5 w-72" />
-              <Skeleton className="h-4 w-96" />
-            </div>
-          ))}
-        </div>
-      ) : error ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-          <p className="font-medium">{error}</p>
-          <p className="mt-1 text-xs text-amber-800">
-            Preview the seeded interactive workspace in{" "}
-            <Link href="/demo" className="font-medium underline">
-              /demo
-            </Link>
-            .
-          </p>
-        </div>
-      ) : jobs.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center">
-          <Briefcase className="mx-auto h-8 w-8 text-slate-400" />
-          <h2 className="mt-4 font-display text-lg font-semibold text-slate-950">
-            No matching active roles
-          </h2>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
-            Clear your search filters, publish a role from the employer workspace,
-            or inspect the interactive demo.
-          </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <Link
-              href="/demo"
-              className="rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
-            >
-              Open live demo
-            </Link>
-            <Link
-              href="/signup"
-              className="rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Post a job
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
-          {jobs.map((job) => (
-            <div
-              key={job.id}
-              className="flex flex-col justify-between gap-4 p-6 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center"
-            >
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span className="font-medium text-slate-800">
-                    {job.company_name}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{job.location}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{job.experience_level}</span>
-                </div>
-                <h2 className="font-display text-lg font-semibold text-slate-950">
-                  {job.title}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {job.required_skills.slice(0, 6).join(" · ")}
-                </p>
+      </div>
+      {error ? <p role="alert">Could not load roles. <button onClick={() => window.location.reload()} className="text-brand underline">Try again</button></p>
+      : !jobs ? <Skeleton className="h-72 w-full" />
+      : !filtered.length ? <p className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-600">
+        {savedOnly && !savedCount ? "Bookmark a role to save it in this browser." : jobs.length ? "No matching roles. Try clearing a filter." : "No roles are open right now."}
+      </p> : (
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {filtered.map(job => (
+            <article key={job.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-xs [overflow-wrap:anywhere]">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Building2 size={18} className="shrink-0 text-brand" />
+                <span className="mr-auto">{job.company_name}</span>
+                <SaveRoleButton title={job.title} saved={ids.includes(job.id)} onClick={() => toggle(job.id)} compact />
               </div>
-
-              <Link
-                href={`/jobs/${job.id}`}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-900 transition-colors hover:border-blue-700 hover:text-blue-700 whitespace-nowrap"
-              >
-                View &amp; apply
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
+              <h2 className="mt-4 font-display text-xl font-bold tracking-tight"><Link href={`/jobs/${job.id}`} className="hover:text-brand">{job.title}</Link></h2>
+              <p className="mt-3 text-sm text-slate-600">{job.location} · {job.experience_level}</p>
+              <p className="mt-1 text-sm font-medium">{job.employment_type}{job.salary_range && " · " + job.salary_range}</p>
+              <div className="my-5 flex grow flex-wrap content-start gap-2">
+                {[...new Set(job.required_skills)].map(skill => <span key={skill} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium">{skill}</span>)}
+              </div>
+              <p className="mb-4 flex items-center gap-2 border-t border-slate-200 pt-4 text-xs text-slate-600"><Timer size={16} /> {job.assessment_minutes ?? 12} min test · {job.pass_threshold ?? 70}+ resume match</p>
+              <Link className="primary-action gap-2 py-3 text-sm" href={`/jobs/${job.id}`}>View &amp; apply <ArrowRight size={15} /></Link>
+            </article>
           ))}
         </div>
       )}

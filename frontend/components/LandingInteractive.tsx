@@ -1,344 +1,189 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { Calendar, CheckCircle2, ShieldCheck } from "lucide-react";
+import Image from "next/image";
+import {
+  ArrowRight, ChevronLeft, ChevronRight, Clock3, FileChartColumn,
+  RotateCcw, ShieldCheck, Timer,
+} from "lucide-react";
+import { CandidateDrawer } from "@/components/CandidateDrawer";
+import { computeFinalScore, computeHybridMatchScore } from "@/lib/server/vector";
+import type { LeaderboardCandidate } from "@/lib/types";
 
-interface SampleDossier {
-  id: string;
-  role: string;
-  company: string;
-  candidate: string;
-  experience: string;
-  skills: string;
-  project: string;
-  composite: string;
-  resumeScore: string;
-  technicalScore: string;
-  integrity: string;
-  duration: string;
-  stage: string;
-}
+const skillIcons: Record<string, string> = {
+  Python: "python", FastAPI: "fastapi", PostgreSQL: "postgresql",
+  TypeScript: "typescript", "Next.js": "nextjs", React: "react",
+  Go: "go", Kubernetes: "kubernetes", Terraform: "terraform",
+};
 
-const SAMPLE_DOSSIERS: SampleDossier[] = [
-  {
-    id: "backend",
-    role: "Senior Backend & AI Engineer",
-    company: "Acme Cloud Systems",
-    candidate: "Nadia Rahman",
-    experience: "6 yrs",
-    skills: "Python, PostgreSQL, Redis",
-    project:
-      "Built idempotent Stripe webhook workers processing 18k events/min with PostgreSQL row locks and exponential backoff retries.",
-    composite: "88.4 / 100",
-    resumeScore: "84.0",
-    technicalScore: "91.3",
-    integrity: "0 tab switches",
-    duration: "09m 42s",
-    stage: "Shortlisted",
-  },
-  {
-    id: "frontend",
-    role: "Principal Frontend Systems Engineer",
-    company: "Acme Cloud Systems",
-    candidate: "Tariq Chowdhury",
-    experience: "7 yrs",
-    skills: "TypeScript, Next.js, GraphQL",
-    project:
-      "Architected virtualized multi-tenant telemetry grids maintaining 60fps across 50k streaming rows with zero layout shift.",
-    composite: "84.9 / 100",
-    resumeScore: "81.5",
-    technicalScore: "87.2",
-    integrity: "0 tab switches",
-    duration: "10m 18s",
-    stage: "Shortlisted",
-  },
-  {
-    id: "sre",
-    role: "Site Reliability & Kubernetes Lead",
-    company: "Acme Cloud Systems",
-    candidate: "Elena Vance",
-    experience: "8 yrs",
-    skills: "Kubernetes, Terraform, Go",
-    project:
-      "Designed multi-region failover runbooks cutting p99 ingress recovery time from 14 minutes to 38 seconds under simulated packet loss.",
-    composite: "82.6 / 100",
-    resumeScore: "79.0",
-    technicalScore: "85.0",
-    integrity: "0 tab switches",
-    duration: "11m 05s",
-    stage: "Completed",
-  },
-];
-
-export function HeroDossierPreview() {
-  const [activeId, setActiveId] = useState<string>("backend");
-  const current =
-    SAMPLE_DOSSIERS.find((d) => d.id === activeId) ?? SAMPLE_DOSSIERS[0];
-
+function ScoreRing({ score }: { score: number }) {
   return (
-    <aside className="flex flex-col justify-between overflow-hidden rounded-lg border border-hairline bg-surface shadow-[0_2px_10px_rgba(10,37,64,0.06)]">
-      <div>
-        <div className="bg-navy px-6 py-4 text-ink-inverse">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium text-ink-inverse-muted">
-              Sample Verified Dossier
-            </p>
-            <div className="flex items-center gap-1 rounded border border-white/15 bg-white/5 p-0.5">
-              {SAMPLE_DOSSIERS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveId(item.id)}
-                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                    item.id === current.id
-                      ? "bg-white text-navy"
-                      : "text-ink-inverse-muted hover:text-white"
-                  }`}
-                >
-                  {item.id === "backend"
-                    ? "Backend"
-                    : item.id === "frontend"
-                    ? "Frontend"
-                    : "SRE"}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="mt-2.5 flex items-baseline justify-between gap-3">
-            <p className="font-display text-base font-semibold text-ink-inverse">
-              {current.role}
-            </p>
-            <span className="text-xs font-medium text-emerald-300 whitespace-nowrap">
-              {current.stage}
-            </span>
-          </div>
-        </div>
-
-        <div className="px-6 py-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="font-medium text-ink">{current.candidate}</p>
-            <p className="font-mono tabular-nums text-xs text-ink-muted">
-              {current.experience} · {current.skills}
-            </p>
-          </div>
-          <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary">
-            {current.project}
-          </p>
-        </div>
-
-        <dl className="divide-y divide-hairline border-t border-hairline px-6">
-          <div className="flex items-center justify-between py-2.5 text-xs">
-            <dt className="text-ink-muted">Composite Score</dt>
-            <dd className="font-mono tabular-nums font-semibold text-ink">
-              {current.composite}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between py-2.5 text-xs">
-            <dt className="text-ink-muted">Resume Alignment (40%)</dt>
-            <dd className="font-mono tabular-nums font-medium text-ink">
-              {current.resumeScore}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between py-2.5 text-xs">
-            <dt className="text-ink-muted">Technical Verification (60%)</dt>
-            <dd className="font-mono tabular-nums font-medium text-ink">
-              {current.technicalScore}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between py-2.5 text-xs">
-            <dt className="text-ink-muted">Session Integrity</dt>
-            <dd className="font-mono tabular-nums font-medium text-emerald-700">
-              {current.integrity}
-            </dd>
-          </div>
-        </dl>
+    <div className="relative grid size-[96px] shrink-0 place-items-center sm:size-[122px]">
+      <svg viewBox="0 0 112 112" className="absolute inset-0 -rotate-90" fill="none" strokeWidth="8" aria-hidden="true">
+        <circle cx="56" cy="56" r="50" stroke="#e3ecfa" />
+        <circle cx="56" cy="56" r="50" pathLength="100" stroke="#2463eb" strokeLinecap="round" strokeDasharray={`${score} 100`} />
+      </svg>
+      <div className="text-center">
+        <p className="font-display text-[25px] leading-tight font-bold tracking-[-.04em] text-slate-950 sm:text-[31px]">
+          {score.toFixed(1)}
+        </p>
+        <p className="mt-0.5 text-[10px] font-medium text-slate-500 sm:text-xs">Final score</p>
       </div>
-
-      <div className="flex items-center justify-between border-t border-hairline bg-surface-subtle/60 px-6 py-3.5 text-xs">
-        <span className="font-mono tabular-nums text-ink-muted">
-          Completed in {current.duration} · {current.company}
-        </span>
-        <Link
-          href="/demo"
-          className="font-medium text-brand hover:underline underline-offset-4 whitespace-nowrap"
-        >
-          Inspect workspace
-        </Link>
-      </div>
-    </aside>
+    </div>
   );
 }
+
+function ScoreBar({ label, score, weight }: { label: string; score: number; weight: number }) {
+  return (
+    <div>
+      <div className="mb-2 flex items-baseline justify-between gap-1 text-xs font-medium text-slate-700 sm:text-sm">
+        <span>{label} <span className="hidden text-xs text-slate-500 sm:inline">({weight}%)</span></span>
+        <span className="font-bold tabular-nums text-slate-950 sm:text-[15px]">{score.toFixed(1)}</span>
+      </div>
+      <div className="h-[7px] overflow-hidden rounded-full bg-slate-100">
+        <div className="h-full rounded-full bg-[#306bea] transition-[width]" style={{ width: score + "%" }} />
+      </div>
+    </div>
+  );
+}
+
+type Profile = { candidate: LeaderboardCandidate; role: string; portrait: string };
+
+export function HeroDossierPreview({ profiles }: { profiles: Profile[] }) {
+  const [index, setIndex] = useState(0);
+  const [showReport, setShowReport] = useState(false);
+  const { role, candidate, portrait } = profiles[index];
+  const seconds = candidate.time_taken_seconds;
+  const clean = candidate.tab_switches === 0 && !candidate.paste_burst_count && !candidate.overtime_flagged;
+
+  return (
+    <>
+      <section aria-label="Sample candidate scorecards" className="w-full max-w-[554px] justify-self-center overflow-hidden rounded-[18px] border border-[#d7e1ef] bg-white text-left shadow-[0_22px_52px_-18px_rgba(21,54,115,.22),0_4px_12px_-4px_rgba(21,54,115,.08)] lg:justify-self-end">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3.5 sm:px-7 sm:py-[18px]">
+          <h2 className="flex items-center gap-2 text-sm font-bold tracking-tight sm:gap-2.5 sm:text-[17px]">
+            <FileChartColumn className="size-5 text-blue-600" /> Candidate scorecard
+          </h2>
+          <div className="flex items-center gap-1.5">
+            <span className="mr-1.5 hidden text-xs font-medium tabular-nums text-slate-500 min-[380px]:block">
+              {index + 1} / {profiles.length}
+            </span>
+            {[-1, 1].map((delta) => (
+              <button
+                type="button"
+                key={delta}
+                aria-label={delta === 1 ? "Next candidate" : "Previous candidate"}
+                className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-brand"
+                onClick={() => setIndex((index + delta + profiles.length) % profiles.length)}
+              >
+                {delta === 1 ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div aria-live="polite" aria-atomic="true" className="px-4 py-5 sm:px-7 sm:py-6">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <Image src={portrait} width={58} height={58} alt="" unoptimized className="size-12 rounded-full object-cover sm:size-[58px]" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1">
+                <h3 className="text-base font-bold tracking-tight text-slate-950 sm:text-xl">{candidate.candidate_name}</h3>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-800 sm:px-3 sm:text-xs">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />{candidate.stage}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-slate-600 sm:text-sm">{role}</p>
+            </div>
+          </div>
+
+          <div className="my-5 flex items-center gap-4 border-y border-slate-200 py-5 sm:my-6 sm:gap-9 sm:py-6">
+            <ScoreRing score={candidate.final_score} />
+            <div className="flex-1 space-y-4 sm:space-y-5">
+              <ScoreBar label="Resume match" score={candidate.match_score} weight={40} />
+              <ScoreBar label="Technical test" score={candidate.technical_score} weight={60} />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <span className="mr-1 hidden text-sm font-medium text-slate-600 sm:inline lg:max-[1160px]:hidden">Top skills</span>
+            {candidate.extracted_skills.slice(0, 3).map((skill) => (
+              <span key={skill} className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-700 sm:px-2.5 sm:text-[13px]">
+                {skillIcons[skill] && <Image src={`/demo/skills/${skillIcons[skill]}.svg`} width={16} height={16} alt="" unoptimized />}
+                {skill}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/80 px-4 py-4 text-xs font-medium sm:px-7 sm:py-[18px] sm:text-[13px]">
+          <div className="flex items-center gap-4 text-slate-600">
+            {clean && <span className="flex items-center gap-1.5"><ShieldCheck size={17} className="text-emerald-600" /> Clean session</span>}
+            {seconds !== null && (
+              <span className="hidden items-center gap-1.5 sm:flex">
+                <Clock3 size={15} /> {Math.floor(seconds / 60)}m {String(seconds % 60).padStart(2, "0")}s
+              </span>
+            )}
+          </div>
+          <button type="button" onClick={() => setShowReport(true)} className="flex items-center gap-1.5 font-semibold text-brand hover:text-brand-hover hover:underline">
+            View report <ArrowRight size={15} />
+          </button>
+        </div>
+      </section>
+      {showReport && <CandidateDrawer candidate={candidate} jobTitle={role} readOnly onClose={() => setShowReport(false)} />}
+    </>
+  );
+}
+
+const initialScores = { rubric: 86, similarity: 82, technical: 90, threshold: 70 };
 
 export function ScoringSimulator() {
-  const [semanticPct, setSemanticPct] = useState(82);
-  const [rubricScore, setRubricScore] = useState(86);
-  const [technicalScore, setTechnicalScore] = useState(90);
-  const [gateThreshold, setGateThreshold] = useState(70);
-
-  const hybridResumeMatch = Number(
-    (0.35 * semanticPct + 0.65 * rubricScore).toFixed(1)
-  );
-  const clearedGate = hybridResumeMatch >= gateThreshold;
-  const finalComposite = clearedGate
-    ? Number((0.4 * hybridResumeMatch + 0.6 * technicalScore).toFixed(1))
-    : Number((0.4 * hybridResumeMatch).toFixed(1));
-  const autoInterview = clearedGate && finalComposite >= 80;
+  const [scores, setScores] = useState(initialScores);
+  const { rubric, similarity, technical, threshold } = scores;
+  const { hybridMatchScore: match } = computeHybridMatchScore(rubric, similarity / 100);
+  const qualified = match >= threshold;
+  const final = computeFinalScore(match, qualified ? technical : 0);
 
   return (
-    <div className="grid divide-y divide-hairline overflow-hidden rounded-lg border border-hairline bg-surface lg:grid-cols-[1.1fr_0.9fr] lg:divide-x lg:divide-y-0">
-      <div className="space-y-5 p-6 sm:p-8">
-        <div>
-          <p className="text-xs font-medium text-brand">
-            Deterministic Calibration Engine
-          </p>
-          <h3 className="mt-1 font-display text-lg font-semibold text-ink">
-            Simulate the 40 / 60 composite ranking model
-          </h3>
-          <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-            Adjust vector similarity, rubric alignment, live assessment output,
-            and role threshold to preview gating and automatic interview
-            scheduling.
-          </p>
+    <div className="grid gap-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs md:grid-cols-2 md:gap-12 md:p-9">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display text-lg font-bold">Try the scoring model</h3>
+          <button type="button" onClick={() => setScores(initialScores)} className="flex items-center gap-1 text-sm font-medium text-brand hover:underline">
+            <RotateCcw size={14} /> Reset
+          </button>
         </div>
-
-        <div className="space-y-4">
-          <div>
-            <div className="flex justify-between text-xs">
-              <label htmlFor="sim-sem" className="font-medium text-ink">
-                768d Cosine Similarity (35% of CV score)
-              </label>
-              <span className="font-mono tabular-nums text-ink-secondary">
-                {semanticPct}%
-              </span>
-            </div>
+        {([
+          ["rubric", "Resume rubric", "75% of match"],
+          ["similarity", "Semantic similarity", "25% of match"],
+          ["threshold", "Pass threshold", "50–90"],
+          ["technical", "Technical test", "60% of final"],
+        ] as const).map(([key, title, detail]) => (
+          <div key={key} className={key === "technical" && !qualified ? "opacity-50" : ""}>
+            <label htmlFor={key} className="flex items-baseline justify-between gap-2 text-sm font-medium">
+              <span>{title} <span className="ml-1 text-xs text-slate-500">{detail}</span></span>
+              <span className="font-mono text-brand">{scores[key]}</span>
+            </label>
             <input
-              id="sim-sem"
-              type="range"
-              min={45}
-              max={98}
-              value={semanticPct}
-              onChange={(e) => setSemanticPct(Number(e.target.value))}
-              className="mt-1.5 w-full accent-brand"
+              type="range" id={key} min={key === "threshold" ? 50 : 0} max={key === "threshold" ? 90 : 100}
+              value={scores[key]} disabled={key === "technical" && !qualified}
+              onChange={(event) => setScores({ ...scores, [key]: Number(event.target.value) })}
+              className="mt-2 w-full accent-brand"
             />
           </div>
-
-          <div>
-            <div className="flex justify-between text-xs">
-              <label htmlFor="sim-rubric" className="font-medium text-ink">
-                Structured Resume Rubric (65% of CV score)
-              </label>
-              <span className="font-mono tabular-nums text-ink-secondary">
-                {rubricScore} / 100
-              </span>
-            </div>
-            <input
-              id="sim-rubric"
-              type="range"
-              min={40}
-              max={98}
-              value={rubricScore}
-              onChange={(e) => setRubricScore(Number(e.target.value))}
-              className="mt-1.5 w-full accent-brand"
-            />
-          </div>
-
-          <div>
-            <div className="flex justify-between text-xs">
-              <label htmlFor="sim-tech" className="font-medium text-ink">
-                Timed Technical Verification (60% of final)
-              </label>
-              <span className="font-mono tabular-nums text-ink-secondary">
-                {technicalScore} / 100
-              </span>
-            </div>
-            <input
-              id="sim-tech"
-              type="range"
-              min={35}
-              max={100}
-              value={technicalScore}
-              onChange={(e) => setTechnicalScore(Number(e.target.value))}
-              className="mt-1.5 w-full accent-brand"
-            />
-          </div>
-
-          <div>
-            <div className="flex justify-between text-xs">
-              <label htmlFor="sim-gate" className="font-medium text-ink">
-                Role Pass Gate Threshold
-              </label>
-              <span className="font-mono tabular-nums text-ink-secondary">
-                {gateThreshold} pts
-              </span>
-            </div>
-            <input
-              id="sim-gate"
-              type="range"
-              min={50}
-              max={90}
-              step={5}
-              value={gateThreshold}
-              onChange={(e) => setGateThreshold(Number(e.target.value))}
-              className="mt-1.5 w-full accent-brand"
-            />
-          </div>
-        </div>
+        ))}
       </div>
-
-      <div className="flex flex-col justify-between bg-surface-subtle/50 p-6 sm:p-8">
-        <div className="space-y-4">
-          <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
-            Computed Pipeline Decision
-          </p>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-md border border-hairline bg-surface p-3.5">
-              <p className="text-xs text-ink-muted">Hybrid CV Match</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink">
-                {hybridResumeMatch}
-              </p>
-            </div>
-            <div className="rounded-md border border-hairline bg-surface p-3.5">
-              <p className="text-xs text-ink-muted">Final Composite</p>
-              <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-brand">
-                {finalComposite}
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 border-t border-hairline pt-4 text-xs">
-            <div className="flex items-center gap-2">
-              <ShieldCheck
-                className={`h-4 w-4 shrink-0 ${
-                  clearedGate ? "text-emerald-700" : "text-amber-700"
-                }`}
-              />
-              <span className="text-ink">
-                {clearedGate
-                  ? `Cleared ${gateThreshold}+ gate — timed assessment room unlocked automatically.`
-                  : `Below ${gateThreshold} gate — logged under Applied without consuming interview capacity.`}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              {autoInterview ? (
-                <Calendar className="h-4 w-4 shrink-0 text-emerald-700" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-ink-muted" />
-              )}
-              <span className="text-ink-secondary">
-                {autoInterview
-                  ? "Composite >= 80 — calendar auto-booking link dispatched to candidate."
-                  : clearedGate
-                  ? "Composite < 80 — ranked on leaderboard for hiring team review."
-                  : "Composite locked at 40% CV weight until threshold is cleared."}
-              </span>
-            </div>
-          </div>
+      <div className="flex flex-col justify-center rounded-xl bg-slate-50 p-5 sm:p-7" aria-live="polite">
+        <div className="grid grid-cols-2 gap-3 border-b border-slate-200 pb-5 text-sm text-slate-600">
+          <div>Resume match<p className="mt-1 text-3xl font-bold tabular-nums text-slate-950">{match.toFixed(1)}</p></div>
+          <div>{qualified ? "Final score" : "Provisional score"}<p className="mt-1 text-3xl font-bold tabular-nums text-brand">{final.toFixed(1)}</p></div>
         </div>
-
-        <p className="mt-6 border-t border-hairline pt-4 font-mono text-[11px] text-ink-muted">
-          Formula: final = 0.40 * (0.35 * sim + 0.65 * rubric) + 0.60 * tech
+        <h4 className="mt-5 flex items-center gap-2 font-semibold"><Timer size={18} className="text-brand" />
+          {qualified ? "Assessment unlocked" : "Awaiting recruiter review"}
+        </h4>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+          {qualified
+            ? "Resume match contributes 40% and the technical test contributes 60%."
+            : `The resume match is below ${threshold}. Only the 40% resume contribution counts until the candidate takes the test.`}
+          {qualified && final >= 80 && " A score of 80 or higher unlocks interview booking if the team added a scheduling link."}
         </p>
       </div>
     </div>

@@ -7,6 +7,7 @@ import {
   type DragEvent,
   type FormEvent,
 } from "react";
+import { SaveRoleButton, useSavedRoles } from "@/components/SavedRoles";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -36,6 +37,7 @@ const PROCESSING_STEPS = [
 function PublicJobApplyContent() {
   const params = useParams<{ id: string }>();
   const jobId = params.id;
+  const { ids, toggle } = useSavedRoles();
   const { pushToast } = useToast();
 
   const [job, setJob] = useState<PublicJob | null>(null);
@@ -205,13 +207,12 @@ function PublicJobApplyContent() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
-      <Link
-        href="/jobs"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-950"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        All open roles
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link href="/jobs" className="flex items-center gap-2 text-sm text-slate-600 hover:text-brand">
+          <ArrowLeft size={16} /> All roles
+        </Link>
+        <SaveRoleButton title={job.title} saved={ids.includes(job.id)} onClick={() => toggle(job.id)} />
+      </div>
 
       {/* Role Overview */}
       <section className="rounded-lg border border-slate-200 bg-white p-7 sm:p-9">

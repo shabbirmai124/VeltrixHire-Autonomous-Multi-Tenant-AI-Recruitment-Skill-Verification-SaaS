@@ -18,11 +18,7 @@ import {
 import { CandidateDrawer } from "@/components/CandidateDrawer";
 import { JobEditDrawer } from "@/components/JobEditDrawer";
 import { KanbanBoard } from "@/components/KanbanBoard";
-import {
-  IntegrityBadge,
-  ScoreBadge,
-  StageBadge,
-} from "@/components/ui/ScoreBadge";
+import { CandidateTable } from "@/components/CandidateTable";
 import { LeaderboardSkeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ApiError, apiRequest, downloadAuthenticatedCsv } from "@/lib/api";
@@ -254,7 +250,7 @@ function EmployerJobLeaderboardContent() {
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5" />
-            Export CSV
+            Export all CSV
           </button>
           <button
             type="button"
@@ -321,7 +317,7 @@ function EmployerJobLeaderboardContent() {
             </div>
           </div>
 
-          <div className="grid divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="grid grid-cols-2 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
             <div className="p-4">
               <p className="text-xs text-slate-500">Total applied</p>
               <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-slate-950">
@@ -329,7 +325,7 @@ function EmployerJobLeaderboardContent() {
               </p>
             </div>
             <div className="p-4">
-              <p className="text-xs text-slate-500">Passed 70+ CV gate</p>
+              <p className="text-xs text-slate-500">Passed resume screen</p>
               <p className="mt-1 font-mono tabular-nums text-2xl font-semibold text-blue-700">
                 {board.summary.passed_cv_gate}
               </p>
@@ -412,70 +408,7 @@ function EmployerJobLeaderboardContent() {
               onStageChange={handleStageChange}
             />
           ) : (
-            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">Candidate</th>
-                      {semanticMatches && (
-                        <th className="px-4 py-3 text-right">Similarity</th>
-                      )}
-                      <th className="px-4 py-3 text-right">Final</th>
-                      <th className="px-4 py-3 text-right">Resume</th>
-                      <th className="px-4 py-3 text-right">Technical</th>
-                      <th className="px-4 py-3">Integrity</th>
-                      <th className="px-4 py-3">Stage</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {displayedCandidates.map((cand) => (
-                      <tr
-                        key={cand.id}
-                        onClick={() => setSelectedCandidate(cand)}
-                        className="cursor-pointer transition-colors hover:bg-slate-50"
-                      >
-                        <td className="px-5 py-3.5">
-                          <p className="font-medium text-slate-950">
-                            {cand.candidate_name}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            {cand.years_of_experience} yrs ·{" "}
-                            {cand.extracted_skills.slice(0, 3).join(", ")}
-                          </p>
-                        </td>
-                        {semanticMatches && (
-                          <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-blue-700">
-                            {(semanticMatches[cand.id] ?? 0).toFixed(1)}%
-                          </td>
-                        )}
-                        <td className="px-4 py-3.5 text-right">
-                          <ScoreBadge score={cand.final_score} />
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-slate-600">
-                          {cand.match_score.toFixed(1)}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono tabular-nums text-xs text-slate-600">
-                          {cand.assessment_status === "graded"
-                            ? cand.technical_score.toFixed(1)
-                            : "—"}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <IntegrityBadge
-                            tabSwitches={cand.tab_switches}
-                            pasteBursts={cand.paste_burst_count}
-                            overtimeFlagged={cand.overtime_flagged}
-                          />
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <StageBadge stage={cand.stage} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <CandidateTable onSelect={setSelectedCandidate} key={jobId} candidates={displayedCandidates} semanticMatches={semanticMatches} />
           )}
 
           <CandidateDrawer

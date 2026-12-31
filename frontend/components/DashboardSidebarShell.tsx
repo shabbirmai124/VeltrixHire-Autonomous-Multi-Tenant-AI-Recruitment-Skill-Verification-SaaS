@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { SignOutButton } from "@/components/SignOutButton";
-import { APP_NAME } from "@/lib/config";
+import { Wordmark } from "@/components/Wordmark";
 
 interface NavItem {
   label: string;
@@ -127,7 +127,7 @@ function DashboardSidebarShellInner({ children }: { children: ReactNode }) {
             href="/"
             className="font-display text-base font-semibold tracking-tight text-ink"
           >
-            {APP_NAME}
+            <Wordmark />
           </Link>
           <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-muted">
             Console

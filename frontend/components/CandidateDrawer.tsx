@@ -175,22 +175,22 @@ export function CandidateDrawer({
           </div>
 
           <dl className="grid grid-cols-3 divide-x divide-slate-200 rounded-md border border-slate-200 bg-slate-50/70">
-            <div className="p-3.5 text-center">
+            <div className="py-3 text-center sm:p-3.5">
               <dt className="text-xs text-slate-500">Final composite</dt>
               <dd className="mt-1.5 flex justify-center">
-                <ScoreBadge score={candidate.final_score} />
+                <ScoreBadge score={candidate.final_score} suffix="" />
               </dd>
             </div>
-            <div className="p-3.5 text-center">
+            <div className="py-3 text-center sm:p-3.5">
               <dt className="text-xs text-slate-500">Resume (40%)</dt>
               <dd className="mt-1.5 flex justify-center">
-                <ScoreBadge score={candidate.match_score} />
+                <ScoreBadge score={candidate.match_score} suffix="" />
               </dd>
             </div>
-            <div className="p-3.5 text-center">
+            <div className="py-3 text-center sm:p-3.5">
               <dt className="text-xs text-slate-500">Technical (60%)</dt>
               <dd className="mt-1.5 flex justify-center">
-                <ScoreBadge score={candidate.technical_score} />
+                {candidate.assessment_status === "graded" ? <ScoreBadge score={candidate.technical_score} suffix="" /> : "Pending"}
               </dd>
             </div>
           </dl>
@@ -217,7 +217,7 @@ export function CandidateDrawer({
               </button>
             )}
 
-            {safeProfileUrl && (
+            {!readOnly && safeProfileUrl && (
               <a
                 href={safeProfileUrl}
                 target="_blank"
@@ -297,7 +297,7 @@ export function CandidateDrawer({
             </div>
             <div>
               <p className="text-xs font-semibold text-amber-700">
-                Missing gaps
+                Skills to explore
               </p>
               <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-700">
                 {candidate.missing_gaps.map((g) => (
