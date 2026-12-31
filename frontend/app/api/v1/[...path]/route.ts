@@ -1,3 +1,4 @@
+import { productionUnavailable } from "@/lib/server/production";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   handleAddNote,
@@ -146,6 +147,8 @@ async function maybeProxyToPythonBackend(
   req: NextRequest,
   path: string[]
 ): Promise<NextResponse | null> {
+  if (productionUnavailable() && !["health", "demo"].includes(path[0]))
+    throw new HttpError(503, "Production workspace configuration is incomplete.");
   const baseUrl = process.env.PYTHON_BACKEND_URL?.trim().replace(/\/+$/, "");
   if (!baseUrl) {
     return null;

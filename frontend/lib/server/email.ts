@@ -35,6 +35,7 @@ async function sendResendEmail(params: {
   try {
     const res = await fetch(RESEND_ENDPOINT, {
       method: "POST",
+      signal: AbortSignal.timeout(5000),
       headers: {
         Authorization: `Bearer ${cfg.apiKey}`,
         "Content-Type": "application/json",
@@ -47,10 +48,12 @@ async function sendResendEmail(params: {
       }),
     });
     if (!res.ok) {
+      console.warn("Resend delivery failed", res.status);
       return { sent: false, reason: `http_${res.status}` };
     }
     return { sent: true };
   } catch {
+    console.warn("Resend delivery unavailable");
     return { sent: false, reason: "network_error" };
   }
 }
@@ -62,6 +65,7 @@ export async function sendAssessmentInviteEmail(params: {
   jobTitle: string;
   matchScore: number;
   assessmentUrl: string;
+  minutes?: number;
 }): Promise<EmailSendResult> {
   const publicBase =
     process.env.APP_PUBLIC_URL?.trim().replace(/\/+$/, "") || "";
@@ -81,7 +85,7 @@ export async function sendAssessmentInviteEmail(params: {
         <strong>${escapeHtml(params.jobTitle)}</strong>.
       </p>
       <p style="font-size: 14px; line-height: 1.6; color: #425466;">
-        Complete your 12-minute tailored engineering verification room to enter the hiring shortlist:
+        Complete your ${params.minutes ?? 12}-minute tailored engineering verification room to enter the hiring shortlist:
       </p>
       <p style="margin: 20px 0;">
         <a href="${escapeHtml(
@@ -95,7 +99,7 @@ export async function sendAssessmentInviteEmail(params: {
 
   return sendResendEmail({
     to: params.candidateEmail,
-    subject: `Action Required: 12-Min Technical Verification for ${params.jobTitle}`,
+    subject: `Action Required: ${params.minutes ?? 12}-Min Technical Verification for ${params.jobTitle}`,
     html,
   });
 }

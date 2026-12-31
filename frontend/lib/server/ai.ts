@@ -1,3 +1,10 @@
+import { production } from "./production";
+import { AuthHttpError } from "./supabase-backend";
+
+function ensureDemoFallback() {
+  if (production()) throw new AuthHttpError(503, "AI processing is unavailable. Please retry shortly.");
+}
+
 import {
   clampScore,
   deterministicEmbedding,
@@ -109,10 +116,10 @@ async function callGeminiStructured<T>(
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           modelName
-        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        )}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
           signal: AbortSignal.timeout(AI_TIMEOUT_MS),
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -178,10 +185,10 @@ export async function generateEmbedding(
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
             EMBED_MODEL
-          )}:embedContent?key=${encodeURIComponent(apiKey)}`,
+          )}:embedContent`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
             signal: AbortSignal.timeout(AI_TIMEOUT_MS),
             body: JSON.stringify({
               model: `models/${EMBED_MODEL}`,
@@ -196,7 +203,7 @@ export async function generateEmbedding(
             embedding?: { values?: number[] };
           };
           const values = json.embedding?.values;
-          if (Array.isArray(values) && values.length > 0) {
+          if (Array.isArray(values) && values.length === EMBED_DIMS && values.every(Number.isFinite) && values.some(v => v !== 0)) {
             return {
               vector: l2Normalize(values),
               usage: {
@@ -226,6 +233,7 @@ export async function generateEmbedding(
     }
   }
 
+  ensureDemoFallback();
   return {
     vector: deterministicEmbedding(text, EMBED_DIMS),
     usage: {
@@ -267,6 +275,7 @@ export async function polishJobDescription(input: {
   );
   if (live) return live;
 
+  ensureDemoFallback();
   const started = Date.now();
   const knownTech = [
     "Python",
@@ -468,11 +477,12 @@ export async function evaluateResume(input: {
     0.1,
     REASONING_MODEL
   );
-  if (live) {
+  if (live && Number.isFinite(live.data?.rubric_score) && Array.isArray(live.data.core_skills) && Array.isArray(live.data.matched_strengths) && Array.isArray(live.data.missing_gaps)) {
     live.data.rubric_score = clampScore(live.data.rubric_score);
     return live;
   }
 
+  ensureDemoFallback();
   const started = Date.now();
   const textLower = input.resumeText.toLowerCase();
   const emailMatch = input.resumeText.match(
@@ -684,10 +694,12 @@ export async function generateAssessmentQuestions(input: {
     questions: TechnicalQuestionInternal[];
   }>(prompt, schema, 0.2, REASONING_MODEL);
 
-  if (live && live.data.questions?.length === 3) {
+  if (live && Array.isArray(live.data?.questions) && live.data.questions.length === 3 &&
+      live.data.questions.every((q, i) => q.id === i + 1 && typeof q.question === "string" && Array.isArray(q.expected_concepts))) {
     return { questions: live.data.questions, usage: live.usage };
   }
 
+  ensureDemoFallback();
   const started = Date.now();
   const primarySkill = input.requiredSkills[0] || "backend APIs";
   const secondarySkill = input.requiredSkills[1] || "PostgreSQL";
@@ -781,11 +793,17 @@ export async function gradeAssessment(input: {
     0.1,
     REASONING_MODEL
   );
-  if (live) {
+  if (live && Number.isFinite(live.data?.technical_score) &&
+      Array.isArray(live.data.question_evaluations) &&
+      live.data.question_evaluations.length === input.questions.length &&
+      input.questions.every(q => live.data.question_evaluations.some(e =>
+        e.question_id === q.id && Number.isFinite(e.score) && typeof e.critique === "string"))) {
+    live.data.question_evaluations.forEach(e => { e.score = clampScore(e.score); });
     live.data.technical_score = clampScore(live.data.technical_score);
     return live;
   }
 
+  ensureDemoFallback();
   const started = Date.now();
   const keywords = [
     "idempotency",

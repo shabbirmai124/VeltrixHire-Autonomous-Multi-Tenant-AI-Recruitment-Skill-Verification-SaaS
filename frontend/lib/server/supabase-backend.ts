@@ -68,43 +68,20 @@ export async function authenticateEmployerFromSupabase(
   const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
   const fallbackCompany = String(metadata.company_name || "My Company").trim();
 
-  let memberRow: {
-    id: string;
-    employer_id: string;
-    role: string;
-  } | null = null;
-
-  try {
-    const { data: mData } = await supabase
-      .from("employer_members")
-      .select("id, employer_id, user_id, email, role, status")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (mData) {
-      memberRow = mData;
-    } else if (actorEmail) {
-      const { data: eData } = await supabase
-        .from("employer_members")
-        .select("id, employer_id, user_id, email, role, status")
-        .eq("email", actorEmail)
-        .maybeSingle();
-      if (eData) {
-        memberRow = eData;
-        await supabase
-          .from("employer_members")
-          .update({ user_id: userId, status: "active" })
-          .eq("id", eData.id);
-      }
-    }
-  } catch {
-    memberRow = null;
+  const { data: memberRow, error: membershipError } = await supabase
+    .from("employer_members")
+    .select("id, employer_id, role")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .maybeSingle();
+  if (membershipError || (memberRow && !["recruiter", "reviewer"].includes(memberRow.role))) {
+    throw new AuthHttpError(503, "Could not verify workspace membership.");
   }
 
-  let workspaceId = memberRow ? String(memberRow.employer_id) : userId;
-  let role = (memberRow?.role || "owner") as "owner" | "recruiter" | "reviewer";
+  const workspaceId = memberRow ? String(memberRow.employer_id) : userId;
+  const role = (memberRow?.role || "owner") as "owner" | "recruiter" | "reviewer";
 
-  const { data: empRow } = await supabase
+  const { data: empRow, error: workspaceError } = await supabase
     .from("employers")
     .select(
       "id, company_name, email, plan_tier, max_screenings, screenings_used, calendly_url"
@@ -112,6 +89,9 @@ export async function authenticateEmployerFromSupabase(
     .eq("id", workspaceId)
     .maybeSingle();
 
+  if (workspaceError || (memberRow && !empRow)) {
+    throw new AuthHttpError(503, "Workspace lookup failed.");
+  }
   let row = empRow;
   if (!row) {
     const { data: inserted } = await supabase
@@ -127,8 +107,7 @@ export async function authenticateEmployerFromSupabase(
       .select("*")
       .single();
     row = inserted;
-    workspaceId = userId;
-    role = "owner";
+
   }
 
   if (!row) {

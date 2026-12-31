@@ -1,3 +1,5 @@
+import { stripeAccount, stripeConfig } from "./payments";
+import { exportUsage, langfuseConfigured } from "./telemetry";
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -285,6 +287,7 @@ async function recordSupabaseTrace(
     const cost =
       (params.prompt_tokens * 0.075 + params.completion_tokens * 0.3) /
       1_000_000;
+    await exportUsage(params);
     await supabase.from("ai_traces").insert({
       employer_id: params.employer_id,
       job_id: params.job_id ?? null,
@@ -774,12 +777,14 @@ export async function handleCreateJob(
         pass_threshold: passThreshold,
         assessment_minutes: assessmentMinutes,
         job_embedding: jobEmbedding,
+        embedding_model: usage.model,
         is_active: true,
       })
       .select("*")
       .single();
 
     if (error || !row) {
+      if (error?.code === "VH001") throw new HttpError(402, "Free Pilot supports one active role.");
       throw new HttpError(500, "Failed to create job.");
     }
 
@@ -1023,17 +1028,20 @@ export async function handleUpdateJob(
         "RETRIEVAL_DOCUMENT"
       );
       updates.job_embedding = embedRes.vector;
+      updates.embedding_model = embedRes.usage.model;
     }
 
     let updated = existing;
     if (Object.keys(updates).length > 0) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("jobs")
         .update(updates)
         .eq("id", jobId)
         .select("*")
         .single();
-      if (data) updated = data as Record<string, unknown>;
+      if (error?.code === "VH001") throw new HttpError(402, "Free Pilot supports one active role.");
+      if (error || !data) throw new HttpError(500, "Could not save role changes.");
+      updated = data as Record<string, unknown>;
     }
 
     await recordSupabaseAudit(supabase, {
@@ -1609,7 +1617,7 @@ export async function handleSemanticSearch(
       .select(
         "id, candidate_name, candidate_email, stage, resume_embedding, match_score, technical_score, final_score"
       )
-      .eq("job_id", jobId);
+      .eq("job_id", jobId).eq("embedding_model", usage.model);
 
     const matches: SemanticSearchMatch[] = (appRows ?? []).map((row) => {
       const emb = parsePgvector(row.resume_embedding);
@@ -1849,20 +1857,14 @@ export async function handleApplyToJob(
       extracted.rawText,
       "RETRIEVAL_DOCUMENT"
     );
+    if (job.embedding_model && job.embedding_model !== embedRes.usage.model)
+      throw new HttpError(503, "This role needs an updated search index. Please contact the hiring team.");
     const jobVec = parsePgvector(job.job_embedding);
     const cosSim = jobVec ? cosineSimilarity(jobVec, embedRes.vector) : 0;
     const { similarityPct, hybridMatchScore } = computeHybridMatchScore(
       evalRes.data.rubric_score,
       cosSim
     );
-
-    const storagePath = `${jobId}/${crypto.randomUUID()}.${extracted.fileExt}`;
-    await supabase.storage
-      .from(cfg.bucket)
-      .upload(storagePath, fileBytes, {
-        contentType: extracted.canonicalMime,
-        upsert: false,
-      });
 
     const passThreshold = clampPassThreshold(
       job.pass_threshold as number | undefined,
@@ -1891,9 +1893,19 @@ export async function handleApplyToJob(
       totalLatency += qRes.usage.latency_ms;
     }
 
-    const { data: appRow, error: insErr } = await supabase
-      .from("applications")
-      .insert({
+    const storagePath = `${jobId}/${crypto.randomUUID()}.${extracted.fileExt}`;
+    const { error: uploadError } = await supabase.storage
+      .from(cfg.bucket)
+      .upload(storagePath, fileBytes, {
+        contentType: extracted.canonicalMime,
+        upsert: false,
+      });
+
+    if (uploadError) throw new HttpError(503, "Resume upload failed. Please try again.");
+    const { data: appRow, error: insErr } = await supabase.rpc("save_screening", {
+      p_seconds: assessLimitSeconds, p_questions: questions,
+      p_application: {
+        embedding_model: embedRes.usage.model,
         job_id: jobId,
         candidate_name: resolvedName,
         candidate_email: resolvedEmail,
@@ -1920,11 +1932,14 @@ export async function handleApplyToJob(
         technical_score: 0,
         final_score: Number((0.4 * hybridMatchScore).toFixed(1)),
         stage,
-      })
-      .select("id")
-      .single();
+      },
+    });
 
     if (insErr || !appRow) {
+      // A transport timeout may follow a committed transaction. Only remove
+      // the file when PostgreSQL has explicitly rejected the insert.
+      if (insErr?.code) await supabase.storage.from(cfg.bucket).remove([storagePath]);
+      if (insErr?.code === "VH002") throw new HttpError(402, "Screening quota exhausted.");
       if (
         insErr?.message.toLowerCase().includes("duplicate") ||
         insErr?.message.toLowerCase().includes("unique")
@@ -1937,7 +1952,7 @@ export async function handleApplyToJob(
       throw new HttpError(500, "Could not save candidate application.");
     }
 
-    const appId = String(appRow.id);
+    const appId = String(appRow);
     const empId = String(job.employer_id);
 
     await recordSupabaseTrace(supabase, {
@@ -1956,12 +1971,6 @@ export async function handleApplyToJob(
     });
 
     if (qualified) {
-      await supabase.from("assessments").insert({
-        application_id: appId,
-        questions,
-        time_limit_seconds: assessLimitSeconds,
-        status: "pending",
-      });
       await recordSupabaseTrace(supabase, {
         employer_id: empId,
         job_id: jobId,
@@ -1969,7 +1978,8 @@ export async function handleApplyToJob(
         operation: "question_gen",
         ...qUsage,
       });
-      sendAssessmentInviteEmail({
+      await sendAssessmentInviteEmail({
+        minutes: assessLimitSeconds / 60,
         candidateEmail: resolvedEmail,
         candidateName: resolvedName,
         companyName: String(job.company_name),
@@ -1978,11 +1988,6 @@ export async function handleApplyToJob(
         assessmentUrl: `/assessment/${appId}`,
       }).catch(() => undefined);
     }
-
-    await supabase
-      .from("employers")
-      .update({ screenings_used: screeningsUsed + 1 })
-      .eq("id", empId);
 
     return {
       application_id: appId,
@@ -2159,7 +2164,8 @@ export async function handleApplyToJob(
       status: "pending",
     });
 
-    sendAssessmentInviteEmail({
+    await sendAssessmentInviteEmail({
+        minutes: assessLimitSeconds / 60,
       candidateEmail: resolvedEmail,
       candidateName: resolvedName,
       companyName: job.company_name,
@@ -2645,10 +2651,13 @@ export async function handleStartAssessment(
     let startedAt = (assess.assessment_started_at as string | null) ?? null;
     if (!startedAt) {
       startedAt = new Date().toISOString();
-      await supabase
+      const { data, error } = await supabase
         .from("assessments")
         .update({ assessment_started_at: startedAt, status: "in_progress" })
-        .eq("application_id", applicationId);
+        .eq("application_id", applicationId).eq("status", "pending")
+        .is("assessment_started_at", null).select("application_id").maybeSingle();
+      if (error) throw new HttpError(503, "Could not start assessment. Please retry.");
+      if (!data) throw new HttpError(409, "Assessment status changed. Please reload.");
     }
 
     return {
@@ -2919,19 +2928,11 @@ export async function handleSubmitAssessment(
       }
     }
 
-    await supabase
-      .from("assessments")
-      .update(updates)
-      .eq("application_id", applicationId);
-
-    await supabase
-      .from("applications")
-      .update({
-        technical_score: techScore,
-        final_score: finalScore,
-        stage: "Completed",
-      })
-      .eq("id", applicationId);
+    const { data: completed, error: gradeError } = await supabase.rpc("complete_assessment", {
+      p_id: applicationId, p_grade: updates, p_final: finalScore,
+    });
+    if (gradeError) throw new HttpError(503, "Could not save assessment. Please retry.");
+    if (!completed) throw new HttpError(409, "Assessment has already been submitted.");
 
     await recordSupabaseTrace(supabase, {
       employer_id: String(job.employer_id),
@@ -2953,7 +2954,7 @@ export async function handleSubmitAssessment(
         rawCal ? String(rawCal) : null
       );
       if (empRow?.email) {
-        sendShortlistAlertEmail({
+        await sendShortlistAlertEmail({
           employerEmail: String(empRow.email),
           companyName: String(job.company_name),
           jobTitle: String(job.title),
@@ -3065,7 +3066,7 @@ export async function handleSubmitAssessment(
       : null;
 
   if (finalScore >= 80 && emp?.email) {
-    sendShortlistAlertEmail({
+    await sendShortlistAlertEmail({
       employerEmail: emp.email,
       companyName: job.company_name,
       jobTitle: job.title,
@@ -3098,10 +3099,7 @@ export async function handleAnalyticsOverview(
     cookieHeader
   );
 
-  const langfuseEnabled = Boolean(
-    process.env.LANGFUSE_PUBLIC_KEY?.trim() &&
-      process.env.LANGFUSE_SECRET_KEY?.trim()
-  );
+  const langfuseEnabled = Boolean(supabase && langfuseConfigured());
   const e2bEnabled = Boolean(process.env.E2B_API_KEY?.trim());
 
   if (supabase) {
@@ -3293,7 +3291,7 @@ export async function handleAnalyticsOverview(
       langfuse_enabled: langfuseEnabled,
       e2b_enabled: e2bEnabled,
       observability_note: langfuseEnabled
-        ? "Langfuse cloud sync active"
+        ? "Langfuse usage export configured"
         : "Local PostgreSQL ai_traces logging active (set LANGFUSE_PUBLIC_KEY & LANGFUSE_SECRET_KEY to stream to Langfuse)",
     };
   }
@@ -3424,7 +3422,7 @@ export async function handleAnalyticsOverview(
     langfuse_enabled: langfuseEnabled,
     e2b_enabled: e2bEnabled,
     observability_note: langfuseEnabled
-      ? "Langfuse cloud sync active"
+      ? "Langfuse usage export configured"
       : "In-memory AI trace instrumentation active (configure Langfuse + Supabase to persist long-term telemetry)",
   };
 }
@@ -3445,6 +3443,9 @@ export async function handleBillingStatus(
       .eq("employer_id", employer.id)
       .eq("is_active", true);
 
+    const owner = employer.role === "owner" && employer.id === employer.actor_user_id;
+    const config = owner && stripeConfig();
+    const account = config ? await stripeAccount(supabase, "employer_id", employer.id) : null;
     const isPro = employer.plan_tier === "pro_monthly";
     return {
       company_name: employer.company_name,
@@ -3453,7 +3454,12 @@ export async function handleBillingStatus(
       max_active_jobs: isPro ? null : 1,
       screenings_used: employer.screenings_used,
       max_screenings: isPro ? null : employer.max_screenings,
-      stripe_payment_link: process.env.STRIPE_PAYMENT_LINK?.trim() || null,
+      stripe_payment_link: null,
+      billing_owner: owner,
+      stripe_enabled: Boolean(config),
+      stripe_customer: Boolean(account),
+      stripe_status: account?.subscription_status,
+      cancel_pending: account?.cancel_at_period_end,
       global_price_usd: 49,
       local_price_bdt: 4999,
     };
@@ -3473,7 +3479,7 @@ export async function handleBillingStatus(
     max_active_jobs: isPro ? null : 1,
     screenings_used: emp.screenings_used,
     max_screenings: isPro ? null : emp.max_screenings,
-    stripe_payment_link: process.env.STRIPE_PAYMENT_LINK?.trim() || null,
+    stripe_payment_link: null,
     global_price_usd: 49,
     local_price_bdt: 4999,
   };
@@ -3540,7 +3546,7 @@ export async function handleBillingUpgradeRequest(
       payment_method: String(row.payment_method),
       status: String(row.status),
       message:
-        "Upgrade request received. Our onboarding team will verify and unlock Veltrix Pro unlimited quotas shortly.",
+        "Request saved for manual review. Your plan has not changed.",
       created_at: String(row.created_at),
     };
   }
@@ -3551,7 +3557,7 @@ export async function handleBillingUpgradeRequest(
     payment_method: paymentMethod,
     status: "pending",
     message:
-      "Upgrade request received. Our onboarding team will verify and unlock Veltrix Pro unlimited quotas shortly.",
+      "Demo request saved locally. No payment was taken.",
     created_at: new Date().toISOString(),
   };
   store.billingRequests.push(reqItem);
@@ -4008,6 +4014,9 @@ export async function handleDeleteAccount(
   requireRole(employer, "owner");
 
   if (supabase) {
+    const account = await stripeAccount(supabase, "employer_id", employer.id);
+    if (account && account.subscription_status !== "none")
+      throw new HttpError(409, "Cancel your subscription and wait until it ends before deleting this workspace.");
     const { data: jobs } = await supabase
       .from("jobs")
       .select("id")

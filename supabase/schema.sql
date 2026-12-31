@@ -265,7 +265,41 @@ create trigger on_auth_user_created
     after insert on auth.users
     for each row execute function public.handle_new_employer();
 
--- 12. Semantic Vector Similarity RPC (Cosine Similarity in pgvector)
+-- 12. Helper for Workspace Membership Check
+create or replace function public.is_workspace_member(target_employer_id uuid)
+returns boolean
+language sql
+stable
+security definer set search_path = public
+as $$
+    select target_employer_id = auth.uid()
+        or exists (
+            select 1
+            from public.employer_members m
+            where m.employer_id = target_employer_id
+              and m.user_id = auth.uid()
+              and m.status = 'active'
+        );
+$$;
+
+create or replace function public.is_workspace_editor(target_employer_id uuid)
+returns boolean
+language sql
+stable
+security definer set search_path = public
+as $$
+    select target_employer_id = auth.uid()
+        or exists (
+            select 1
+            from public.employer_members m
+            where m.employer_id = target_employer_id
+              and m.user_id = auth.uid()
+              and m.status = 'active'
+              and m.role in ('owner', 'recruiter')
+        );
+$$;
+
+-- 13. Semantic Vector Similarity RPC (Cosine Similarity in pgvector)
 create or replace function public.match_applications_for_job(
     target_job_id uuid,
     query_embedding vector(768),
@@ -303,40 +337,6 @@ as $$
       )
     order by a.resume_embedding <=> query_embedding asc
     limit least(greatest(coalesce(match_limit, 25), 1), 50);
-$$;
-
--- 13. Helper for Workspace Membership Check
-create or replace function public.is_workspace_member(target_employer_id uuid)
-returns boolean
-language sql
-stable
-security definer set search_path = public
-as $$
-    select target_employer_id = auth.uid()
-        or exists (
-            select 1
-            from public.employer_members m
-            where m.employer_id = target_employer_id
-              and m.user_id = auth.uid()
-              and m.status = 'active'
-        );
-$$;
-
-create or replace function public.is_workspace_editor(target_employer_id uuid)
-returns boolean
-language sql
-stable
-security definer set search_path = public
-as $$
-    select target_employer_id = auth.uid()
-        or exists (
-            select 1
-            from public.employer_members m
-            where m.employer_id = target_employer_id
-              and m.user_id = auth.uid()
-              and m.status = 'active'
-              and m.role in ('owner', 'recruiter')
-        );
 $$;
 
 -- Prevent direct authenticated-client updates from tampering with plan quotas

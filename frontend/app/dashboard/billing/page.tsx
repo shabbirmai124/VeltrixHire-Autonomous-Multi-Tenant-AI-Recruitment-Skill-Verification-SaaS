@@ -6,7 +6,6 @@ import { ArrowLeft, Check, ExternalLink, Loader2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/ToastProvider";
 import { ApiError, apiRequest } from "@/lib/api";
-import { sanitizeExternalUrl } from "@/lib/url";
 import type { BillingStatus, UpgradeRequestResult } from "@/lib/types";
 
 export default function BillingPage() {
@@ -23,21 +22,53 @@ export default function BillingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
 
+  const [opening, setOpening] = useState<"checkout" | "portal" | null>(null);
+  const [notice, setNotice] = useState("");
+  const [loadError, setLoadError] = useState(false);
+
   useEffect(() => {
     let active = true;
-    apiRequest<BillingStatus>("/api/v1/billing/status", { auth: true })
-      .then((data) => {
-        if (active) setBilling(data);
-      })
-      .catch(() => undefined)
-      .finally(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const result = new URLSearchParams(window.location.search).get("checkout");
+    async function refresh(attempt: number) {
+      try {
+        const status = await apiRequest<BillingStatus>("/api/v1/billing/status", { auth: true });
+        if (!active) return;
+        setBilling(status);
+        if (result === "cancel") setNotice("Checkout was canceled. Your plan is unchanged.");
+        if (result === "success") {
+          if (status.plan_tier === "pro_monthly") {
+            setNotice("Veltrix Pro is active. You can now publish additional roles.");
+          } else if (attempt < 6) {
+            setNotice("Checking your subscription with Stripe…");
+            timer = setTimeout(() => void refresh(attempt + 1), 2500);
+          } else {
+            setNotice("Payment confirmation is pending. Refresh this page before trying again.");
+          }
+        }
+      } catch (error) {
+        if (active && (!(error instanceof ApiError) || error.status !== 401)) setLoadError(true);
+      } finally {
         if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+      }
+    }
+    void refresh(0);
+    return () => { active = false; clearTimeout(timer); };
   }, []);
+
+  async function openStripe(action: "checkout" | "portal") {
+    setOpening(action);
+    try {
+      const result = await apiRequest<{ url: string }>(`/api/billing/${action}`, { method: "POST", auth: true });
+      const url = new URL(result.url);
+      if (url.protocol !== "https:" || !["checkout.stripe.com", "billing.stripe.com"].includes(url.hostname))
+        throw new Error("Unexpected checkout address");
+      window.location.assign(url.href);
+    } catch (error) {
+      pushToast(error instanceof ApiError ? error.detail : "Unable to open Stripe. Please retry.", "error");
+      setOpening(null);
+    }
+  }
 
   async function handleLocalRequest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -90,8 +121,11 @@ export default function BillingPage() {
         </p>
       </div>
 
+      {notice && <p role="status" className="rounded-lg bg-blue-50 p-4 text-sm text-blue-900">{notice}</p>}
       {loading ? (
         <Skeleton className="h-24 w-full" />
+      ) : loadError ? (
+        <p role="alert" className="rounded-lg bg-amber-50 p-4 text-sm">Could not update billing status. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
       ) : billing ? (
         <div className="rounded-lg border border-slate-200 bg-white p-6">
           <p className="text-xs font-medium text-slate-500">
@@ -162,25 +196,29 @@ export default function BillingPage() {
             </ul>
           </div>
 
-          {(() => {
-            const safeStripeUrl = sanitizeExternalUrl(billing?.stripe_payment_link);
-            return safeStripeUrl ? (
-              <a
-                href={safeStripeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800"
-              >
-                Checkout via Stripe ($49/mo)
-                <ExternalLink className="h-4 w-4" />
-              </a>
-            ) : (
+          {billing?.billing_owner === false ? (
+            <p className="text-sm text-slate-600">Only your workspace owner can manage payments.</p>
+          ) : billing?.stripe_enabled ? (
+            <div className="space-y-3">
+              {billing.cancel_pending && <p className="text-sm">Your subscription is scheduled to end. See Stripe for the exact date.</p>}
+              {billing.stripe_status && !["active", "none"].includes(billing.stripe_status) &&
+                <p className="text-sm text-amber-800">Subscription status is {billing.stripe_status.replaceAll("_", " ")}. Check your payment details in Stripe.</p>}
+              {billing.plan_tier === "free_pilot" && (!billing.stripe_status || billing.stripe_status === "none") &&
+                <button disabled={!!opening} onClick={() => void openStripe("checkout")} className="primary-action w-full gap-2 px-4 py-3 text-sm disabled:opacity-60">
+                  {opening === "checkout" ? "Opening checkout…" : "Subscribe to Pro · $49/month"} <ExternalLink size={16} />
+                </button>}
+              {billing.stripe_customer &&
+                <button disabled={!!opening} onClick={() => void openStripe("portal")} className="secondary-action w-full gap-2 px-4 py-3 text-sm disabled:opacity-60">
+                  {opening === "portal" ? "Opening Stripe…" : "Manage billing and invoices"} <ExternalLink size={16} />
+                </button>}
+              <p className="text-xs leading-relaxed text-slate-600">Stripe subscriptions renew monthly until canceled. Manage payment methods and cancellation in the Stripe portal.</p>
+            </div>
+          ) : (
               <p className="rounded-md border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
                 <a href="mailto:shabbirmia520@gmail.com?subject=VeltrixHire%20Pro%20billing" className="font-semibold text-brand underline">Contact sales about Pro</a>
                 {" "}for payment instructions or a team walkthrough.
               </p>
-            );
-          })()}
+          )}
         </div>
 
         {/* Bangladesh Local Onboarding */}
@@ -262,7 +300,7 @@ export default function BillingPage() {
               </div>
               <button
                 type="submit"
-                disabled={submitting || !billing}
+                disabled={submitting || !billing || billing.billing_owner === false}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-60"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}

@@ -106,7 +106,7 @@ export default function TeamSettingsPage() {
       });
       setMembers((prev) => [...prev, added]);
       setInviteEmail("");
-      pushToast(`Invited ${added.email} as ${added.role}.`, "success");
+      pushToast(`Invitation saved. Ask ${added.email} to sign in and join from their dashboard.`, "success");
     } catch (err) {
       pushToast(
         err instanceof ApiError ? err.detail : "Could not send invite.",

@@ -286,6 +286,11 @@ export interface BillingStatus {
   screenings_used: number;
   max_screenings: number | null;
   stripe_payment_link: string | null;
+  stripe_enabled?: boolean;
+  billing_owner?: boolean;
+  stripe_customer?: boolean;
+  stripe_status?: string;
+  cancel_pending?: boolean;
   global_price_usd: number;
   local_price_bdt: number;
 }

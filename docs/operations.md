@@ -70,7 +70,7 @@ Consult the [project template](../.env.example) and [Python settings](../backend
 | AI request limits | `AI_REQUEST_TIMEOUT_SECONDS`, `AI_MAX_RETRIES` | Bound request time and retries. Monitor failures and costs. |
 | Code execution | `E2B_API_KEY` | Configure isolated execution and restrict outbound traffic. Test behavior when the provider is unavailable. |
 | Email | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Verify the sending domain and check that invitation links point to the intended deployment. |
-| Billing | `STRIPE_PAYMENT_LINK` | Supplies an external checkout link. A successful redirect alone does not grant a subscription. |
+| Billing | `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | Configure [Stripe Checkout, portal and signed events](./production.md). |
 | Tracing | `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | Verify trace delivery and redact applicant data before enabling external telemetry. |
 
 ## API reference
@@ -94,11 +94,11 @@ The local session endpoint is [`/api/auth/local`](../frontend/app/api/auth/local
 
 ## Before accepting real applications
 
-- [ ] **Persistence and access** — Review the [database schema](../supabase/schema.sql) and [hardening migration](../supabase/migrations/20261229_v2_hardening.sql) in staging. Verify data survives restarts, test row-level security across tenants and restore a backup. Configure the deployed `/auth/callback` URL in Supabase Auth.
+- [ ] **Persistence and access** — Apply the [database setup and migrations](./production.md) in staging. Verify data survives restarts, test row-level security across tenants and restore a backup. Configure the deployed `/auth/callback` URL in Supabase Auth.
 - [ ] **Applicant privacy** — Check consent, retention, deletion, signed resume URL expiry and access to audit exports. Review hosting and processing agreements before uploading personal data.
 - [ ] **Assessment safety** — Keep local Python execution limited to trusted development inputs. Check [production fallback behavior](../frontend/lib/server/sandbox.ts) with E2B unavailable. Verify timer recovery and submission after a reload.
 - [ ] **Human review** — Evaluate scores on representative examples. Provide a review and accommodation process for applicants. A focus change or paste event does not establish misconduct.
-- [ ] **Billing and delivery** — Test email delivery, payment confirmation, reconciliation, refunds and cancellation. Stripe webhook reconciliation still needs implementation. Confirm local activation requests are handled by a designated reviewer.
+- [ ] **Billing and delivery** — Test email delivery, payment confirmation, reconciliation, refunds and cancellation. Verify signed webhook delivery and replay in staging. Confirm local activation requests are handled by a designated reviewer.
 - [ ] **Licensing** — Review the [project license](../LICENSE), third-party service terms and PyMuPDF’s AGPL or commercial licensing requirements before distribution.
 
 The [Render blueprint](../render.yaml) describes a backend deployment. The [CI workflow](../.github/workflows/ci.yml) checks code and builds. Live service configuration and end-to-end payment processing require separate verification.

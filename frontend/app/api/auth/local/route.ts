@@ -1,3 +1,4 @@
+import { production } from "@/lib/server/production";
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import {
@@ -151,7 +152,7 @@ async function proxyToPythonAuth(
 }
 
 export async function GET(req: NextRequest) {
-  if (getSupabaseAdminClient()) {
+  if (production() || getSupabaseAdminClient()) {
     return NextResponse.json({ authenticated: false, mode: "supabase" });
   }
   const proxied = await proxyToPythonAuth(req);
@@ -177,6 +178,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (production()) return NextResponse.json({ detail: "Local sign-in is disabled." }, { status: 403 });
   const csrfFailure = assertLocalAuthCsrf(req);
   if (csrfFailure) return csrfFailure;
 
@@ -212,7 +214,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  if (getSupabaseAdminClient()) {
+  if (production() || getSupabaseAdminClient()) {
     return NextResponse.json(
       { detail: "Supabase authentication is active in this environment." },
       { status: 400 }

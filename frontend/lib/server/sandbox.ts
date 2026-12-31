@@ -1,3 +1,5 @@
+import { Sandbox } from "@e2b/code-interpreter";
+import { production } from "./production";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -347,7 +349,7 @@ export async function executeCandidateCode(
   }
 
   const isProduction =
-    (process.env.ENVIRONMENT || "").trim().toLowerCase() === "production";
+    production() || process.env.NODE_ENV === "production";
   const e2bKey = process.env.E2B_API_KEY?.trim() || "";
   if (e2bKey && lang === "python") {
     const preCheck = analyzePythonSyntax(cleaned);
@@ -363,67 +365,23 @@ export async function executeCandidateCode(
       };
     }
     try {
-      const createRes = await fetch("https://api.e2b.dev/sandboxes", {
-        method: "POST",
-        headers: {
-          "X-API-Key": e2bKey,
-          "Content-Type": "application/json",
-        },
-        signal: AbortSignal.timeout(10000),
-        // Configure outbound network egress restrictions on the E2B template in production.
-        body: JSON.stringify({ templateID: "code-interpreter-v1" }),
+      const sandbox = await Sandbox.create({
+        apiKey: e2bKey, allowInternetAccess: false, timeoutMs: 30000, requestTimeoutMs: 10000,
       });
-      if (createRes.ok) {
-        const sb = (await createRes.json()) as {
-          sandboxID?: string;
-          sandboxId?: string;
-          clientProxyDomain?: string;
+      try {
+        const execution = await sandbox.runCode(cleaned, { language: "python", timeoutMs: 10000 });
+        const error = execution.error;
+        const stderr = execution.logs.stderr.join("\n");
+        return {
+          language: lang, execution_mode: "e2b_cloud", syntax_valid: true,
+          stdout: execution.logs.stdout.join("\n").slice(0, 4000),
+          stderr: (error ? stderr + "\n" + error.name + ": " + error.value : stderr).trim().slice(0, 2000),
+          exit_code: error ? 1 : 0, defined_symbols: preCheck.symbols,
         };
-        const sandboxId = sb.sandboxID || sb.sandboxId;
-        const domain = sb.clientProxyDomain || `${sandboxId}.e2b.dev`;
-        if (sandboxId) {
-          const execRes = await fetch(`https://49999-${domain}/execute`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(10000),
-            body: JSON.stringify({ code: cleaned, language: "python" }),
-          });
-          await fetch(`https://api.e2b.dev/sandboxes/${sandboxId}`, {
-            method: "DELETE",
-            headers: { "X-API-Key": e2bKey },
-            signal: AbortSignal.timeout(4000),
-          }).catch(() => undefined);
-
-          if (execRes.ok) {
-            const body = (await execRes.json()) as {
-              logs?: { stdout?: string[]; stderr?: string[] };
-              error?: { name?: string; value?: string };
-            };
-            const stdout = (body.logs?.stdout ?? []).join("\n");
-            let stderr = (body.logs?.stderr ?? []).join("\n");
-            if (body.error) {
-              stderr = `${stderr}\n${body.error.name ?? "Error"}: ${
-                body.error.value ?? ""
-              }`.trim();
-            }
-            return {
-              language: lang,
-              execution_mode: "e2b_cloud",
-              syntax_valid: true,
-              stdout:
-                stdout || "(Executed in E2B Cloud Sandbox with no stdout)",
-              stderr,
-              exit_code: body.error ? 1 : 0,
-              defined_symbols: preCheck.symbols,
-            };
-          }
-        }
+      } finally {
+        await sandbox.kill({ requestTimeoutMs: 4000 }).catch(() => console.warn("E2B cleanup failed"));
       }
     } catch {
-      // Handled below: never fall back to host execution in production
-    }
-
-    if (isProduction) {
       return {
         language: lang,
         execution_mode: "disabled_in_production",

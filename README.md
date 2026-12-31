@@ -84,7 +84,7 @@ The timer starts when the applicant chooses **Begin**. Refreshing the page does 
 | Track the funnel | `/dashboard/analytics` | Review completions, score distributions and conversion by role. |
 | Manage access | `/dashboard/team` | Manage owner, recruiter and reviewer access and configure scheduling. |
 | Review changes | `/dashboard/audit` | Filter workspace events and export a CSV. |
-| Manage a plan | `/dashboard/billing` | Check usage, follow a configured Stripe payment link or request local activation. |
+| Manage a plan | `/dashboard/billing` | Check usage, subscribe with Stripe, manage invoices or request local activation. |
 
 <details>
 <summary><strong>View the workspace, talent pool and analytics</strong></summary>
@@ -104,7 +104,9 @@ The timer starts when the applicant chooses **Begin**. Refreshing the page does 
 
 ![Workspace audit history with actor, action, date and CSV export](./readme-images/audit-current.png)
 
-The pricing page offers a **Free Pilot** with one active role and 15 screenings. **Veltrix Pro** is listed at **USD 49/month** or **BDT 4,999/month**. Local activation requests support bKash, Nagad and bank transfer. Automatic Stripe payment reconciliation is still pending.
+The pricing page offers a **Free Pilot** with one active role and 15 screenings. **Veltrix Pro** is listed at **USD 49/month** or **BDT 4,999/month**. Local activation requests support bKash, Nagad and bank transfer. An owner can start a recurring USD subscription in Stripe Checkout and manage it through the customer portal. Signed webhooks reconcile access with the current subscription and paid invoice. Bangladesh payment requests require manual review.
+
+**Before taking payments**, follow the [production setup and verification guide](./docs/production.md). Run `npm run check:production` with deployment secrets to check provider configuration. The demo cannot collect payments.
 
 ![Billing dashboard showing usage, global pricing and Bangladesh payment options](./readme-images/billing-current.png)
 
